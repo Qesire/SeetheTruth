@@ -1,0 +1,4 @@
+dist/
+private/
+node_modules/
+.astro/
