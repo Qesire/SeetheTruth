@@ -1,5 +1,13 @@
 # SeetheTruth — 用积木理解并执行大模型计算
 
+## SeetheTruth 2.0 · 个人 AI 科研认知门户
+
+面向个人研究的认知循环：助理解、补背景、拓见解。门户将论文、概念、机制、原生实验、认知仪器和研究问题连接起来。现有教学工作台提供计算、观测和实验基础。
+
+- [门户运行入口与骨架](portal/README.md)
+- [发展规划与工作包](docs/research-portal-roadmap.md)
+- [作者 Skill](portal/skills/interactive-paper-authoring/SKILL.md)
+
 SeetheTruth 是一个 **Scratch 式的大模型原理学习工作台**。在自由画布中连接张量积木，检查端口、形状和计算依赖，逐步追踪数学运算，查看对应论文与工程惯例；对于支持的计算子图，还可以运行微型数值计算、反向传播和参数更新，并**导出独立运行的 NumPy 前向程序或 PyTorch CPU 可训练程序**。
 
 > 当前是公开测试版候选，不是完整大模型训练平台。无需 GPU，也不强制要求构建特定 Transformer 模板。模型源码分析、真实运行轨迹和 Profiler 是独立的可选研究功能。
