@@ -7,9 +7,13 @@ import OnlineAttentionLab from '../components/OnlineAttentionLab.astro';
 
 <div class="background">背景 <ConceptDrawer id="concept:softmax" /> <ConceptDrawer id="concept:matrix-tiling" /> <ConceptDrawer id="concept:gpu-memory-hierarchy" /></div>
 
-## 一个 Query 需要保留什么？
+## 分批加权时，先统一单位
 
-令 $s_j=q^\top k_j/\sqrt d$。对已扫描的 Key 索引集合 $A$，记行最大值为 $m_A$，相对这个最大值计算分母 $\ell_A$ 和向量分子 $u_A$。
+想象把两批样品的读数合成一个加权平均。每批保留两项汇总就够了：总权重，以及每个读数乘以其权重后的总和。两批若各自把「最重的那份」记成 1，合并前就要把旧表的两项汇总换算到同一重量单位。
+
+用两份样品算一遍。读数分别是 $2$ 和 $6$，原权重分别是 $1$ 和 $4$。两批单独记账时，各自的权重都是 $1$。改用第二批的单位，第一批的权重变为 $1/4$，它的加权读数也从 $2$ 变为 $2/4$。合起来是 $(2/4+6)/(1/4+1)=5.2$。
+
+对应到注意力，每份样品是一个 Key，读数是它的 Value $v_j$。分数 $s_j=q^\top k_j/\sqrt d$ 对应的原权重是 $e^{s_j}$。取块 $A$ 的最大分数 $m_A$，用 $e^{m_A}$ 作该块的单位。换算后的总权重 $\ell_A$ 是分母，加权读数的和 $u_A$ 是向量分子。
 
 $$
 \begin{aligned}
@@ -19,7 +23,7 @@ u_A &= \sum_{j\in A} e^{s_j-m_A}v_j.
 \end{aligned}
 $$
 
-读入不相交的新块 $B$ 后，先取 $m=\max(m_A,m_B)$。两组旧状态使用各自的指数参考点，须先乘重标度系数，再合并。
+读入不相交的新块 $B$ 后，取两块共有的最大分数 $m=\max(m_A,m_B)$，新单位就是 $e^m$。把块 $A$ 的两项汇总都乘 $e^{m_A-m}$，对块 $B$ 做同样的换算，再逐项相加。
 
 $$
 \begin{aligned}
@@ -33,6 +37,8 @@ $$
 <div class="background">背景 <ConceptDrawer id="concept:log-sum-exp" /></div>
 
 ## 改变分块，观察结果
+
+用块长 2 运行，观察最后一次合并时旧权重缩小了多少。换成块长 6，比较最终输出。再放大分数，观察单位差距增大后，旧权重在浮点计算里还能留下多少。
 
 <OnlineAttentionLab />
 

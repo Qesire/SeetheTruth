@@ -49,31 +49,37 @@ export const conceptExperiments = {
     ],
   },
   'concept:rope': {
-    operators: ['rope2d', 'row_sum', 'mul'],
+    operators: ['rope2d', 'transpose2d', 'matmul'],
     courses: ['building', 'cache'],
     label: '位置偏移',
     options: [0, 1, 4],
-    prompt: '改变位置，比较旋转后的两个分量与平方范数。',
-    make: offset => graph('RoPE 的正交旋转', [
-      parameter('source', [[3, 4]], 40, 140),
-      node('rotation', 'rope2d', 310, 140, { offset }),
-      node('square', 'mul', 580, 140),
-      node('normSquared', 'row_sum', 850, 140),
+    prompt: '两根指针对应相邻位置。一起后移，比较它们的坐标、平方范数和内积。',
+    make: offset => graph('RoPE 共同平移保持内积', [
+      parameter('source', [[3, 4], [3, 4]], 40, 120),
+      node('rotation', 'rope2d', 310, 120, { offset }),
+      node('transpose', 'transpose2d', 580, 275),
+      node('dotProducts', 'matmul', 850, 120),
     ], [
-      edge('source', 'rotation'), edge('rotation', 'square', 'a'),
-      edge('rotation', 'square', 'b'), edge('square', 'normSquared'),
+      edge('source', 'rotation'), edge('rotation', 'transpose'),
+      edge('rotation', 'dotProducts', 'a'), edge('transpose', 'dotProducts', 'b'),
     ]),
-    metrics: record => [
-      ['旋转向量', valueOf(record, 'rotation')[0].map(format).join('，')],
-      ['平方范数', format(valueOf(record, 'normSquared')[0][0])],
-    ],
+    metrics: record => {
+      const [first, second] = valueOf(record, 'rotation');
+      const products = valueOf(record, 'dotProducts');
+      return [
+        ['第一根指针', first.map(format).join('，')],
+        ['第二根指针', second.map(format).join('，')],
+        ['平方范数', [products[0][0], products[1][1]].map(format).join('，')],
+        ['两根指针内积', format(products[0][1])],
+      ];
+    },
   },
   'concept:svd': {
     operators: ['matmul'],
     courses: ['papers'],
     label: '保留项数',
     options: [1, 2],
-    prompt: '用给定的正交奇异向量重构固定矩阵，对比保留一项和两项时的误差。',
+    prompt: '只保留第一条半轴，再恢复第二条。用给定奇异向量重构矩阵，比较误差。',
     make: rank => graph('用给定奇异向量做 SVD 截断重构', [
       parameter('u', [[rootHalf, -rootHalf], [rootHalf, rootHalf]], 30, 30),
       parameter('sigma', [[5, 0], [0, rank === 2 ? 2 : 0]], 30, 265),

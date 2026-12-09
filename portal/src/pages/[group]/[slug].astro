@@ -46,6 +46,7 @@ const groupLink = item.type === 'instrument' ? 'observatory/' : 'library/';
           <div><dt>证据</dt><dd>{item.note.evidence}</dd></div>
         </dl>}
         {item.type === 'concept' && <>
+          {item.analogy && <p class="concept-analogy">{item.analogy}</p>}
           <dl class="facts">
             <div><dt>定义</dt><dd>{item.definition}</dd></div>
             <div><dt>理解重点</dt><dd>{item.focus}</dd></div>

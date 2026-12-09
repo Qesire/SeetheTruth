@@ -45,13 +45,20 @@ test('large common shifts preserve probabilities and shift LSE', () => {
   }
 });
 
-test('RoPE preserves the square norm while rotating the components', () => {
+test('RoPE changes both sets of coordinates while preserving the dot product under a common shift', () => {
   for (const offset of [0, 1, 4]) {
     const { record } = runConcept(core, 'concept:rope', offset);
-    const values = output(record, 'rotation')[0];
-    approx(values[0], 3 * Math.cos(offset) - 4 * Math.sin(offset));
-    approx(values[1], 3 * Math.sin(offset) + 4 * Math.cos(offset));
-    approx(output(record, 'normSquared')[0][0], 25);
+    const rotated = output(record, 'rotation');
+    for (const [i, values] of rotated.entries()) {
+      const angle = offset + i;
+      approx(values[0], 3 * Math.cos(angle) - 4 * Math.sin(angle));
+      approx(values[1], 3 * Math.sin(angle) + 4 * Math.cos(angle));
+    }
+    const products = output(record, 'dotProducts');
+    approx(products[0][0], 25);
+    approx(products[1][1], 25);
+    approx(products[0][1], 25 * Math.cos(1));
+    approx(products[1][0], 25 * Math.cos(1));
   }
 });
 

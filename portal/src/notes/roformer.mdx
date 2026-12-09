@@ -1,6 +1,10 @@
 import ConceptDrawer from '../components/ConceptDrawer.astro';
 
-## 让分数感知位置差
+## 两根指针一起转
+
+桌面上有两根长度固定的指针。两根一起转过同一个角度，方向都变了，夹角保持不变。内积等于两根长度的乘积乘以夹角的余弦，所以共同转动也保留内积。
+
+现在让第一根指针走 $m$ 步，第二根走 $n$ 步，每步转同一角度 $\theta$。从第一根量到第二根的有向角改变 $(n-m)\theta$，相差整圈视为同一角度。RoPE 给每个通道对施加的正是这两次旋转。指针的长度对应投影后向量的范数，走的步数对应 Token 位置。
 
 对一个通道对，先将位置 $m$ 的 Query 和位置 $n$ 的 Key 投影为二维向量 $q$ 和 $k$，再分别旋转 $m\theta$ 与 $n\theta$。旋转矩阵满足 $R(a)^\top=R(-a)$，因此
 
@@ -13,7 +17,7 @@ $$
 
 在内容向量固定时，共同平移两个位置保持该内积。实际模型里不同 Token 的内容向量也会变化。多维情形把通道分组，对各组使用不同频率，再汇总组间对内积的贡献。[RoFormer 原文 §3.2](https://arxiv.org/html/2104.09864v5#S3.SS2)
 
-<div class="background">检查正交性 <ConceptDrawer id="concept:rope" /></div>
+<div class="background">把两根指针同时后移，比较坐标和内积 <ConceptDrawer id="concept:rope" /></div>
 
 ## 怎样读实验
 

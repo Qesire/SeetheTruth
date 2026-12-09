@@ -9,7 +9,7 @@ seed.json 是首批知识对象的手工编辑入口；构建器从原生运行�
 | 类型 | 扩展字段 |
 |---|---|
 | paper | sources（原文链接）；stage；targetLevel；note（问题、方法、证据、阅读重点） |
-| concept | sources；definition；focus |
+| concept | sources、definition、focus，按需提供 analogy |
 | mechanism | sources；property；transformation |
 | instrument | launch（kind、url）；tasks（认知任务） |
 | experiment | native（lab、action、source）；task；evidence（能力的声明性质） |

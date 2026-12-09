@@ -12,7 +12,7 @@ test('matches whole-row attention across tile boundaries and large scores', () =
   for (const steep of [false, true]) {
     const { q, k, v } = exampleInput(1, steep);
     for (const chunk of [1, 2, 3, 4, 5, 6]) {
-      const { accepted, prefixes, error } = runAttention(core, native, chunk, steep);
+      const { accepted, prefixes, error, lastMerge } = runAttention(core, native, chunk, steep);
       assert.equal(prefixes.length, Math.ceil(k.length / chunk));
       assert.equal(accepted.engine, native.source);
       assert.ok(error < 2e-14, String(error));
@@ -21,12 +21,29 @@ test('matches whole-row attention across tile boundaries and large scores', () =
         const count = Math.min((i + 1) * chunk, k.length);
         assert.deepEqual(prefix.inputSnapshot, { q, k: k.slice(0, count), v: v.slice(0, count), chunk });
       }
+      if (chunk === k.length) {
+        assert.equal(lastMerge, null);
+      } else {
+        const previousEnd = Math.floor((k.length - 1) / chunk) * chunk;
+        const scores = k.map(key => q[0][0] * key[0] / Math.SQRT2);
+        const before = Math.max(...scores.slice(0, previousEnd));
+        const after = Math.max(...scores);
+        assert.deepEqual(lastMerge, { before, after, scale: Math.exp(before - after) });
+      }
       if (steep) {
         assert.ok(Math.abs(accepted.value.output[0][0] - v.at(-1)[0]) < 1e-290);
         assert.equal(accepted.value.output[0][1], v.at(-1)[1]);
       }
     }
   }
+});
+
+test('two batches with different weight units give the worked weighted average', () => {
+  const { value } = core.executeLab(native.lab, native.action, {
+    q: [[1]], k: [[0], [Math.log(4)]], v: [[2], [6]], chunk: 1,
+  });
+  assert.deepEqual(value.output, [[5.2]]);
+  assert.equal(value.rows[0].normalizer, 1.25);
 });
 
 test('rejects invalid tile lengths before returning any evidence', () => {

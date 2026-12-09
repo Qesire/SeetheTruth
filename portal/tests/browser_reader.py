@@ -54,6 +54,7 @@ class Reader(unittest.TestCase):
                 expect(page.get_by_role("link", name=title, exact=True)).to_be_visible()
             page.get_by_role("link", name="FlashAttention", exact=True).click()
             expect(page.get_by_role("heading", name="FlashAttention", exact=True)).to_be_visible()
+            expect(page.get_by_role("heading", name="分批加权时，先统一单位")).to_be_visible()
             expect(page.locator(".katex-display")).to_have_count(2)
             expect(page.locator(".katex-error")).to_have_count(0)
             self.assertTrue(page.locator(".katex-display").evaluate_all(
@@ -69,6 +70,7 @@ class Reader(unittest.TestCase):
             page.keyboard.press("Enter")
             drawer = page.get_by_role("dialog", name="Log-Sum-Exp")
             expect(drawer).to_be_visible()
+            expect(drawer.locator(".concept-analogy")).to_contain_text("最重一项")
             self.assertIn(
                 "/concepts/log-sum-exp/",
                 drawer.get_by_role("link", name="查看概念页").get_attribute("href"),
@@ -96,15 +98,19 @@ class Reader(unittest.TestCase):
             expect(status).to_contain_text("3 块")
             expect(rows).to_have_count(3)
             output = rows.last.locator("td").last.inner_text()
+            merge = lab.locator("[data-last-merge]")
+            expect(merge).to_contain_text("旧的总权重和加权和都乘")
             select.select_option("6")
             expect(rows).to_have_count(0)
             run.click()
             expect(status).to_contain_text("1 块")
+            expect(merge).not_to_be_visible()
             expect(rows.last.locator("td").last).to_have_text(output)
 
             select.select_option("2")
             lab.get_by_role("checkbox", name="放大分数").check()
             run.click()
+            expect(merge).to_contain_text("浮点下溢")
             first, second = json.loads(rows.last.locator("td").last.inner_text())
             self.assertLess(abs(first), 1e-290)
             self.assertEqual(second, 5)
@@ -186,12 +192,21 @@ class Reader(unittest.TestCase):
         page.get_by_role("searchbox", name="搜索 150 个算子").fill("rope2d")
         expect(page.locator("[data-operator]:visible")).to_have_count(1)
         page.get_by_role("link", name="LoRA", exact=True).click()
-        expect(page.get_by_role("heading", name="训练空间如何变小？")).to_be_visible()
+        expect(page.get_by_role("heading", name="给原混音加一条旁路")).to_be_visible()
         page.get_by_role("button", name="SVD 奇异值分解", exact=True).click()
         svd = page.get_by_role("dialog", name="SVD 奇异值分解")
+        expect(svd.locator(".concept-analogy")).to_contain_text("椭圆变为线段")
         svd.get_by_role("button", name="运行微实验").click()
         expect(svd.locator("[data-status]")).to_contain_text("5 个原生节点")
         expect(svd.locator("dd").last).to_have_text("2")
+
+        for slug, title in (
+            ("paged-attention", "像查分箱存放的连续档案"),
+            ("roformer", "两根指针一起转"),
+        ):
+            page.goto(base + f"/portal/dist/papers/{slug}/")
+            expect(page.get_by_role("heading", name=title)).to_be_visible()
+            expect(page.locator(".katex-error")).to_have_count(0)
 
         page.goto(base + "/portal/dist/observatory/")
         for title in ("Transformer Explainer", "LLM Visualization", "TorchLens", "marimo"):
@@ -202,7 +217,14 @@ class Reader(unittest.TestCase):
         rope.get_by_role("combobox", name="位置偏移").select_option("4")
         rope.get_by_role("button", name="运行微实验").click()
         expect(rope.locator("[data-status]")).to_contain_text("4 个原生节点")
-        expect(rope.locator("dd").last).to_have_text("25")
+        expect(rope.locator("dd").nth(2)).to_have_text("25，25")
+        dot = rope.locator("dd").last.inner_text()
+        expect(rope.locator("dd").last).to_have_text("13.50756")
+        first = rope.locator("dd").first.inner_text()
+        rope.get_by_role("combobox", name="位置偏移").select_option("0")
+        rope.get_by_role("button", name="运行微实验").click()
+        expect(rope.locator("dd").last).to_have_text(dot)
+        expect(rope.locator("dd").first).not_to_have_text(first)
 
     def check_three_instances(self, lab, page):
         page.evaluate("""() => {

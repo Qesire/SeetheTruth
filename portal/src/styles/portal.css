@@ -49,6 +49,7 @@
   .concept-progress span { margin-left: .4rem; color: var(--muted); font-size: .85rem; }
   .course { border-bottom: 1px solid var(--line); padding: .55rem 0; }
   .course summary { cursor: pointer; }
+  .concept-analogy { border-inline-start: 3px solid var(--line); padding-inline-start: .8rem; }
   .drawer-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-top: 1rem; }
   .katex-display { overflow-x: auto; overflow-y: hidden; padding: .2rem; }
   .background { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--muted); }

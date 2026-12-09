@@ -11,6 +11,7 @@ const titleId = 'drawer-title-' + item.slug + '-' + instance;
   <dialog class="concept-drawer" aria-labelledby={titleId}>
     <form method="dialog"><button type="submit" autofocus>关闭</button></form>
     <h2 id={titleId}>{item.title}</h2>
+    {item.analogy && <p class="concept-analogy">{item.analogy}</p>}
     <p>{item.definition}</p>
     <p>{item.focus}</p>
     <ConceptExperiment id={item.id} />

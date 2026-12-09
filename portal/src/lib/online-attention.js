@@ -30,5 +30,13 @@ export function runAttention(core, native, chunk, steep) {
   prefixes.push(accepted);
   const dense = denseRow(input.q[0], input.k, input.v);
   const error = Math.max(...dense.map((value, i) => Math.abs(value - accepted.value.output[0][i])));
-  return { accepted, prefixes, error };
+  // Read the two actual prefix maxima to recover the unit change used at the last merge.
+  const previous = prefixes.at(-2);
+  let lastMerge = null;
+  if (previous) {
+    const before = previous.value.rows[0].runningMax;
+    const after = accepted.value.rows[0].runningMax;
+    lastMerge = { before, after, scale: Math.exp(before - after) };
+  }
+  return { accepted, prefixes, error, lastMerge };
 }

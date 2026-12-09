@@ -4,7 +4,6 @@ import { byId, experimentPath } from '../lib/catalog.js';
 const experiment = byId.get('experiment:online-attention');
 ---
 <online-attention-lab data-lab={experiment.native.lab} data-action={experiment.native.action}>
-  <p>固定六组 Key / Value。先比较块长 2 和 6，再切换到大分数输入，观察最大分数最后到达时的归一化。</p>
   <form>
     <label>Key 块长
       <select name="chunk">
@@ -25,6 +24,7 @@ const experiment = byId.get('experiment:online-attention');
         <tbody></tbody>
       </table>
     </div>
+    <p data-last-merge hidden></p>
   </div>
   <p class="native"><a href={experimentPath(experiment)} target="_blank" rel="noopener">在新标签页打开原生实验</a></p>
 </online-attention-lab>
@@ -43,6 +43,7 @@ const experiment = byId.get('experiment:online-attention');
       const status = this.querySelector('[data-status]');
       const results = this.querySelector('[data-results]');
       const table = this.querySelector('tbody');
+      const lastMerge = this.querySelector('[data-last-merge]');
       const replay = this.querySelector('[data-replay]');
       let accepted;
 
@@ -51,6 +52,8 @@ const experiment = byId.get('experiment:online-attention');
         replay.disabled = true;
         results.hidden = true;
         table.replaceChildren();
+        lastMerge.hidden = true;
+        lastMerge.textContent = '';
         status.textContent = '等待运行。合成数值实验。';
       };
       clear();
@@ -75,6 +78,12 @@ const experiment = byId.get('experiment:online-attention');
               '[' + prefix.value.output[0].map(number).join(', ') + ']',
             ];
             for (const value of summary) row.insertCell().textContent = String(value);
+          }
+          if (run.lastMerge) {
+            const { before, after, scale } = run.lastMerge;
+            const underflow = scale === 0 ? '（浮点下溢）' : '';
+            lastMerge.textContent = `合并末块时，最大分数 ${number(before)} → ${number(after)}。旧的总权重和加权和都乘 ${number(scale)}${underflow}。`;
+            lastMerge.hidden = false;
           }
           accepted = run.accepted;
           results.hidden = false;
