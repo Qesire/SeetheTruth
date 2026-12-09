@@ -118,4 +118,9 @@ const experiment = byId.get('experiment:online-attention');
   caption { text-align: left; color: var(--muted); }
   th, td { text-align: right; border-bottom: 1px solid var(--line); padding: .35rem .45rem; }
   .native { margin: 1rem 0 0; }
+  @media (max-width: 400px) {
+    table { font-size: .8rem; white-space: normal; }
+    th, td { padding-inline: .25rem; }
+    td:last-child { overflow-wrap: anywhere; }
+  }
 </style>

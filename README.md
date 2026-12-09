@@ -1,6 +1,4 @@
-# SeetheTruth — 用积木理解并执行大模型计算
-
-## SeetheTruth 2.0 · 个人 AI 科研认知门户
+# SeetheTruth — 个人 AI 科研认知门户
 
 面向个人研究的认知循环：助理解、补背景、拓见解。门户将论文、概念、机制、原生实验、认知仪器和研究问题连接起来。现有教学工作台提供计算、观测和实验基础。
 
@@ -8,7 +6,9 @@
 - [发展规划与工作包](docs/research-portal-roadmap.md)
 - [作者 Skill](portal/skills/interactive-paper-authoring/SKILL.md)
 
-SeetheTruth 是一个 **Scratch 式的大模型原理学习工作台**。在自由画布中连接张量积木，检查端口、形状和计算依赖，逐步追踪数学运算，查看对应论文与工程惯例；对于支持的计算子图，还可以运行微型数值计算、反向传播和参数更新，并**导出独立运行的 NumPy 前向程序或 PyTorch CPU 可训练程序**。
+## 原有研究与教学工具
+
+原有工作台提供 **Scratch 式的大模型原理实验**。在自由画布中连接张量积木，检查端口、形状和计算依赖，逐步追踪数学运算，查看对应论文与工程惯例；对于支持的计算子图，还可以运行微型数值计算、反向传播和参数更新，并**导出独立运行的 NumPy 前向程序或 PyTorch CPU 可训练程序**。
 
 > 当前是公开测试版候选，不是完整大模型训练平台。无需 GPU，也不强制要求构建特定 Transformer 模板。模型源码分析、真实运行轨迹和 Profiler 是独立的可选研究功能。
 
@@ -96,7 +96,7 @@ NumPy 导出另外需要 `python -m pip install numpy`；PyTorch CPU 导出需�
 
 ## 其他入口
 
-- [Learning Studio](learn.html)：产品主入口、自由积木及代码导出。
+- [Learning Studio](learn.html)：自由积木及代码导出。
 - [Architecture Trade-off Lab](tradeoffs.html)：交互比较 GQA 缓存、MoE 参数激活比例与 Loop Transformer 参数共享的解析成本；不表示真实 GPU 加速。
 - Learning Studio 的 **GRAPH COST** 折叠面板直接读取当前实际积木 DAG 的合法张量形状，核算明确覆盖的 MatMul/批量 MatMul/Linear MAC 和物理 Parameter 元素；未覆盖算子不计入总 FLOPs，不冒充 GPU 测速。
   - 同一面板另计融合 Attention/GQA 的 QK/PV GEMM、路由专家 Linear 投影 MAC 与纯函数 Cache 快照元素；可固定当前积木图并与后续修改后的实际图逐项比较差值。不会把这些算术口径当作显存峰值或性能测量。

@@ -93,6 +93,9 @@ class Reader(unittest.TestCase):
             first, second = json.loads(rows.last.locator("td").last.inner_text())
             self.assertLess(abs(first), 1e-290)
             self.assertEqual(second, 5)
+            self.assertTrue(lab.locator(".table-scroll").evaluate(
+                "node => node.scrollWidth <= node.clientWidth"
+            ))
             lab.get_by_role("button", name="复跑").click()
             expect(status).to_contain_text("复跑一致")
 
