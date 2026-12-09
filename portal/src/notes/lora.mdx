@@ -1,0 +1,26 @@
+import ConceptDrawer from '../components/ConceptDrawer.astro';
+
+## 训练空间如何变小？
+
+全量微调需要存储并更新每个权重矩阵的增量。令冻结权重 $W_0\in\mathbb R^{d\times k}$。LoRA 对增量使用 $B\in\mathbb R^{d\times r}$ 和 $A\in\mathbb R^{r\times k}$ 两个可训练因子，令
+
+$$
+y=W_0x+\frac{\alpha}{r}BAx.
+$$
+
+每层适配参数量从 $dk$ 变成 $r(d+k)$，此比较要求相同层、输入输出维度和目标矩阵。$B$ 从零开始时初始增量为零。训练完成后，可在同一线性层把该增量加回冻结权重，合并后使用一个线性变换。[LoRA 原文 §4](https://arxiv.org/html/2106.09685v2#S4)
+
+## 固定矩阵截断与可训练低秩更新
+
+$BA$ 的列空间包含在 $B$ 的列空间中，所以增量的秩最多为 $r$。对已知矩阵做截断 SVD 时，矩阵和误差度量已经给定。LoRA 在任务损失上更新因子，训练过程中的低秩方向由数据、目标和优化共同决定。
+
+<div class="background">背景 <ConceptDrawer id="concept:svd" /> <ConceptDrawer id="concept:low-rank" /></div>
+
+## 阅读证据
+
+**论文报告。** 原文比较了不同模型和任务的适配效果，还消融了作用在哪些投影矩阵以及秩的选择。阅读这些结果时应一起记录基座、目标矩阵、任务和参数预算。[原文 §5–7](https://arxiv.org/html/2106.09685v2#S5)
+
+## 进一步观察
+
+- [Netron](../../instruments/netron/) 可以先定位模型中的投影算子。记录输入和输出形状，再估算给定 $r$ 的参数预算。
+- 在[原生 LoRA 实验](../../experiments/lora/)比较固定输入下的冻结基座项与缩放增量。

@@ -1,29 +1,33 @@
 ---
 import Portal from '../layouts/Portal.astro';
-import { byId, groups, items, itemPath, portalPath } from '../lib/catalog.js';
+import ReadingDashboard from '../components/ReadingDashboard.astro';
+import { catalog, portalPath } from '../lib/catalog.js';
 
-const featured = byId.get('paper:flash-attention');
+const { tracks, primitives } = catalog.navigation;
 ---
-<Portal title="研究门户">
+<Portal title="机理导航台">
   <header class="intro">
-    <p class="kicker">个人 AI 科研门户</p>
-    <h1>从论文到机制</h1>
-    <p class="lede">读懂计算过程，补齐关键背景，用实验检验自己的理解。</p>
-    <a class="primary" href={itemPath(featured)}>读 FlashAttention</a>
+    <h1>机理导航台</h1>
+    <p class="lede">沿研究航道追踪机制，或从一个数学原语开始比较论文和仪器。</p>
   </header>
 
-  {Object.entries(groups).map(([group, label]) => (
-    <section class="listing" id={group}>
-      <h2>{label}</h2>
-      <ul>
-        {items.filter(item => item.group === group).map(item => (
-          <li>
-            <a href={itemPath(item)}>{item.title}</a>
-            <p>{item.summary}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  ))}
-  <footer><a href={portalPath('catalog.json')}>知识与原生资产索引（JSON）</a></footer>
+  <section class="listing" id="tracks">
+    <h2>研究航道</h2>
+    <ul>
+      {Object.entries(tracks).map(([id, track]) => (
+        <li><a href={portalPath('tracks/' + id + '/')}>{track.title}</a><p>{track.prompt}</p></li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="listing" id="mechanisms">
+    <h2>横切机理</h2>
+    <ul>
+      {Object.entries(primitives).map(([id, primitive]) => (
+        <li><a href={portalPath('primitives/' + id + '/')}>{primitive.title}</a><p>{primitive.prompt}</p></li>
+      ))}
+    </ul>
+  </section>
+
+  <ReadingDashboard />
 </Portal>

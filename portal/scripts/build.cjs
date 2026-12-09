@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../..");
 const load = file => require(path.join(root, file));
 const seed = JSON.parse(fs.readFileSync(path.join(root, "portal/knowledge/seed.json"), "utf8"));
+const navigation = require("../knowledge/navigation.json");
 const Core = load("learning_experience_core.js");
 const Operators = load("operator_contracts.js");
 const Knowledge = load("block_knowledge.js");
@@ -70,6 +71,32 @@ function buildCatalog() {
       required(n.task,n.id+" task");
     }
   }
+  const courseIds = new Set(courses.map(course => course.id));
+  const trackCoverage = { courses: new Set(), labs: new Set() };
+  for (const [id, track] of Object.entries(navigation.tracks)) {
+    required(track.title, id + " title");
+    required(track.prompt, id + " prompt");
+    for (const item of track.items) assert.ok(ids.has(item), "Resolve track item " + item);
+    for (const course of track.courses) {
+      assert.ok(courseIds.has(course), "Resolve track course " + course);
+      trackCoverage.courses.add(course);
+    }
+    for (const lab of track.labs) {
+      assert.ok(labIndex.has(lab), "Resolve track lab " + lab);
+      required(navigation.labTitles[lab], lab + " display title");
+      trackCoverage.labs.add(lab);
+    }
+  }
+  assert.deepEqual(trackCoverage.courses, courseIds, "Cover every canonical course");
+  assert.deepEqual(trackCoverage.labs, new Set(labIndex.keys()), "Cover every specialist lab");
+  for (const [id, primitive] of Object.entries(navigation.primitives)) {
+    required(primitive.title, id + " title");
+    required(primitive.prompt, id + " prompt");
+    for (const [ref, view] of Object.entries(primitive.views)) {
+      assert.ok(ids.has(ref), "Resolve primitive reference " + ref);
+      required(view, "Explain perspective: " + ref);
+    }
+  }
   for(const edge of seed.relations) {
     assert.ok(ids.has(edge.from)&&ids.has(edge.to),"Resolve relationship endpoints");
     assert.ok(edgeTypes.has(edge.type),"Use registered relation type");
@@ -83,7 +110,7 @@ function buildCatalog() {
     if(n.type==="experiment") return {...n,href:labIndex.get(n.native.lab).href,action:labIndex.get(n.native.lab).actions.find(a=>a.name===n.native.action)};
     return n;
   })]));
-  return {schema:"seethetruth-portal-catalog-v1",tracks:seed.tracks,...projected,relations:seed.relations,operators,courses,labs};
+  return {schema:"seethetruth-portal-catalog-v1",tracks:seed.tracks,...projected,relations:seed.relations,operators,courses,labs,navigation};
 }
 
 const esc = s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

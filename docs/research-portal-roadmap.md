@@ -97,7 +97,7 @@ observation_snapshots.js 现有 create、restore、fork、route；unified_observ
 ## 9. 开发状态
 
 P0：本次提交提供规划、知识种子、作者 Skill 与目录构建器。  
-P1：Astro 已生成知识详情入口和 FlashAttention L2 草稿。文章可就地查阅背景，调用 UnifiedCore 运行合成前向、对照整行参考并复跑。原生论文实验台直接打开对应方法，阅读页保留当前结果。
-待完成：LoRA / PagedAttention L1 精读、标准注意力对比页、快照交接和作者导入。
+P1：门户按四条研究航道、五个横切机理、最近阅读与待补齐概念组织。航道复用原课程与专项注册表。仪器任务保留独立项目入口。FlashAttention 提供 L2 草稿，LoRA、PagedAttention 与 RoFormer 提供 L1 精读。四种背景抽屉调用 UnifiedCore 运行原生小图，核验快照后交给工作台编辑。
+待完成：作者导入、工作台分支回流、论文包内外部 Trace 适配和真实硬件证据驱动的 L3 专著。
 
 验证记录：以最终提交对应的目录构建输出、原生回归测试和真实浏览器记录作为完成依据。

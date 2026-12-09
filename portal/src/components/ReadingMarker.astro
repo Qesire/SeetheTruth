@@ -1,0 +1,18 @@
+---
+const { paper } = Astro.props;
+---
+<span data-reading-paper={paper} hidden></span>
+
+<script>
+  import { recordReading } from '../lib/reading-state.js';
+
+  function recordCurrentPaper() {
+    for (const marker of document.querySelectorAll('[data-reading-paper]')) {
+      recordReading(marker.dataset.readingPaper);
+    }
+  }
+  recordCurrentPaper();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) recordCurrentPaper();
+  });
+</script>

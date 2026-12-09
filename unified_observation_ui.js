@@ -43,7 +43,7 @@ function mount(options={}){
  comparison.style.cssText=detail.style.cssText;
  host.replaceChildren(h,hint,tools,importer,sourceLink,status,menu,coords,check,detail,comparison);
  let current=null,inventory=null,baseline=null,foreignSnapshot=null,checkpointSource=null,sourceIndex=0,stepIndex=0;
- const HANDOFF_KEY='SeetheTruthObservationHandoffV1';
+ const HANDOFF_KEY=snapshots.HANDOFF_KEY;
  function setStatus(message,failed=false){status.textContent=message;status.style.color=failed?'#ffb1a7':'#a5e9d9';}
  function chosen(){
   const group=inventory?.sources[sourceIndex],point=group?.steps[stepIndex];
@@ -259,6 +259,7 @@ function mount(options={}){
    if((location.pathname.split('/').at(-1)||'index.html')!==about.sourceHref)return;
    const restored=importSnapshot(parsed);
    store.removeItem(HANDOFF_KEY);
+   if(typeof options.onHandoff==="function")options.onHandoff(restored);
    return restored;
   }catch(error){
    try{store.removeItem(HANDOFF_KEY);}catch(_){}

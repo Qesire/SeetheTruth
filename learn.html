@@ -637,6 +637,15 @@ function setPreset(name){
   say("任务已加载；可以运行，也可以修改参数和连线。");
  }catch(e){say(e.message,true);}
 }
+function loadEditableGraph(input){
+ const validated=L.validateGraph(input);L.order(validated);
+ coordinateFocusSession.clear();shapeCoordsByNode.clear();elementLineageState=null;realAssociationId=null;
+ graph=validated;activeComposite=null;compositeHistory=[];zoomOverride=null;zoomMode="readable";
+ undo=[];redo=[];run=null;runGraph=null;runScope=null;backwardTrace=null;trainStatus=null;step=-1;
+ selected=graph.nodes[0].id;from=null;
+ document.querySelectorAll("[data-preset]").forEach(button=>button.classList.remove("active"));
+ restoreOptimizerControls();render();
+}
 function openComposite(id,history){
  try{coordinateFocusSession.clear();shapeCoordsByNode.clear();elementLineageState=null;backwardTrace=null;trainStatus=null;
   const next=A.get(id);if(!next)throw Error("未知复合模块 "+id);
@@ -1387,6 +1396,13 @@ const coreLessons=UnifiedCore.activateGraphLessons(
 const coreInventory=UnifiedCore.inventory(coreLessons.map(x=>x.id));
 window.SeetheTruthUnifiedWorkbench=Object.freeze({
  schema:UnifiedCore.SCHEMA,counts:coreInventory.counts,
+ openVerifiedHandoff:restored=>{
+  const record=restored?.record;
+  if(!restored?.restored||record?.kind!=="graph"||!record.numericOk||!record.id.startsWith("portal_"))
+   throw Error("缺少已复跑的门户计算图");
+  loadEditableGraph(record.graph);
+  say("已从门户打开复跑核验后的可编辑图。可修改参数与连线。");
+ },
  inspect:()=>UnifiedCore.inspectGraph(graph,{numeric:false}),
  inspectAccepted:()=>{
   const numeric=!!run&&run.evidence==="deterministic_browser_teaching_simulation_not_model_execution";
@@ -1612,8 +1628,8 @@ $("#save").onclick=()=>{
 $("#load").addEventListener("change",async e=>{
  const file=e.target.files?.[0];if(!file)return;
  try{if(file.size>65536)throw Error("文件大于 64 KiB，不允许导入");
-  graph=L.validateGraph(JSON.parse(await file.text()));L.order(graph);
-  undo=[];redo=[];run=null;backwardTrace=null;trainStatus=null;step=-1;selected=graph.nodes[0].id;from=null;restoreOptimizerControls();render();say("已导入学习工程，内容未经执行。");
+  loadEditableGraph(JSON.parse(await file.text()));
+  say("已导入学习工程，内容未经执行。");
  }catch(err){say("导入被拒绝："+err.message,true);}finally{e.target.value="";}
 });
 window.addEventListener("resize",drawWires);
@@ -1684,6 +1700,10 @@ const panel=window.SeetheTruthUnifiedObservationUI.mount({
   if(record.id!=="training"||record.operation!=="graph_step")return;
   const nodeId=proof.detail?.after?.nodeId;
   if(nodeId)workbench.focusNode(nodeId);
+ },
+ onHandoff:restored=>{
+  if(new URLSearchParams(location.search).get("portal")==="edit-graph")
+   workbench.openVerifiedHandoff(restored);
  },
  title:"统一积木观测 · 图计算 / VJP / Optimizer / 状态"
 });

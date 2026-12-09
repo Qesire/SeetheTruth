@@ -30,7 +30,7 @@ jobs:
       - name: Verify knowledge, native assets and numerical contracts
         run: |
           node portal/scripts/build.cjs --check
-          node --test portal/tests/online-attention.test.js
+          node --test portal/tests/online-attention.test.js portal/tests/concept-experiments.test.js
       - name: Build research portal
         run: |
           npm ci --prefix portal

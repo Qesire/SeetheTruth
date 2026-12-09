@@ -1,0 +1,22 @@
+import ConceptDrawer from '../components/ConceptDrawer.astro';
+
+## 让分数感知位置差
+
+对一个通道对，先将位置 $m$ 的 Query 和位置 $n$ 的 Key 投影为二维向量 $q$ 和 $k$，再分别旋转 $m\theta$ 与 $n\theta$。旋转矩阵满足 $R(a)^\top=R(-a)$，因此
+
+$$
+\begin{aligned}
+a_{mn}&=(R(m\theta)q)^\top(R(n\theta)k)\\
+      &=q^\top R((n-m)\theta)k.
+\end{aligned}
+$$
+
+在内容向量固定时，共同平移两个位置保持该内积。实际模型里不同 Token 的内容向量也会变化。多维情形把通道分组，对各组使用不同频率，再汇总组间对内积的贡献。[RoFormer 原文 §3.2](https://arxiv.org/html/2104.09864v5#S3.SS2)
+
+<div class="background">检查正交性 <ConceptDrawer id="concept:rope" /></div>
+
+## 怎样读实验
+
+**论文报告。** 对照各任务的基线、模型和训练设置，再区分位置编码的效果与其他条件差异。旋转保范数是数学性质，长上下文泛化要结合频率配置、训练长度和任务来验证。[原文 §4](https://arxiv.org/html/2104.09864v5#S4)
+
+在 [LLM Visualization](../../instruments/llm-viz/) 定位 Q/K 投影与点积路径，辨认位置作用点和后续概率归一化的位置。具体实现的通道配对要从模型源码确认。

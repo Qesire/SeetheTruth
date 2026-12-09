@@ -1,0 +1,23 @@
+import ConceptDrawer from '../components/ConceptDrawer.astro';
+
+## 优化对象是动态增长的 KV 缓存
+
+生成过程中，每一步将新的 Key 和 Value 追加到请求的历史缓存。请求长度未知，连续预分配会产生未用空间，分支生成也可能重复保存相同的前缀。PagedAttention 把 Token 序列划分为固定长度的逻辑块，每条序列的块表记录对应的物理块。[原文 §3–4](https://arxiv.org/html/2309.06180v1#S4)
+
+<div class="background">背景 <ConceptDrawer id="concept:kv-cache" /></div>
+
+## 从逻辑位置找到物理数据
+
+设逻辑位置 $t$ 从零起算，每个块存 $B$ 个位置。读取前先计算
+
+$$
+b=\lfloor t/B\rfloor,\qquad j=t\bmod B.
+$$
+
+接着查物理块 $p=\mathrm{blockTable}[b]$，在 $p$ 的槽位 $j$ 读取历史 K/V。多个序列可以引用同一前缀块，写入共享块时按需复制。最后一块的未写部分仍会占用该物理块的一部分容量。
+
+## 观察量和适用条件
+
+**论文报告。** vLLM 的端到端测量涵盖缓存管理、内核实现和请求调度。比较图表时固定模型、请求长度分布、分支数和延迟条件，再区分缓存空间、单次 Kernel 耗时与服务吞吐。[评测与消融 §6–7](https://arxiv.org/html/2309.06180v1#S6)
+
+在 [LLM Visualization](../../instruments/llm-viz/) 先沿一个 Query 找到历史 K/V，再到[原生 KV 实验](../../experiments/kv-cache/) 观察前缀共享和缓存状态。对照 FlashAttention 时，分别追踪中间矩阵的 IO 和请求级 KV 存储。

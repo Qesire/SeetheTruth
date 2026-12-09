@@ -1,0 +1,156 @@
+{
+  "tracks": {
+    "architecture": {
+      "title": "大模型架构",
+      "prompt": "信息如何在 Token、注意力头与 FFN 之间流动？",
+      "items": [
+        "instrument:transformer-explainer",
+        "instrument:llm-viz",
+        "paper:roformer",
+        "concept:rope",
+        "paper:flash-attention"
+      ],
+      "courses": [
+        "building",
+        "loop"
+      ],
+      "labs": [
+        "source_atlas",
+        "tradeoffs",
+        "capabilities",
+        "real_model"
+      ]
+    },
+    "inference": {
+      "title": "推理系统与硬件感知",
+      "prompt": "从注意力的算术到缓存地址、访存与请求调度。",
+      "items": [
+        "paper:flash-attention",
+        "paper:paged-attention",
+        "concept:gpu-memory-hierarchy"
+      ],
+      "courses": [
+        "cache",
+        "prefill",
+        "scheduler",
+        "worker"
+      ],
+      "labs": [
+        "cache",
+        "deepinfer_kv",
+        "deepinfer_scheduler",
+        "deepinfer_worker",
+        "deepinfer_prefill",
+        "telemetry"
+      ]
+    },
+    "video": {
+      "title": "视频与扩散生成",
+      "prompt": "追踪时空 Token、条件注入和跨步状态。",
+      "items": [
+        "instrument:diffusion-explainer",
+        "mechanism:online-reduction",
+        "question:cache-feature"
+      ],
+      "courses": [
+        "multimodal"
+      ],
+      "labs": [
+        "wan_ffn",
+        "semantic_state"
+      ]
+    },
+    "adaptation": {
+      "title": "高效微调与表示学习",
+      "prompt": "观察约束如何改变参数空间、梯度与训练过程。",
+      "items": [
+        "paper:lora",
+        "concept:svd",
+        "instrument:marimo"
+      ],
+      "courses": [
+        "papers",
+        "engineering_journey",
+        "engineering_pipeline"
+      ],
+      "labs": [
+        "paper",
+        "training",
+        "micro_training",
+        "engineering_journey",
+        "engineering_pipeline"
+      ]
+    }
+  },
+  "primitives": {
+    "tiling-io": {
+      "title": "分块与访存优化",
+      "prompt": "相同算术如何通过调度减少中间量的搬运？",
+      "views": {
+        "paper:flash-attention": "逐块消费分数矩阵，观察 HBM 与片上存储间的数据移动。",
+        "concept:matrix-tiling": "区分计算分块、数据复用与中间存储。",
+        "concept:gpu-memory-hierarchy": "将算法读写量与设备实测区分。",
+        "experiment:online-attention": "改变 Key 块长，检查数值等价。"
+      }
+    },
+    "attention-routing": {
+      "title": "注意力路由",
+      "prompt": "沿一条 Query→Key→Value 路径，追踪分数、权重、调度与状态存储。",
+      "views": {
+        "instrument:transformer-explainer": "从一个 Token 找到 Q/K/V 和加权聚合，再观察输出采样概率。",
+        "instrument:bertviz": "固定一句输入，对比不同层和头中同一 Token 的注意力关系。",
+        "instrument:llm-viz": "沿一个 Token 穿过张量视图，核对头、行和特征轴。",
+        "paper:flash-attention": "观察保持权重语义时，如何重排算术与中间量存储。",
+        "paper:paged-attention": "追踪权重作用的历史 K/V 如何通过块表取回。",
+        "concept:rope": "比较相对位置如何改变 Q/K 内积。",
+        "paper:roformer": "从通道对的旋转推导相对位置如何进入点积。"
+      }
+    },
+    "low-rank": {
+      "title": "低秩近似",
+      "prompt": "固定矩阵的最佳截断和训练出来的低秩更新各在优化什么？",
+      "views": {
+        "concept:svd": "运行保留一项和两项的矩阵重构，观察误差。",
+        "paper:lora": "在任务损失下学习受限秩的权重更新。",
+        "mechanism:low-rank-parameterization": "从矩阵形状推出参数开销和秩上界。"
+      }
+    },
+    "time-state": {
+      "title": "时间步与状态转移",
+      "prompt": "跟踪一次更新读了什么状态，下一步必须继承什么？",
+      "views": {
+        "concept:kv-cache": "逐 Token 观察缓存如何增长。",
+        "instrument:diffusion-explainer": "追踪文本条件与逐步去噪。",
+        "question:cache-feature": "检验视频中间特征能否按状态身份被复用。"
+      }
+    },
+    "scheduling-cache": {
+      "title": "调度与缓存",
+      "prompt": "追踪逻辑位置、物理资源和请求生命周期。",
+      "views": {
+        "paper:paged-attention": "从块索引推导 KV 读取。",
+        "mechanism:memory-remapping": "比较共享、写时复制和回收。",
+        "experiment:kv-cache": "在原生实验中跟踪扩展、共享与释放。"
+      }
+    }
+  },
+  "labTitles": {
+    "source_atlas": "模型源码结构",
+    "engineering_journey": "十二阶段工程实验",
+    "engineering_pipeline": "训练流水线",
+    "tradeoffs": "架构成本对照",
+    "paper": "论文变换实验台",
+    "training": "训练状态",
+    "micro_training": "训练微流程",
+    "cache": "KV Cache 实验",
+    "semantic_state": "张量语义与状态",
+    "wan_ffn": "Wan2.2 FFN",
+    "deepinfer_worker": "DeepInfer Worker",
+    "deepinfer_kv": "DeepInfer KV 生命周期",
+    "deepinfer_scheduler": "DeepInfer 调度",
+    "deepinfer_prefill": "DeepInfer Prefill",
+    "real_model": "真实模型采集查看器",
+    "capabilities": "算子能力矩阵",
+    "telemetry": "Profiler 遥测"
+  }
+}

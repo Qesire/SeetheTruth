@@ -48,7 +48,11 @@ class Reader(unittest.TestCase):
         try:
             response = page.goto(base + "/portal/dist/")
             self.assertTrue(response.ok)
-            page.get_by_role("link", name="读 FlashAttention", exact=True).click()
+            expect(page.get_by_role("heading", name="机理导航台")).to_be_visible()
+            page.get_by_role("link", name="注意力路由", exact=True).click()
+            for title in ("Transformer Explainer", "BertViz", "FlashAttention", "PagedAttention"):
+                expect(page.get_by_role("link", name=title, exact=True)).to_be_visible()
+            page.get_by_role("link", name="FlashAttention", exact=True).click()
             expect(page.get_by_role("heading", name="FlashAttention", exact=True)).to_be_visible()
             expect(page.locator(".katex-display")).to_have_count(2)
             expect(page.locator(".katex-error")).to_have_count(0)
@@ -61,16 +65,26 @@ class Reader(unittest.TestCase):
 
             trigger = page.get_by_role("button", name="Log-Sum-Exp", exact=True)
             trigger.focus()
+            scroll_position = page.evaluate("window.scrollY")
             page.keyboard.press("Enter")
             drawer = page.get_by_role("dialog", name="Log-Sum-Exp")
             expect(drawer).to_be_visible()
-            self.assertIn("/concepts/log-sum-exp/", drawer.get_by_role("link").get_attribute("href"))
+            self.assertIn(
+                "/concepts/log-sum-exp/",
+                drawer.get_by_role("link", name="查看概念页").get_attribute("href"),
+            )
+            drawer.get_by_role("combobox", name="分数整体偏移").select_option("1000")
+            drawer.get_by_role("button", name="运行微实验").click()
+            expect(drawer.locator("[data-status]")).to_contain_text("5 个原生节点")
+            expect(drawer.locator("dd").first).to_contain_text("1001.")
+            drawer.get_by_role("checkbox", name="标记已掌握").check()
             if width == 1440:
                 page.keyboard.press("Escape")
             else:
                 drawer.get_by_role("button", name="关闭").tap()
             expect(drawer).not_to_be_visible()
             expect(trigger).to_be_focused()
+            self.assertEqual(scroll_position, page.evaluate("window.scrollY"))
 
             lab = page.locator("online-attention-lab").first
             run = lab.get_by_role("button", name="运行", exact=True)
@@ -120,9 +134,74 @@ class Reader(unittest.TestCase):
             expect(rows).to_have_count(0)
             expect(lab.get_by_role("button", name="复跑")).to_be_disabled()
             expect(select).to_have_value("2")
+            if width == 1440:
+                self.check_dashboard_and_handoff(page, base)
             self.assertEqual(errors, [])
         finally:
             page.close()
+
+    def check_dashboard_and_handoff(self, page, base):
+        page.goto(base + "/portal/dist/")
+        dashboard = page.locator("reading-dashboard")
+        expect(dashboard.get_by_role("link", name="FlashAttention", exact=True)).to_be_visible()
+        expect(dashboard.get_by_role("link", name="矩阵分块", exact=True)).to_be_visible()
+        expect(dashboard.get_by_role("link", name="Log-Sum-Exp", exact=True)).not_to_be_visible()
+        tiling = dashboard.locator('[data-recent="paper:flash-attention"] [data-concept="concept:matrix-tiling"]')
+        expect(tiling.locator("[data-state]")).to_have_text("未查阅")
+
+        dashboard.get_by_role("link", name="FlashAttention", exact=True).click()
+        page.get_by_role("button", name="Log-Sum-Exp", exact=True).click()
+        drawer = page.get_by_role("dialog", name="Log-Sum-Exp")
+        expect(drawer.get_by_role("checkbox", name="标记已掌握")).to_be_checked()
+        drawer.get_by_role("combobox", name="分数整体偏移").select_option("-1000")
+        drawer.get_by_role("button", name="运行微实验").click()
+        edit = drawer.get_by_role("button", name="用当前参数打开可编辑图")
+        expect(edit).to_be_enabled()
+        edit.click()
+        page.wait_for_url("**/learn.html?portal=edit-graph")
+        expect(page.locator("#status")).to_contain_text("可编辑图")
+        loaded = page.evaluate("SeetheTruthUnifiedWorkbench.inspect().graph")
+        self.assertEqual(len(loaded["nodes"]), 5)
+        projection = next(node for node in loaded["nodes"] if node["id"] == "projection")
+        self.assertEqual(projection["params"]["values"][-1], [-10, -10, -10])
+        page.locator("#studyMode").select_option("numeric")
+        page.locator("#run").click()
+        self.assertTrue(page.evaluate("SeetheTruthUnifiedWorkbench.inspectAccepted().numericOk"))
+        page.locator('#blocks [data-node="projection"]').click()
+        matrix = page.locator("#parameterMatrix")
+        matrix.fill("[[1,0,0],[0,1,0],[0,0,1],[10,10,10]]")
+        matrix.press("Tab")
+        page.locator("#run").click()
+        with page.expect_download():
+            branch = page.evaluate("SeetheTruthObservationPanel.forkSnapshot()")
+        self.assertIsNotNone(branch["parent"])
+        changed = next(node for node in branch["input"]["nodes"] if node["id"] == "projection")
+        self.assertEqual(changed["params"]["values"][-1], [10, 10, 10])
+        self.assertIsNone(page.evaluate(
+            "sessionStorage.getItem(SeetheTruthObservationSnapshots.HANDOFF_KEY)"
+        ))
+
+        page.goto(base + "/portal/dist/library/")
+        page.get_by_role("searchbox", name="搜索 150 个算子").fill("rope2d")
+        expect(page.locator("[data-operator]:visible")).to_have_count(1)
+        page.get_by_role("link", name="LoRA", exact=True).click()
+        expect(page.get_by_role("heading", name="训练空间如何变小？")).to_be_visible()
+        page.get_by_role("button", name="SVD 奇异值分解", exact=True).click()
+        svd = page.get_by_role("dialog", name="SVD 奇异值分解")
+        svd.get_by_role("button", name="运行微实验").click()
+        expect(svd.locator("[data-status]")).to_contain_text("5 个原生节点")
+        expect(svd.locator("dd").last).to_have_text("2")
+
+        page.goto(base + "/portal/dist/observatory/")
+        for title in ("Transformer Explainer", "LLM Visualization", "TorchLens", "marimo"):
+            expect(page.get_by_role("link", name=title, exact=True)).to_be_visible()
+        page.goto(base + "/portal/dist/primitives/attention-routing/")
+        page.get_by_role("button", name="RoPE 旋转矩阵", exact=True).click()
+        rope = page.get_by_role("dialog", name="RoPE 旋转矩阵")
+        rope.get_by_role("combobox", name="位置偏移").select_option("4")
+        rope.get_by_role("button", name="运行微实验").click()
+        expect(rope.locator("[data-status]")).to_contain_text("4 个原生节点")
+        expect(rope.locator("dd").last).to_have_text("25")
 
     def check_three_instances(self, lab, page):
         page.evaluate("""() => {

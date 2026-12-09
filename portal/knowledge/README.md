@@ -25,6 +25,10 @@ seed 表示知识入口与待扩充的笔记计划，drafted 表示已形成结�
 
 从 operator_contracts.inventory() 与 block_knowledge.get(kind) 获取算子及知识卡；从 teaching_curriculum.lessons 获取课程；从 UnifiedCore.labs 与 describeActions(id) 获取专项域和动作。每条资产保留原身份与能力字段。已验证执行证据以原有能力合同和实际记录为依据。
 
+## 首页导航
+
+navigation.json 选取四条航道和五个横切机理。每条航道引用知识 ID、原生课程 ID 与专项目录 ID，构建会验证其完整覆盖。横切入口为每个论文或仪器保留一段独立的观察任务。
+
 ## 个人状态和证据
 
-个人状态采用独立记录，键为知识 ID，状态包括待学习、阅读中、需复习、可独立推导。记录原文锚点、阅读时间、实验快照及个人认识。发布笔记采用显式选择。执行证据沿用原运行时标签；论文报告使用 PAPER_REPORTED；研究假说使用 HYPOTHESIS。
+当前浏览器分别保存最近阅读、已查阅和手动掌握状态。待补齐概念沿知识索引中有来源的前置关系推出。原文锚点、笔记、导出恢复与实验分支回流属于后续个人工作区。发布笔记采用显式选择。执行证据沿用原运行时标签；论文报告使用 PAPER_REPORTED；研究假说使用 HYPOTHESIS。

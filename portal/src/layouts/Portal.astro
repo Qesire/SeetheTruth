@@ -17,9 +17,11 @@ const { title } = Astro.props;
     <header class="masthead">
       <a class="brand" href={portalPath()}>SeetheTruth</a>
       <nav aria-label="门户导航">
-        <a href={portalPath('#papers')}>论文</a>
-        <a href={portalPath('#concepts')}>概念与机制</a>
-        <a href={portalPath('#instruments')}>仪器</a>
+        <a href={portalPath('#tracks')}>航道</a>
+        <a href={portalPath('#mechanisms')}>机理</a>
+        <a href={portalPath('library/')}>知识库</a>
+        <a href={portalPath('observatory/')}>仪器室</a>
+        <a href={portalPath('#reading')}>我的阅读</a>
       </nav>
     </header>
     <main id="content" tabindex="-1"><slot /></main>

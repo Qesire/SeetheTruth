@@ -1,0 +1,64 @@
+---
+import { byId, catalog, itemPath, prerequisites } from '../lib/catalog.js';
+---
+<reading-dashboard>
+  <section id="reading" aria-labelledby="reading-title">
+    <h2 id="reading-title">我的阅读</h2>
+    <p data-empty>读过一篇论文后，这里会列出最近阅读和待补齐的概念。</p>
+    <ol class="clean-list">
+      {catalog.papers.map(paper => (
+        <li data-recent={paper.id} hidden>
+          <a href={itemPath(byId.get(paper.id))}>{paper.title}</a>
+          <ul class="concept-progress">
+            {prerequisites(paper.id).map(concept => (
+              <li data-concept={concept.id}>
+                <a href={itemPath(concept)}>{concept.title}</a> <span data-state></span>
+              </li>
+            ))}
+          </ul>
+          <p data-complete hidden>前置概念均已标记掌握</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+</reading-dashboard>
+
+<script>
+  import { onReadingChange, readingState } from '../lib/reading-state.js';
+
+  class ReadingDashboard extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const list = this.querySelector('ol');
+      const entries = new Map(Array.from(list.children, entry => [entry.dataset.recent, entry]));
+      const refresh = () => {
+        const { recent, concepts } = readingState();
+        for (const entry of entries.values()) entry.hidden = true;
+        const recorded = [...new Set(recent)].filter(id => entries.has(id));
+        for (const id of recorded) {
+          const entry = entries.get(id);
+          entry.hidden = false;
+          let pending = 0;
+          const items = entry.querySelectorAll('[data-concept]');
+          for (const item of items) {
+            const status = concepts[item.dataset.concept];
+            item.hidden = status === 'mastered';
+            if (!item.hidden) pending++;
+            item.querySelector('[data-state]').textContent = status === 'seen' ? '已查阅 · 待掌握' : '未查阅';
+          }
+          entry.querySelector('[data-complete]').hidden = !items.length || pending > 0;
+          list.append(entry);
+        }
+        this.querySelector('[data-empty]').hidden = recorded.length > 0;
+      };
+      onReadingChange(refresh, this.events.signal);
+      refresh();
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+  customElements.define('reading-dashboard', ReadingDashboard);
+</script>

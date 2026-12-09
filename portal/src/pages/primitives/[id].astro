@@ -1,0 +1,28 @@
+---
+import Portal from '../../layouts/Portal.astro';
+import ConceptDrawer from '../../components/ConceptDrawer.astro';
+import { catalog, byId, groups, itemPath } from '../../lib/catalog.js';
+
+export function getStaticPaths() {
+  return Object.entries(catalog.navigation.primitives).map(([id, primitive]) => ({
+    params: { id }, props: { primitive },
+  }));
+}
+
+const { primitive } = Astro.props;
+const includesRoPE = Object.hasOwn(primitive.views, 'concept:rope');
+---
+<Portal title={primitive.title}>
+  <header class="intro"><h1>{primitive.title}</h1><p class="lede">{primitive.prompt}</p></header>
+  <section class="related">
+    <h2>比较观察角度</h2>
+    <ul>{Object.entries(primitive.views).map(([id, view]) => {
+      const item = byId.get(id);
+      return <li>
+        <a href={itemPath(item)}>{item.title}</a> <small>{groups[item.group]}</small>
+        <p>{view}</p>
+      </li>;
+    })}</ul>
+  </section>
+  {includesRoPE && <div class="background">原生微实验 <ConceptDrawer id="concept:rope" /></div>}
+</Portal>

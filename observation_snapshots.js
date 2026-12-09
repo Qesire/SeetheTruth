@@ -3,7 +3,7 @@
  * signature, hardware attestation, or authentication of a user-supplied file.
  */
 (function(root,factory){"use strict";const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;if(root)root.SeetheTruthObservationSnapshots=api;})(typeof window!=="undefined"?window:null,function(){"use strict";
-const SCHEMA="seethetruth-observation-snapshot-v1",MAX_BYTES=196608;
+const SCHEMA="seethetruth-observation-snapshot-v1",MAX_BYTES=196608,HANDOFF_KEY="SeetheTruthObservationHandoffV1";
 const fail=m=>{throw Error("observation snapshot: "+m)};
 const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -263,5 +263,5 @@ function describe(core,snapshot){
   label:s.label,evidence:s.evidence,cursor:s.cursor||null,sourceHref:route(core,s),
   replayVerified:false,imported:true});
 }
-return Object.freeze({SCHEMA,MAX_BYTES,create,fork,at,resumeKV,resumeTraining,validate,restore,describe,route});
+return Object.freeze({SCHEMA,MAX_BYTES,HANDOFF_KEY,create,fork,at,resumeKV,resumeTraining,validate,restore,describe,route});
 });

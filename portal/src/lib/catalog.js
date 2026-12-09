@@ -37,3 +37,22 @@ export function experimentPath(item) {
   const patch = item.native.lab === 'paper' ? paperPatches[item.native.action] : undefined;
   return `/${item.href}${patch ? '?patch=' + patch : ''}`;
 }
+
+export function prerequisites(paperId) {
+  const visited = new Set();
+  const concepts = [];
+  function visit(id) {
+    if (visited.has(id)) return;
+    visited.add(id);
+    const item = byId.get(id);
+    if (item.type === 'concept') concepts.push(item);
+    for (const edge of catalog.relations) {
+      if (edge.from !== id || edge.scope !== 'conceptual') continue;
+      if (edge.type === 'requires' || item.type === 'paper' && edge.type === 'implements') {
+        visit(edge.to);
+      }
+    }
+  }
+  visit(paperId);
+  return concepts;
+}

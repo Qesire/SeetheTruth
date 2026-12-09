@@ -1,6 +1,12 @@
 ---
 import Portal from '../../layouts/Portal.astro';
 import FlashAttention from '../../notes/flash-attention.mdx';
+import LoRA from '../../notes/lora.mdx';
+import PagedAttention from '../../notes/paged-attention.mdx';
+import RoFormer from '../../notes/roformer.mdx';
+import ReadingMarker from '../../components/ReadingMarker.astro';
+import ConceptMarker from '../../components/ConceptMarker.astro';
+import ConceptExperiment from '../../components/ConceptExperiment.astro';
 import { byId, items, groups, itemPath, experimentPath, portalPath, related } from '../../lib/catalog.js';
 
 export function getStaticPaths() {
@@ -8,23 +14,30 @@ export function getStaticPaths() {
 }
 const { item } = Astro.props;
 const edges = related(item.id);
-const isFlashAttention = item.id === 'paper:flash-attention';
+const notes = {
+  'paper:flash-attention': FlashAttention,
+  'paper:lora': LoRA,
+  'paper:paged-attention': PagedAttention,
+  'paper:roformer': RoFormer,
+};
+const Note = notes[item.id];
+const groupLink = item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>
   <article class="reader">
     <header class="intro">
-      <a class="kicker" href={portalPath('#' + item.group)}>{groups[item.group]}</a>
+      <a class="kicker" href={portalPath(groupLink)}>{groups[item.group]}</a>
+      {item.type === 'paper' && <span class="kicker"> / {Note ? item.targetLevel : '计划 ' + item.targetLevel}</span>}
       <h1>{item.title}</h1>
       <p class="lede">{item.summary}</p>
     </header>
 
-    {isFlashAttention ? (
-      <>
-        <script is:inline src={portalPath('runtime/' + byId.get('experiment:online-attention').native.source)} defer></script>
-        <script is:inline src={portalPath('runtime/learning_experience_core.js')} defer></script>
-        <FlashAttention />
-      </>
-    ) : (
+    {item.type === 'paper' && <ReadingMarker paper={item.id} />}
+    {item.id === 'paper:flash-attention' && <>
+      <script is:inline src={portalPath('runtime/' + byId.get('experiment:online-attention').native.source)} defer></script>
+      <script is:inline src={portalPath('runtime/learning_experience_core.js')} defer></script>
+    </>}
+    {Note ? <Note /> : (
       <>
         {item.type === 'paper' && <dl class="facts">
           <div><dt>研究问题</dt><dd>{item.note.question}</dd></div>
@@ -32,17 +45,21 @@ const isFlashAttention = item.id === 'paper:flash-attention';
           <div><dt>阅读重点</dt><dd>{item.note.focus}</dd></div>
           <div><dt>证据</dt><dd>{item.note.evidence}</dd></div>
         </dl>}
-        {item.type === 'concept' && <dl class="facts">
-          <div><dt>定义</dt><dd>{item.definition}</dd></div>
-          <div><dt>理解重点</dt><dd>{item.focus}</dd></div>
-        </dl>}
+        {item.type === 'concept' && <>
+          <dl class="facts">
+            <div><dt>定义</dt><dd>{item.definition}</dd></div>
+            <div><dt>理解重点</dt><dd>{item.focus}</dd></div>
+          </dl>
+          <ConceptExperiment id={item.id} />
+          <p><ConceptMarker id={item.id} /></p>
+        </>}
         {item.type === 'mechanism' && <dl class="facts">
           <div><dt>所用性质</dt><dd>{item.property}</dd></div>
           <div><dt>计算变换</dt><dd>{item.transformation}</dd></div>
         </dl>}
         {item.type === 'instrument' && <>
           <ul>{item.tasks.map(task => <li>{task}</li>)}</ul>
-          <a href={item.launch.url}>打开 {item.title}</a>
+          <a href={item.launch.url} target="_blank" rel="noopener">在新标签页打开 {item.title}</a>
         </>}
         {item.type === 'experiment' && <>
           <p>{item.task}</p>
@@ -55,7 +72,7 @@ const isFlashAttention = item.id === 'paper:flash-attention';
       </>
     )}
 
-    {item.sources && !isFlashAttention && (
+    {item.sources && !Note && (
       <section>
         <h2>来源</h2>
         <ul>{item.sources.map((source, i) => <li><a href={source}>来源 {i + 1} · {new URL(source).hostname}</a></li>)}</ul>
