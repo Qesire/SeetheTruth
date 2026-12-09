@@ -1,0 +1,55 @@
+@layer base {
+  :root {
+    font: 17px/1.7 "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: #172c2c;
+    background: #f8f6ef;
+    --ink: #172c2c;
+    --muted: #47605c;
+    --accent: #176448;
+    --line: #c7d2c7;
+    --panel: #eef2e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: var(--accent); text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: .12em; }
+  :focus-visible { outline: 3px solid #a04a20; outline-offset: 3px; }
+  button, select { font: inherit; }
+  button { cursor: pointer; }
+  nav { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; }
+  h1, h2 { line-height: 1.25; }
+  h1 { font-size: clamp(2.4rem, 6vw, 4.4rem); letter-spacing: -.035em; margin: .3rem 0 .6rem; overflow-wrap: anywhere; }
+  h2 { margin: 2rem 0 .55rem; font-size: 1.35rem; }
+  p { margin: .5rem 0 1rem; }
+  main, .masthead { width: min(100% - 2rem, 64rem); margin-inline: auto; }
+  main { padding-block: 2.25rem 3.5rem; }
+  .masthead { display: flex; gap: .45rem 1.25rem; flex-wrap: wrap; justify-content: space-between; padding-block: 1rem; border-bottom: 1px solid var(--line); }
+  .brand { color: var(--ink); font-weight: 850; text-decoration: none; }
+  .skip { position: fixed; top: .5rem; left: 1rem; clip-path: inset(50%); background: #fff; padding: .5rem; z-index: 2; }
+  .skip:focus { clip-path: none; }
+  .intro { padding-bottom: 1.45rem; border-bottom: 1px solid var(--line); }
+  .kicker { color: var(--muted); font-size: .9rem; }
+  .lede { max-width: 44rem; font-size: 1.12rem; color: var(--muted); }
+  .reader { max-width: 46rem; margin-inline: auto; }
+  .primary { display: inline-block; padding: .38rem .9rem; border: 1px solid var(--accent); border-radius: .24rem; background: var(--accent); color: white; text-decoration: none; }
+  .listing ul, .related ul { list-style: none; padding: 0; }
+  .listing ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 1.5rem; }
+  .listing li, .related li { border-top: 1px solid var(--line); padding: .7rem 0; }
+  .listing a, .related a { font-weight: 720; }
+  .listing li p, .related li p { margin: .2rem 0 0; color: var(--muted); }
+  .facts div { padding-block: .7rem; border-bottom: 1px solid var(--line); }
+  .facts dt { font-weight: 710; }
+  .facts dd { margin: .15rem 0 0; }
+  footer { margin-top: 2rem; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: .2rem; }
+  .background { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--muted); }
+  .text-button, dialog button { color: var(--accent); background: transparent; border: 1px solid var(--line); border-radius: .25rem; padding: .25rem .55rem; }
+  dialog { width: min(34rem, 100% - 2rem); color: var(--ink); background: #f8f6ef; border: 1px solid var(--line); border-radius: .55rem; padding: 1.25rem; }
+  dialog::backdrop { background: #172c2c88; }
+  dialog h2 { margin-top: 0; }
+  dialog form { float: right; }
+  @media (max-width: 600px) {
+    main { padding-top: 1.5rem; }
+    dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 100%; max-height: 85dvh; margin-bottom: 0; }
+  }
+}

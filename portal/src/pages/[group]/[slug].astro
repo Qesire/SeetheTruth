@@ -1,0 +1,72 @@
+---
+import Portal from '../../layouts/Portal.astro';
+import FlashAttention from '../../notes/flash-attention.mdx';
+import { byId, items, groups, itemPath, experimentPath, portalPath, related } from '../../lib/catalog.js';
+
+export function getStaticPaths() {
+  return items.map(item => ({ params: { group: item.group, slug: item.slug }, props: { item } }));
+}
+const { item } = Astro.props;
+const edges = related(item.id);
+const isFlashAttention = item.id === 'paper:flash-attention';
+---
+<Portal title={item.title}>
+  <article class="reader">
+    <header class="intro">
+      <a class="kicker" href={portalPath('#' + item.group)}>{groups[item.group]}</a>
+      <h1>{item.title}</h1>
+      <p class="lede">{item.summary}</p>
+    </header>
+
+    {isFlashAttention ? (
+      <>
+        <script is:inline src={portalPath('runtime/' + byId.get('experiment:online-attention').native.source)} defer></script>
+        <script is:inline src={portalPath('runtime/learning_experience_core.js')} defer></script>
+        <FlashAttention />
+      </>
+    ) : (
+      <>
+        {item.type === 'paper' && <dl class="facts">
+          <div><dt>研究问题</dt><dd>{item.note.question}</dd></div>
+          <div><dt>方法</dt><dd>{item.note.method}</dd></div>
+          <div><dt>阅读重点</dt><dd>{item.note.focus}</dd></div>
+          <div><dt>证据</dt><dd>{item.note.evidence}</dd></div>
+        </dl>}
+        {item.type === 'concept' && <dl class="facts">
+          <div><dt>定义</dt><dd>{item.definition}</dd></div>
+          <div><dt>理解重点</dt><dd>{item.focus}</dd></div>
+        </dl>}
+        {item.type === 'mechanism' && <dl class="facts">
+          <div><dt>所用性质</dt><dd>{item.property}</dd></div>
+          <div><dt>计算变换</dt><dd>{item.transformation}</dd></div>
+        </dl>}
+        {item.type === 'instrument' && <>
+          <ul>{item.tasks.map(task => <li>{task}</li>)}</ul>
+          <a href={item.launch.url}>打开 {item.title}</a>
+        </>}
+        {item.type === 'experiment' && <>
+          <p>{item.task}</p>
+          <p><a href={experimentPath(item)}>打开原生实验</a></p>
+        </>}
+        {item.type === 'question' && <dl class="facts">
+          <div><dt>待检验的预测</dt><dd>{item.prediction}</dd></div>
+          <div><dt>检验方法</dt><dd>{item.test}</dd></div>
+        </dl>}
+      </>
+    )}
+
+    {item.sources && !isFlashAttention && (
+      <section>
+        <h2>来源</h2>
+        <ul>{item.sources.map((source, i) => <li><a href={source}>来源 {i + 1} · {new URL(source).hostname}</a></li>)}</ul>
+      </section>
+    )}
+
+    {edges.length > 0 && (
+      <section class="related">
+        <h2>关联内容</h2>
+        <ul>{edges.map(edge => <li><a href={itemPath(edge.item)}>{edge.item.title}</a><p>{edge.reason}</p></li>)}</ul>
+      </section>
+    )}
+  </article>
+</Portal>

@@ -1,0 +1,27 @@
+---
+import { portalPath } from '../lib/catalog.js';
+import 'katex/dist/katex.min.css';
+import '../styles/portal.css';
+
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · SeetheTruth</title>
+  </head>
+  <body>
+    <a class="skip" href="#content">跳到正文</a>
+    <header class="masthead">
+      <a class="brand" href={portalPath()}>SeetheTruth</a>
+      <nav aria-label="门户导航">
+        <a href={portalPath('#papers')}>论文</a>
+        <a href={portalPath('#concepts')}>概念与机制</a>
+        <a href={portalPath('#instruments')}>仪器</a>
+      </nav>
+    </header>
+    <main id="content" tabindex="-1"><slot /></main>
+  </body>
+</html>

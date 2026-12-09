@@ -1,0 +1,29 @@
+---
+import { byId, itemPath } from '../lib/catalog.js';
+
+const { id } = Astro.props;
+const item = byId.get(id);
+const titleId = 'drawer-title-' + item.slug;
+---
+<concept-drawer>
+  <button type="button" class="text-button" data-open aria-haspopup="dialog">{item.title}</button>
+  <dialog aria-labelledby={titleId}>
+    <form method="dialog"><button type="submit" autofocus>关闭</button></form>
+    <h2 id={titleId}>{item.title}</h2>
+    <p>{item.definition}</p>
+    <p>{item.focus}</p>
+    <a href={itemPath(item)}>查看概念页</a>
+  </dialog>
+</concept-drawer>
+
+<script>
+  class ConceptDrawer extends HTMLElement {
+    connectedCallback() {
+      const trigger = this.querySelector('button[data-open]');
+      const dialog = this.querySelector('dialog');
+      trigger.addEventListener('click', () => dialog.showModal());
+      dialog.addEventListener('close', () => trigger.focus());
+    }
+  }
+  customElements.define('concept-drawer', ConceptDrawer);
+</script>

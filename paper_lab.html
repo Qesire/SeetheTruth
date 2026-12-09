@@ -8,7 +8,10 @@ dora_linear:{before:["X","MatMul W","Y"],after:["X","W0+AB","Direction normalize
 online_attention:{before:["QKᵀ/√d","Softmax","PV"],after:["Q/K tiles","Online max & sum","Weighted V accumulation","O"],controls:[["chunk","Key tile length",1]]},
 switch_top1:{before:["X","Dense FFN","Y"],after:["Router","Top-1 dispatch","Expert FFN","Gather"],controls:[]},
 activation_checkpoint:{before:["Forward","Save activations","Backward"],after:["Forward","Save boundary","Recompute on backward","VJP"],controls:[]}
-};let active=P.variants[0];const fmt=x=>JSON.stringify(x,null,2);
+};
+const requestedPatch=new URLSearchParams(location.search).get("patch");
+let active=P.variants.find(variant=>variant.id===requestedPatch) ?? P.variants[0];
+const fmt=x=>JSON.stringify(x,null,2);
 function chain(el,items){el.replaceChildren();items.forEach((s,i)=>{if(i){const a=document.createElement("span");a.className="arrow";a.textContent="→";el.append(a);}const n=document.createElement("span");n.className="node";n.textContent=s;el.append(n);});}
 function show(){const patch=P.papers[active.source],s=schemas[active.id];$("#title").textContent=patch.title+" · "+active.type;$("#description").textContent=patch.effect;$("#source").replaceChildren();const a=document.createElement("a");a.href=patch.url;a.textContent="论文原文 ↗";a.target="_blank";a.rel="noopener noreferrer";$("#source").append(a);
 chain($("#before"),s.before);chain($("#after"),s.after);$("#scope").textContent="作用域："+active.scope+" · 输入："+active.inputs.join(", ")+" · 状态："+active.state.join(", ");

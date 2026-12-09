@@ -1,0 +1,29 @@
+---
+import Portal from '../layouts/Portal.astro';
+import { byId, groups, items, itemPath, portalPath } from '../lib/catalog.js';
+
+const featured = byId.get('paper:flash-attention');
+---
+<Portal title="研究门户">
+  <header class="intro">
+    <p class="kicker">个人 AI 科研门户</p>
+    <h1>从论文到机制</h1>
+    <p class="lede">读懂计算过程，补齐关键背景，用实验检验自己的理解。</p>
+    <a class="primary" href={itemPath(featured)}>读 FlashAttention</a>
+  </header>
+
+  {Object.entries(groups).map(([group, label]) => (
+    <section class="listing" id={group}>
+      <h2>{label}</h2>
+      <ul>
+        {items.filter(item => item.group === group).map(item => (
+          <li>
+            <a href={itemPath(item)}>{item.title}</a>
+            <p>{item.summary}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  <footer><a href={portalPath('catalog.json')}>知识与原生资产索引（JSON）</a></footer>
+</Portal>
