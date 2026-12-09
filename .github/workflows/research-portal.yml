@@ -1,0 +1,29 @@
+name: Research Portal
+on:
+  push:
+    branches: [main, feat/research-portal]
+  pull_request:
+    paths:
+      - 'portal/**'
+      - 'docs/research-portal-roadmap.md'
+      - '*.js'
+      - '*.html'
+      - '.github/workflows/research-portal.yml'
+  workflow_dispatch:
+jobs:
+  portal-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify knowledge and native assets
+        run: node portal/scripts/build.cjs --check
+      - name: Build portal directory
+        run: node portal/scripts/build.cjs
+      - name: Upload generated directory
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-portal
+          path: portal/dist/
