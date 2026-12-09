@@ -77,6 +77,7 @@ class Reader(unittest.TestCase):
             drawer.get_by_role("button", name="运行微实验").click()
             expect(drawer.locator("[data-status]")).to_contain_text("5 个原生节点")
             expect(drawer.locator("dd").first).to_contain_text("1001.")
+            self.assertTrue(drawer.evaluate("node => node.scrollWidth <= node.clientWidth"))
             drawer.get_by_role("checkbox", name="标记已掌握").check()
             if width == 1440:
                 page.keyboard.press("Escape")
