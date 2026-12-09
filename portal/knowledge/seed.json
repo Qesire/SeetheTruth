@@ -1,0 +1,558 @@
+{
+  "schema": "seethetruth-portal-knowledge-v1",
+  "tracks": {
+    "video": "视频与扩散生成",
+    "efficient": "高效模型计算",
+    "posttraining": "LLM 后训练",
+    "agent": "Agent 与认知架构"
+  },
+  "nodes": [
+    {
+      "id": "paper:flash-attention",
+      "type": "paper",
+      "title": "FlashAttention",
+      "summary": "通过分块和 IO-aware 调度实现数学上的精确注意力。",
+      "tracks": [
+        "efficient",
+        "video"
+      ],
+      "stage": "seed",
+      "targetLevel": "L2",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135",
+        "https://arxiv.org/abs/2307.08691"
+      ],
+      "note": {
+        "question": "如何在硬件存储层级约束下组织精确注意力计算？",
+        "method": "维护逐行最大值、归一化和与 Value 加权累加器，并按块更新。",
+        "evidence": "PAPER_REPORTED：原文 IO 分析与实验；教学数值与硬件测量分层展示。",
+        "focus": "推导在线归约，区分数值等价、数据搬运与实际 GPU 性能。"
+      }
+    },
+    {
+      "id": "paper:paged-attention",
+      "type": "paper",
+      "title": "PagedAttention",
+      "summary": "将 KV Cache 的逻辑序列位置映射到物理块，实现动态管理和共享。",
+      "tracks": [
+        "efficient",
+        "agent"
+      ],
+      "stage": "seed",
+      "targetLevel": "L1",
+      "sources": [
+        "https://arxiv.org/abs/2309.06180"
+      ],
+      "note": {
+        "question": "如何组织动态增长的序列与有限缓存？",
+        "method": "块表、分页分配、共享与按需回收。",
+        "evidence": "PAPER_REPORTED：原论文 vLLM 的服务实验。",
+        "focus": "区分物理内存管理、注意力算术和调度条件。"
+      }
+    },
+    {
+      "id": "paper:lora",
+      "type": "paper",
+      "title": "LoRA",
+      "summary": "将权重更新参数化为低秩矩阵乘积。",
+      "tracks": [
+        "posttraining",
+        "efficient"
+      ],
+      "stage": "seed",
+      "targetLevel": "L1",
+      "sources": [
+        "https://arxiv.org/abs/2106.09685"
+      ],
+      "note": {
+        "question": "如何以较少的可训练参数表达模型适配？",
+        "method": "冻结基矩阵 W0，训练 A、B，以缩放后的 AB 构造权重更新。",
+        "evidence": "PAPER_REPORTED：原文任务性能和训练参数对比。",
+        "focus": "理解秩约束、梯度路径和推理权重合并。"
+      }
+    },
+    {
+      "id": "concept:softmax",
+      "type": "concept",
+      "title": "Softmax",
+      "summary": "将实值分数映射为概率分布。",
+      "tracks": [
+        "efficient",
+        "posttraining",
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/1706.03762"
+      ],
+      "definition": "p_i = exp(x_i)/sum_j exp(x_j)",
+      "focus": "数值尺度、归一化、注意力加权聚合。"
+    },
+    {
+      "id": "concept:log-sum-exp",
+      "type": "concept",
+      "title": "Log-Sum-Exp",
+      "summary": "用共同的偏移量构造稳定的指数和对数计算。",
+      "tracks": [
+        "efficient",
+        "posttraining"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2205.14135",
+        "https://arxiv.org/abs/2307.08691"
+      ],
+      "definition": "LSE(x)=m+log(sum_i exp(x_i-m)), m=max_i x_i",
+      "focus": "观察分数偏移对指数值与归一化概率的作用。"
+    },
+    {
+      "id": "concept:matrix-tiling",
+      "type": "concept",
+      "title": "矩阵分块",
+      "summary": "将矩阵运算组织为局部块与累加状态。",
+      "tracks": [
+        "efficient",
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2205.14135"
+      ],
+      "definition": "按索引区间划分矩阵，逐块计算并合并贡献。",
+      "focus": "区分块尺寸、算术量、数据复用与中间存储。"
+    },
+    {
+      "id": "concept:gpu-memory-hierarchy",
+      "type": "concept",
+      "title": "GPU 存储层级",
+      "summary": "用寄存器、片上存储与外部显存组织数据移动。",
+      "tracks": [
+        "efficient"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2205.14135"
+      ],
+      "definition": "算法的数据布局与调度影响各存储层级的访问量。",
+      "focus": "理论 IO、Profiler 时间和硬件计数器各自对应的观测。"
+    },
+    {
+      "id": "concept:low-rank",
+      "type": "concept",
+      "title": "低秩矩阵",
+      "summary": "使用较小的中间维度描述矩阵更新。",
+      "tracks": [
+        "efficient",
+        "posttraining"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2106.09685"
+      ],
+      "definition": "rank(AB) ≤ r，A∈R^(d×r)，B∈R^(r×k)。",
+      "focus": "秩、参数量、表达空间和梯度。"
+    },
+    {
+      "id": "concept:kv-cache",
+      "type": "concept",
+      "title": "KV Cache",
+      "summary": "保存自回归生成中的历史 Key 与 Value。",
+      "tracks": [
+        "efficient",
+        "agent"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2309.06180"
+      ],
+      "definition": "按序列位置保存历史 K/V，供后续 Query 读取。",
+      "focus": "逻辑位置、物理地址、容量与共享。"
+    },
+    {
+      "id": "mechanism:online-reduction",
+      "type": "mechanism",
+      "title": "在线归约",
+      "summary": "以有限归约状态合并分块计算。",
+      "tracks": [
+        "efficient",
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2205.14135",
+        "https://arxiv.org/abs/2307.08691"
+      ],
+      "property": "稳定归一化统计量可逐块组合。",
+      "transformation": "分块更新 m、l 和 Value 加权和。"
+    },
+    {
+      "id": "mechanism:memory-remapping",
+      "type": "mechanism",
+      "title": "逻辑—物理存储重排",
+      "summary": "将逻辑数据组织与物理存储布局解耦。",
+      "tracks": [
+        "efficient",
+        "agent"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2309.06180"
+      ],
+      "property": "注意力可按块表定位历史 K/V。",
+      "transformation": "逻辑块映射、物理块分配、引用与回收。"
+    },
+    {
+      "id": "mechanism:low-rank-parameterization",
+      "type": "mechanism",
+      "title": "低秩参数化",
+      "summary": "以因子矩阵约束参数更新的表达空间。",
+      "tracks": [
+        "posttraining",
+        "efficient"
+      ],
+      "sources": [
+        "https://arxiv.org/abs/2106.09685"
+      ],
+      "property": "因子乘积的秩由中间维度约束。",
+      "transformation": "以 A、B 替代直接训练的完整增量矩阵。"
+    },
+    {
+      "id": "experiment:online-attention",
+      "type": "experiment",
+      "title": "分块精确注意力",
+      "summary": "原生小矩阵分块注意力，观察输出、行统计与分块调度。",
+      "tracks": [
+        "efficient",
+        "video"
+      ],
+      "native": {
+        "lab": "paper",
+        "action": "online_attention",
+        "source": "paper_patches.js"
+      },
+      "task": "改变 chunk，比较同一 Q/K/V 的输出与统计量。",
+      "evidence": "DECLARED_OR_SYNTHETIC"
+    },
+    {
+      "id": "experiment:lora",
+      "type": "experiment",
+      "title": "LoRA 权重更新",
+      "summary": "原生低秩更新的前向计算。",
+      "tracks": [
+        "posttraining",
+        "efficient"
+      ],
+      "native": {
+        "lab": "paper",
+        "action": "lora",
+        "source": "paper_patches.js"
+      },
+      "task": "改变 A、B 和 alpha，检查基矩阵输出与更新量。",
+      "evidence": "DECLARED_OR_SYNTHETIC"
+    },
+    {
+      "id": "experiment:kv-cache",
+      "type": "experiment",
+      "title": "KV Cache 数学实验",
+      "summary": "原生缓存实验室的步骤回放。",
+      "tracks": [
+        "efficient",
+        "agent"
+      ],
+      "native": {
+        "lab": "cache",
+        "action": "replay_steps",
+        "source": "kv_cache_lab.js"
+      },
+      "task": "观察缓存状态、历史位置与后续查询。",
+      "evidence": "SYNTHETIC_NUMERIC"
+    },
+    {
+      "id": "instrument:transformer-explainer",
+      "type": "instrument",
+      "title": "Transformer Explainer",
+      "summary": "Transformer 生成计算的交互式观察。",
+      "tracks": [
+        "efficient",
+        "posttraining",
+        "agent"
+      ],
+      "launch": {
+        "kind": "external-link",
+        "url": "https://github.com/poloclub/transformer-explainer"
+      },
+      "tasks": [
+        "阅读 Token、注意力与输出概率的计算路径。"
+      ]
+    },
+    {
+      "id": "instrument:llm-viz",
+      "type": "instrument",
+      "title": "LLM Visualization",
+      "summary": "模型张量与计算路径的空间表达。",
+      "tracks": [
+        "efficient",
+        "posttraining",
+        "agent"
+      ],
+      "launch": {
+        "kind": "external-link",
+        "url": "https://github.com/bbycroft/llm-viz"
+      },
+      "tasks": [
+        "沿一个 Token 的计算路径观察模型层级。"
+      ]
+    },
+    {
+      "id": "instrument:diffusion-explainer",
+      "type": "instrument",
+      "title": "Diffusion Explainer",
+      "summary": "条件扩散生成的视觉解释。",
+      "tracks": [
+        "video"
+      ],
+      "launch": {
+        "kind": "external-link",
+        "url": "https://github.com/poloclub/diffusion-explainer"
+      },
+      "tasks": [
+        "观察生成过程与文本条件。"
+      ]
+    },
+    {
+      "id": "instrument:bertviz",
+      "type": "instrument",
+      "title": "BertViz",
+      "summary": "多头注意力关系的可视化。",
+      "tracks": [
+        "efficient",
+        "posttraining"
+      ],
+      "launch": {
+        "kind": "external-link",
+        "url": "https://github.com/jessevig/bertviz"
+      },
+      "tasks": [
+        "选择不同层和注意力头，比较 Token 关系。"
+      ]
+    },
+    {
+      "id": "instrument:netron",
+      "type": "instrument",
+      "title": "Netron",
+      "summary": "模型文件结构的独立查看器。",
+      "tracks": [
+        "video",
+        "efficient",
+        "posttraining",
+        "agent"
+      ],
+      "launch": {
+        "kind": "external-link",
+        "url": "https://github.com/lutzroeder/netron"
+      },
+      "tasks": [
+        "加载受支持的模型文件，定位算子与张量连接。"
+      ]
+    },
+    {
+      "id": "instrument:marimo",
+      "type": "instrument",
+      "title": "marimo",
+      "summary": "作者侧响应式 Python 实验环境。",
+      "tracks": [
+        "video",
+        "efficient",
+        "posttraining",
+        "agent"
+      ],
+      "launch": {
+        "kind": "external-link",
+        "url": "https://github.com/marimo-team/marimo"
+      },
+      "tasks": [
+        "编写可重复的数学实验，改变参数并观察结果。"
+      ]
+    },
+    {
+      "id": "question:online-ffn",
+      "type": "question",
+      "title": "在线归约能否迁移至 FFN？",
+      "summary": "研究 FFN 中间通道的计算组织与归约结构。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "具有可组合归约状态的计算阶段可能支持分块执行和中间量复用。",
+      "test": "分解 FFN 算子、定位跨通道耦合与累加状态，构造精确参考及分块实现，比较数值和访存。"
+    },
+    {
+      "id": "question:cache-feature",
+      "type": "question",
+      "title": "特征缓存能否采用可寻址的块管理？",
+      "summary": "将状态缓存的组织思想迁移至视频特征缓存。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "当中间特征具备稳定逻辑身份与可验证重用条件时，块级管理可能改善动态分配。",
+      "test": "确定特征生命周期与引用关系，测量分配浪费、读写成本及质量。"
+    }
+  ],
+  "relations": [
+    {
+      "from": "paper:flash-attention",
+      "to": "mechanism:online-reduction",
+      "type": "implements",
+      "reason": "分块更新逐行归一化状态与加权和。",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135",
+        "https://arxiv.org/abs/2307.08691"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:flash-attention",
+      "to": "concept:matrix-tiling",
+      "type": "requires",
+      "reason": "分块矩阵组织构成算法的计算调度基础。",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:flash-attention",
+      "to": "concept:gpu-memory-hierarchy",
+      "type": "requires",
+      "reason": "IO 分析围绕片上存储和 HBM 展开。",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "mechanism:online-reduction",
+      "to": "concept:log-sum-exp",
+      "type": "requires",
+      "reason": "局部归约状态利用稳定指数和的合并公式。",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135",
+        "https://arxiv.org/abs/2307.08691"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "concept:log-sum-exp",
+      "to": "concept:softmax",
+      "type": "requires",
+      "reason": "归一化分母与概率计算直接相关。",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135",
+        "https://arxiv.org/abs/1706.03762"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "mechanism:online-reduction",
+      "to": "experiment:online-attention",
+      "type": "demonstrated_by",
+      "reason": "现有教学实验执行分块精确注意力。",
+      "sources": [
+        "paper_patches.js"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:paged-attention",
+      "to": "mechanism:memory-remapping",
+      "type": "implements",
+      "reason": "块表连接逻辑序列位置与物理 KV 块。",
+      "sources": [
+        "https://arxiv.org/abs/2309.06180"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:paged-attention",
+      "to": "concept:kv-cache",
+      "type": "requires",
+      "reason": "KV Cache 生命周期决定分页管理的对象。",
+      "sources": [
+        "https://arxiv.org/abs/2309.06180"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "concept:kv-cache",
+      "to": "experiment:kv-cache",
+      "type": "demonstrated_by",
+      "reason": "原生缓存实验展示历史状态与步骤回放。",
+      "sources": [
+        "kv_cache_lab.js"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:lora",
+      "to": "mechanism:low-rank-parameterization",
+      "type": "implements",
+      "reason": "训练因子矩阵构造增量权重。",
+      "sources": [
+        "https://arxiv.org/abs/2106.09685"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "mechanism:low-rank-parameterization",
+      "to": "concept:low-rank",
+      "type": "requires",
+      "reason": "中间维度约束矩阵更新的秩。",
+      "sources": [
+        "https://arxiv.org/abs/2106.09685"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "mechanism:low-rank-parameterization",
+      "to": "experiment:lora",
+      "type": "demonstrated_by",
+      "reason": "现有前向实验直接计算基矩阵与增量。",
+      "sources": [
+        "paper_patches.js"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:flash-attention",
+      "to": "paper:paged-attention",
+      "type": "contrasts_with",
+      "reason": "前者围绕注意力中间量 IO，后者围绕 KV Cache 动态分配；比较各自的作用位置。",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135",
+        "https://arxiv.org/abs/2309.06180"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "concept:softmax",
+      "to": "instrument:transformer-explainer",
+      "type": "demonstrated_by",
+      "reason": "结合注意力与输出概率的交互解释。",
+      "sources": [
+        "https://github.com/poloclub/transformer-explainer"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "mechanism:online-reduction",
+      "to": "question:online-ffn",
+      "type": "motivates",
+      "reason": "从有限归约状态出发寻找可迁移的分块结构。",
+      "sources": [],
+      "scope": "hypothesis"
+    },
+    {
+      "from": "mechanism:memory-remapping",
+      "to": "question:cache-feature",
+      "type": "motivates",
+      "reason": "从逻辑身份与物理块组织出发探索视频特征缓存。",
+      "sources": [],
+      "scope": "hypothesis"
+    }
+  ]
+}
