@@ -1,6 +1,7 @@
 ---
 import { byId, itemPath } from '../lib/catalog.js';
 import ConceptExperiment from './ConceptExperiment.astro';
+import { conceptExperiments } from '../lib/concept-experiments.js';
 
 const { id, instance = 'main' } = Astro.props;
 const item = byId.get(id);
@@ -14,7 +15,7 @@ const titleId = 'drawer-title-' + item.slug + '-' + instance;
     {item.principle && <p class="concept-principle">{item.principle}</p>}
     {item.analogy && <p class="concept-analogy">{item.analogy}</p>}
     <p>{item.definition}</p>
-    <p>{item.focus}</p>
+    {!conceptExperiments[id] && <p>{item.focus}</p>}
     <ConceptExperiment id={item.id} />
     <div class="drawer-actions">
       <label><input type="checkbox" data-mastered /> 标记已掌握</label>

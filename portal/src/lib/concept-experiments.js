@@ -29,7 +29,7 @@ export const conceptExperiments = {
     courses: ['building', 'papers'],
     label: '分数整体偏移',
     options: [0, 1000, -1000],
-    prompt: '增加同一常数，检查 LSE 怎样移动、LogSoftmax 是否保持不变。',
+    prompt: '给整行分数加上同一个数。观察 LSE 变动后从分数中扣除它的结果。',
     make: shift => probabilityGraph('稳定的逐行 Log-Sum-Exp', 'log_softmax', shift),
     metrics: record => [
       ['归一化常数', format(valueOf(record, 'lse')[0][0])],
@@ -41,7 +41,7 @@ export const conceptExperiments = {
     courses: ['building'],
     label: '分数整体偏移',
     options: [0, 1000, -1000],
-    prompt: '保持分数差不变，观察 Softmax 概率和归一化常数。',
+    prompt: '改变分数的共同偏移量，检查分数差不变时概率会不会改变。',
     make: shift => probabilityGraph('稳定的逐行 Softmax', 'softmax', shift),
     metrics: record => [
       ['Softmax 概率', valueOf(record, 'prob')[0].map(format).join('，')],
@@ -53,7 +53,7 @@ export const conceptExperiments = {
     courses: ['building', 'cache'],
     label: '位置偏移',
     options: [0, 1, 4],
-    prompt: '两根指针对应相邻位置。一起后移，比较它们的坐标、平方范数和内积。',
+    prompt: '把两个相邻位置一起后移，看看坐标改动后内积是否相同。',
     make: offset => graph('RoPE 共同平移保持内积', [
       parameter('source', [[3, 4], [3, 4]], 40, 120),
       node('rotation', 'rope2d', 310, 120, { offset }),
@@ -79,7 +79,7 @@ export const conceptExperiments = {
     courses: ['papers'],
     label: '保留项数',
     options: [1, 2],
-    prompt: '只保留第一条半轴，再恢复第二条。用给定奇异向量重构矩阵，比较误差。',
+    prompt: '只保留第一条半轴时，查重构误差是否等于第二个奇异值。',
     make: rank => graph('用给定奇异向量做 SVD 截断重构', [
       parameter('u', [[rootHalf, -rootHalf], [rootHalf, rootHalf]], 30, 30),
       parameter('sigma', [[5, 0], [0, rank === 2 ? 2 : 0]], 30, 265),

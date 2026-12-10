@@ -72,7 +72,7 @@ const courses = scenario?.courses.map(id => catalog.courses.find(course => cours
           edit.disabled = false;
           status.textContent = `合成数值 · ${accepted.graph.nodes.length} 个原生节点`;
         } catch {
-          status.textContent = '生成数值证据失败，请重试。';
+          status.textContent = '计算失败，请重新运行。';
         } finally {
           run.disabled = input.disabled = false;
         }
@@ -89,7 +89,7 @@ const courses = scenario?.courses.map(id => catalog.courses.find(course => cours
           sessionStorage.setItem(snapshots.HANDOFF_KEY, JSON.stringify(snapshot));
           location.assign('/' + route + '?portal=edit-graph');
         } catch {
-          status.textContent = '交接未完成，当前数值结果仍可查看。';
+          status.textContent = '未能打开工作台。当前结果仍显示在上方。';
         }
       }, { signal });
     }

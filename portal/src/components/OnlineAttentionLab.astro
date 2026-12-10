@@ -15,7 +15,7 @@ const experiment = byId.get('experiment:online-attention');
     <button type="button" data-replay disabled>复跑</button>
     <button type="reset">重置</button>
   </form>
-  <p data-status role="status">等待运行。合成数值实验。</p>
+  <p data-status role="status">合成数值实验，尚未运行。</p>
   <div data-results hidden>
     <div class="table-scroll" role="region" aria-label="逐块输出" tabindex="0">
       <table>
@@ -54,7 +54,7 @@ const experiment = byId.get('experiment:online-attention');
         table.replaceChildren();
         lastMerge.hidden = true;
         lastMerge.textContent = '';
-        status.textContent = '等待运行。合成数值实验。';
+        status.textContent = '合成数值实验，尚未运行。';
       };
       clear();
       const core = () => window.SeetheTruthUnifiedCore;
@@ -99,7 +99,7 @@ const experiment = byId.get('experiment:online-attention');
         try {
           const result = core().replay(accepted);
           if (!result.reproduced) throw new Error('replay did not reproduce the result');
-          status.textContent = '复跑一致。相同输入重新执行，输出和分块统计均一致。';
+          status.textContent = '复跑一致，已核对输出和分块统计。';
         } catch {
           clear();
           status.textContent = '复跑未能验证。请重新运行实验。';

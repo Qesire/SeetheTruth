@@ -10,7 +10,7 @@ const { paper } = Astro.props;
       选择 JSON 文件
       <input type="file" accept=".json,application/json" aria-describedby="import-help" disabled />
     </label>
-    <p id="import-help">支持 SeetheTruth 模型采集、Profiler 记录和观测快照。单个文件最多 5 MB，保存在此浏览器。</p>
+    <p id="import-help">记录保存在此浏览器。请选择 5 MB 以内的 SeetheTruth 模型采集、Profiler 记录或观测快照。</p>
     <p data-status role="status"></p>
   </section>
 
@@ -152,7 +152,7 @@ const { paper } = Astro.props;
           if (file.size > MAX_EVIDENCE_BYTES) throw Error('文件超过 5 MB。');
           let input;
           try { input = JSON.parse(await file.text()); }
-          catch { throw Error('文件内容需要是有效的 JSON。'); }
+          catch { throw Error('请选择可解析的 JSON 文件。'); }
           const source = await openRuntime();
           const { packet, view } = readPaperEvidence(source, input, paperId, file.name);
           const digest = await evidenceDigest(packet.record);

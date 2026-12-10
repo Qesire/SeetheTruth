@@ -4,7 +4,7 @@ import { byId, catalog, itemPath, prerequisites } from '../lib/catalog.js';
 <reading-dashboard>
   <section id="reading" aria-labelledby="reading-title">
     <h2 id="reading-title">我的阅读</h2>
-    <p data-empty>读过一篇论文后，这里会列出最近阅读和待补齐的概念。</p>
+    <p data-empty>打开论文后，回来查看这篇论文尚待掌握的概念。</p>
     <ol class="clean-list">
       {catalog.papers.map(paper => (
         <li data-recent={paper.id} hidden>
