@@ -26,6 +26,10 @@ export function itemPath(item) {
   return portalPath(`${item.group}/${item.slug}/`);
 }
 
+export function paperRecordsPath(paper) {
+  return itemPath(paper) + 'records/';
+}
+
 export function related(id) {
   return catalog.relations
     .filter(edge => edge.from === id || edge.to === id)

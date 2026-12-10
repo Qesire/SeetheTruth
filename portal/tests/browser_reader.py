@@ -198,6 +198,18 @@ class Reader(unittest.TestCase):
             "sessionStorage.getItem(SeetheTruthObservationSnapshots.HANDOFF_KEY)"
         ))
 
+        page.goto(base + "/portal/dist/papers/flash-attention/records/")
+        upload = page.get_by_label("选择 JSON 文件")
+        expect(upload).to_be_enabled()
+        upload.set_input_files({
+            "name": "modified-branch.json",
+            "mimeType": "application/json",
+            "buffer": json.dumps(branch).encode("utf8"),
+        })
+        expect(page.get_by_role("heading", name="modified-branch")).to_be_visible()
+        expect(page.locator("[data-reading]")).to_contain_text("原引擎复跑一致")
+        expect(page.get_by_role("heading", name="状态显微镜")).not_to_be_visible()
+
         page.goto(base + "/portal/dist/library/")
         page.get_by_role("searchbox", name="搜索 150 个算子").fill("rope2d")
         expect(page.locator("[data-operator]:visible")).to_have_count(1)

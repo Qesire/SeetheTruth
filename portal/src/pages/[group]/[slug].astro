@@ -7,7 +7,7 @@ import RoFormer from '../../notes/roformer.mdx';
 import ReadingMarker from '../../components/ReadingMarker.astro';
 import ConceptMarker from '../../components/ConceptMarker.astro';
 import ConceptExperiment from '../../components/ConceptExperiment.astro';
-import { byId, items, groups, itemPath, experimentPath, portalPath, related } from '../../lib/catalog.js';
+import { byId, items, groups, itemPath, experimentPath, paperRecordsPath, portalPath, related } from '../../lib/catalog.js';
 
 export function getStaticPaths() {
   return items.map(item => ({ params: { group: item.group, slug: item.slug }, props: { item } }));
@@ -36,6 +36,7 @@ const groupLink = item.type === 'instrument' ? 'observatory/' : 'library/';
           <div><dt>成立依据</dt><dd>{item.outline.basis}</dd></div>
         </dl>
       ) : <p class="lede">{item.type === 'concept' ? item.principle ?? item.summary : item.summary}</p>}
+      {item.type === 'paper' && <p id="paper-records"><a href={paperRecordsPath(item)}>本地记录</a></p>}
     </header>
 
     {item.type === 'paper' && <ReadingMarker paper={item.id} />}

@@ -1,18 +1,25 @@
 ---
 import Portal from '../layouts/Portal.astro';
-import { byId, catalog, itemPath, portalPath } from '../lib/catalog.js';
+import { byId, catalog, itemPath, paperRecordsPath, portalPath } from '../lib/catalog.js';
 
 const attention = new Set(['transformer-explainer', 'llm-viz', 'bertviz']);
 const local = new Set(['torchlens', 'marimo']);
 const groups = [
   ['注意力与 LLM 内部机理', item => attention.has(item.slug)],
-  ['本地实证', item => local.has(item.slug)],
+  ['本地采集工具', item => local.has(item.slug)],
   ['扩散与模型结构', item => !attention.has(item.slug) && !local.has(item.slug)],
 ];
 const instruments = catalog.instruments.map(instrument => byId.get(instrument.id));
+const papers = catalog.papers.map(paper => byId.get(paper.id));
+const launchLabel = item => new URL(item.launch.url).hostname === 'github.com' ? '查看项目' : '打开演示';
 ---
 <Portal title="仪器室">
   <header class="intro"><h1>仪器室</h1></header>
+  <section id="local-records" class="listing">
+    <h2>论文记录</h2>
+    <p>选一篇论文，关联采集文件或原生实验快照。</p>
+    <ul>{papers.map(paper => <li><a href={paperRecordsPath(paper)}>{paper.title}</a></li>)}</ul>
+  </section>
   {groups.map(([title, filter]) => (
     <section class="related">
       <h2>{title}</h2>
@@ -20,11 +27,10 @@ const instruments = catalog.instruments.map(instrument => byId.get(instrument.id
         <li>
           <a href={itemPath(item)}>{item.title}</a>
           <p>{item.tasks[0]}</p>
-          <a href={item.launch.url} target="_blank" rel="noopener">打开独立工具</a>
+          <a href={item.launch.url} target="_blank" rel="noopener">{launchLabel(item)}</a>
         </li>
       ))}</ul>
       {title === '注意力与 LLM 内部机理' && <a href={portalPath('primitives/attention-routing/')}>比较注意力的研究视角</a>}
-      {title === '本地实证' && <p>符合 SeetheTruth 采集格式的记录可交给<a href="/real_model_lab.html">真实模型采集查看器</a>。性能采样进入<a href="/telemetry.html">Profiler 遥测</a>。</p>}
     </section>
   ))}
 </Portal>

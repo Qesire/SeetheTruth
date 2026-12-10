@@ -1,0 +1,28 @@
+---
+import '../../../../../state_microscope.css';
+import PaperEvidence from '../../../components/PaperEvidence.astro';
+import Portal from '../../../layouts/Portal.astro';
+import { byId, catalog, itemPath, portalPath } from '../../../lib/catalog.js';
+
+export function getStaticPaths() {
+  return catalog.papers.map(entry => {
+    const paper = byId.get(entry.id);
+    return { params: { paper: paper.slug }, props: { paper } };
+  });
+}
+const { paper } = Astro.props;
+---
+<Portal title={paper.title + ' 的本地记录'}>
+  <header class="intro records-intro">
+    <nav aria-label="返回阅读">
+      <a href={itemPath(paper) + '#paper-records'}>返回 {paper.title}</a>
+      <a href={portalPath('observatory/#local-records')}>切换论文</a>
+    </nav>
+    <h1>{paper.title} 的本地记录</h1>
+  </header>
+  <PaperEvidence paper={paper} />
+</Portal>
+
+<style>
+  .records-intro h1 { font-size: clamp(1.85rem, 5vw, 3.1rem); }
+</style>

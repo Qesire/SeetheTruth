@@ -17,6 +17,7 @@ export async function GET() {
       contents: `
         export { default as core } from './learning_experience_core.js';
         export { default as snapshots } from './observation_snapshots.js';
+        export { default as stateMicroscope } from './state_microscope_ui.js';
       `,
       resolveDir: root,
     },
