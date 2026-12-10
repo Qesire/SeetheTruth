@@ -179,7 +179,7 @@ class Reader(unittest.TestCase):
         page.get_by_role("link", name="单流模型怎样选择注意力块", exact=True).click()
         self.check_block_attention(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
-        page.get_by_role("link", name="按功能切分运行时间轴", exact=True).click()
+        page.get_by_role("link", name="沿源码切分运行时间轴", exact=True).click()
         self.check_functional_timeline(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
         comparison.get_by_role("link", name="daVinci-MagiHuman", exact=True).click()
@@ -197,27 +197,29 @@ class Reader(unittest.TestCase):
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 
     def check_functional_timeline(self, page, width):
-        expect(page.get_by_role("heading", name="按功能切分运行时间轴")).to_be_visible()
+        expect(page.get_by_role("heading", name="沿源码切分运行时间轴")).to_be_visible()
         timeline = page.locator("functional-timeline")
         expected = {
-            "建立镜头布局": ("layout", "远处空间块"),
-            "建立台词的发声时序": ("speech", "台词对应的文本 K/V"),
-            "按发音校正口型": ("sync", "错时音频块"),
+            "rope": (("coords", "rope"), ("layout", "plan", "audioIn", "qk")),
+            "value": (("packed", "audioIn", "modulation", "value"), ("coords", "rope", "qk")),
+            "attention": (("qk", "value", "rope", "attention"), ("hidden", "videoPred", "audioPred")),
+            "videoPred": (("audioIn", "hidden", "videoPred"), ("audioPred", "videoNext", "audioNext")),
+            "videoNext": (("audioIn", "videoPred", "videoNext"), ("audioClock", "audioPred", "audioNext", "followingVideo")),
+            "checkpoint": (("audioClock", "audioPred", "audioNext", "videoNext"), ("followingVideo",)),
+            "followingVideo": (("audioIn", "audioPred", "audioNext", "videoNext", "followingVideo"), ()),
         }
-        visible = timeline.locator("[data-objective]:visible")
-        for label, (objective, intervention) in expected.items():
-            timeline.get_by_role("radio", name=label, exact=True).check()
-            expect(visible).to_have_count(1)
-            expect(visible).to_have_attribute("data-objective", objective)
-            expect(visible).to_contain_text(intervention)
-            for window, checkpoint in (
-                ("较高噪声窗", "较高噪声的基线检查点"),
-                ("中间噪声窗", "窗口起点的基线状态"),
-                ("较低噪声窗", "较低噪声的基线检查点"),
-            ):
-                timeline.get_by_role("radio", name=window, exact=True).check()
-                expect(timeline.get_by_role("status")).to_contain_text(checkpoint)
-                expect(visible).to_have_attribute("data-objective", objective)
+        select = timeline.get_by_role("combobox", name="追踪哪个中间结果？")
+        expect(select).to_have_value("videoNext")
+        for cut, (needed, outside) in expected.items():
+            select.select_option(cut)
+            for node in needed:
+                expect(timeline.locator(f'[data-node="{node}"]')).to_have_attribute("data-needed", "true")
+            for node in outside:
+                expect(timeline.locator(f'[data-node="{node}"] .outside')).to_be_visible()
+            targets = timeline.locator('[data-target="true"]')
+            target_ids = targets.evaluate_all("items => items.map(item => item.dataset.node)")
+            self.assertEqual(target_ids, ["videoNext", "audioNext"] if cut == "checkpoint" else [cut])
+        expect(timeline.get_by_role("status")).to_contain_text("本步写出的音频 latent")
         expect(page.locator(".katex-error")).to_have_count(0)
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 

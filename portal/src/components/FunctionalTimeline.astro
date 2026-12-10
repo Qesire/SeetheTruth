@@ -1,52 +1,63 @@
 ---
-import { objectives, windows } from '../lib/functional-timeline.js';
+import { cuts, initialCut, nodes, phases, requiredNodes } from '../lib/functional-timeline.js';
+
+const initial = cuts[initialCut];
+const required = requiredNodes(initial.results);
 ---
 <functional-timeline>
-  <form>
-    <fieldset>
-      <legend>这段运行要完成什么？</legend>
-      {Object.entries(objectives).map(([id, objective]) =>
-        <label><input type="radio" name="objective" value={id} checked={id === 'sync'} /> {objective.label}</label>
+  <label>
+    <strong>追踪哪个中间结果？</strong>
+    <select name="cut">
+      {Object.entries(cuts).map(([id, cut]) =>
+        <option value={id} selected={id === initialCut}>{cut.label}</option>
       )}
-    </fieldset>
-    <fieldset>
-      <legend>在哪个去噪窗检验？</legend>
-      {Object.entries(windows).map(([id, window]) =>
-        <label><input type="radio" name="window" value={id} checked={id === 'middle'} /> {window.label}</label>
-      )}
-    </fieldset>
-  </form>
-  <section aria-label="切片的输入与预期结果">
-    <p data-checkpoint role="status">{windows.middle.checkpoint}</p>
-    {Object.entries(objectives).map(([id, objective]) =>
-      <dl data-objective={id} hidden={id !== 'sync'}>
-        <dt>当前能读到的量</dt><dd>{objective.input}</dd>
-        <dt>下一状态应具备的性质</dt><dd>{objective.result}</dd>
-        <dt>选定窗口内替换的计算</dt><dd>{objective.intervention}</dd>
-        <dt>区分两种解释的对照</dt><dd>{objective.control}</dd>
-      </dl>
+    </select>
+  </label>
+  <p data-explanation role="status">{initial.explanation}</p>
+  <ol class="phases">
+    {phases.map((phase, index) =>
+      <li>
+        <h3>{phase}</h3>
+        <ul>
+          {nodes.filter(node => node.phase === index).map(node =>
+            <li data-node={node.id} data-needed={String(required.has(node.id))} data-target={String(initial.results.includes(node.id))}>
+              <strong>{node.label}</strong>
+              <span class="target" hidden={!initial.results.includes(node.id)}>追踪目标</span>
+              <span class="outside" hidden={required.has(node.id)}>在切片外</span>
+              <p>{node.detail}</p>
+              {node.inputNames.length > 0 && <p class="reads">直接读取 {node.inputNames.join('、')}</p>}
+            </li>
+          )}
+        </ul>
+      </li>
     )}
-  </section>
+  </ol>
 </functional-timeline>
 
 <script>
-  import { windows } from '../lib/functional-timeline.js';
+  import { cuts, requiredNodes } from '../lib/functional-timeline.js';
 
   class FunctionalTimeline extends HTMLElement {
     connectedCallback() {
       this.events?.abort();
       this.events = new AbortController();
-      const form = this.querySelector('form');
-      const cards = this.querySelectorAll('[data-objective]');
-      const checkpoint = this.querySelector('[data-checkpoint]');
+      const select = this.querySelector('select');
+      const cards = this.querySelectorAll('[data-node]');
+      const explanation = this.querySelector('[data-explanation]');
       const update = () => {
-        const selection = new FormData(form);
-        const objective = selection.get('objective');
-        const windowId = selection.get('window');
-        for (const card of cards) card.hidden = card.dataset.objective !== objective;
-        checkpoint.textContent = windows[windowId].checkpoint;
+        const cut = cuts[select.value];
+        const required = requiredNodes(cut.results);
+        explanation.textContent = cut.explanation;
+        for (const card of cards) {
+          const needed = required.has(card.dataset.node);
+          const target = cut.results.includes(card.dataset.node);
+          card.dataset.needed = String(needed);
+          card.dataset.target = String(target);
+          card.querySelector('.outside').hidden = needed;
+          card.querySelector('.target').hidden = !target;
+        }
       };
-      form.addEventListener('change', update, { signal: this.events.signal });
+      select.addEventListener('change', update, { signal: this.events.signal });
       update();
     }
 
@@ -59,12 +70,16 @@ import { objectives, windows } from '../lib/functional-timeline.js';
 
 <style>
   functional-timeline { display: block; }
-  form { display: grid; gap: .65rem; }
-  fieldset { display: flex; gap: .45rem 1rem; flex-wrap: wrap; padding: .55rem .85rem .8rem; border: 1px solid var(--line); }
-  legend, dt { font-weight: 700; }
-  section { margin-block: .8rem; padding: .65rem .9rem; background: var(--panel); border-inline-start: 2px solid var(--accent); }
-  section > p { margin: 0 0 .8rem; }
-  dl { margin: 0; }
-  dd { margin: .15rem 0 .65rem; }
-  dd:last-child { margin-bottom: 0; }
+  label { display: flex; align-items: baseline; gap: .4rem .85rem; flex-wrap: wrap; }
+  select { max-width: 100%; padding: .4em .55em; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
+  .phases { padding-inline-start: 1.4rem; }
+  .phases > li { margin-block: 1rem; }
+  h3 { margin: 0 0 .35rem; font-size: 1.1rem; }
+  ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .35rem; padding: 0; list-style: none; }
+  ul li { padding: .45rem .7rem; background: var(--panel); border-inline-start: 2px solid var(--accent); }
+  ul li[data-needed="false"] { background: transparent; border-color: var(--line); color: var(--muted); }
+  ul li[data-target="true"] { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .target, .outside { margin-inline-start: .45rem; font-size: .8em; }
+  li p { margin: .15rem 0 0; }
+  .reads { font-size: .86em; }
 </style>
