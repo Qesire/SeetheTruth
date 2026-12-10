@@ -1,0 +1,128 @@
+---
+import { byId, portalPath } from '../lib/catalog.js';
+
+const { native } = byId.get('experiment:online-attention');
+const bitChoices = Array.from({ length: 16 }, (_, i) => 15 - i);
+const field = bit => bit === 15 ? '符号位' : bit >= 10 ? '指数位' : '尾数位';
+---
+<attention-bit-lab data-runtime={portalPath('runtime/micro-graph.js')} data-lab={native.lab} data-action={native.action}>
+  <form>
+    <label>翻转音频 Key 的位
+      <select name="bit">
+        <option value="-1">不翻转</option>
+        {bitChoices.map(bit => <option value={bit}>第 {bit} 位 · {field(bit)}</option>)}
+      </select>
+    </label>
+    <label><input type="checkbox" name="audio" checked /> 允许读取音频行</label>
+    <button class="primary" type="submit">运行这一行</button>
+  </form>
+  <p data-status role="status">修改选项后运行，查看这一行的注意力输出。</p>
+  <div data-results hidden>
+    <dl class="bit-summary">
+      <div><dt>可见性位</dt><dd><code data-route></code></dd></div>
+      <div><dt>音频 Key 的数值位</dt><dd><code data-word></code><small data-fields></small></dd></div>
+      <div><dt>视频输出</dt><dd data-output></dd></div>
+    </dl>
+    <table>
+      <thead><tr><th scope="col">Key 来自</th><th scope="col">QK 分数</th><th scope="col">权重</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</attention-bit-lab>
+
+<script>
+  const number = value => Number(value.toPrecision(8)).toString();
+
+  function decodeBinary16(word) {
+    const sign = word & 0x8000 ? -1 : 1;
+    const exponent = (word >> 10) & 31;
+    const fraction = word & 1023;
+    if (exponent === 31) return fraction ? NaN : sign * Infinity;
+    if (exponent === 0) return sign * fraction * 2 ** -24;
+    return sign * (1 + fraction / 1024) * 2 ** (exponent - 15);
+  }
+
+  class AttentionBitLab extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const { signal } = this.events;
+      const form = this.querySelector('form');
+      const submit = form.querySelector('button');
+      const status = this.querySelector('[data-status]');
+      const results = this.querySelector('[data-results]');
+      const body = results.querySelector('tbody');
+      let runtime;
+
+      form.addEventListener('change', () => {
+        results.hidden = true;
+        status.textContent = '选项已变更，可以重新运行。';
+      }, { signal });
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        submit.disabled = true;
+        results.hidden = true;
+        try {
+          runtime ??= await import(/* @vite-ignore */ this.dataset.runtime);
+          if (signal.aborted) return;
+          const options = new FormData(form);
+          const bit = Number(options.get('bit'));
+          const audioVisible = options.has('audio');
+          const word = 0x3c00 ^ (bit < 0 ? 0 : 1 << bit);
+          const audioKey = decodeBinary16(word);
+          if (audioVisible && !Number.isFinite(audioKey)) {
+            status.textContent = '音频 Key 变成非有限值。请恢复该位，或取消对该行的读取。';
+            return;
+          }
+          const rows = [
+            { name: '文本', key: 0, value: 0, visible: true },
+            { name: '音频', key: audioKey, value: 4, visible: audioVisible },
+            { name: '视频', key: 0, value: 2, visible: true },
+          ];
+          const selected = rows.filter(row => row.visible);
+          const { value } = runtime.core.executeLab(this.dataset.lab, this.dataset.action, {
+            q: [[1]], k: selected.map(row => [row.key]), v: selected.map(row => [row.value]), chunk: 1,
+          });
+          const { runningMax, normalizer } = value.rows[0];
+          this.querySelector('[data-route]').textContent = audioVisible ? '111₂' : '101₂';
+          this.querySelector('[data-word]').textContent = '0x' + word.toString(16).padStart(4, '0').toUpperCase();
+          const fields = word.toString(2).padStart(16, '0');
+          this.querySelector('[data-fields]').textContent = [fields[0], fields.slice(1, 6), fields.slice(6)].join(' · ');
+          this.querySelector('[data-output]').textContent = number(value.output[0][0]);
+          body.replaceChildren();
+          for (const row of rows) {
+            const tr = body.insertRow();
+            tr.insertCell().textContent = row.name;
+            tr.insertCell().textContent = row.visible ? number(row.key) : '排除';
+            tr.insertCell().textContent = row.visible ? number(Math.exp(row.key - runningMax) / normalizer) : '0';
+          }
+          results.hidden = false;
+          status.textContent = '已由原生在线注意力计算。地址和硬件路径见下文。';
+        } catch {
+          status.textContent = '计算暂未完成。请重新运行。';
+        } finally {
+          submit.disabled = false;
+        }
+      }, { signal });
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+  customElements.define('attention-bit-lab', AttentionBitLab);
+</script>
+
+<style>
+  attention-bit-lab { display: block; padding: clamp(.75rem, 3vw, 1.1rem); background: var(--panel); border: 1px solid var(--line); border-radius: .45rem; }
+  form { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
+  form label { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+  select { max-width: 100%; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: .25rem; padding: .28rem; }
+  .bit-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
+  .bit-summary dd { margin: 0; font-weight: 700; }
+  [data-fields] { display: block; font-family: monospace; font-weight: 400; }
+  [data-output] { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: .35rem; text-align: start; border-bottom: 1px solid var(--line); }
+</style>

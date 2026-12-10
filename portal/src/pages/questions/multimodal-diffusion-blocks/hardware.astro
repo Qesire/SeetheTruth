@@ -1,0 +1,15 @@
+---
+import Portal from '../../../layouts/Portal.astro';
+import HardwareWalkthrough from '../../../notes/multimodal-attention-hardware.mdx';
+import { portalPath } from '../../../lib/catalog.js';
+---
+<Portal title="从比特执行一个视频 Query">
+  <article class="reader">
+    <header class="intro">
+      <a href={portalPath('questions/multimodal-diffusion-blocks/')}>返回单流扩散专题</a>
+      <h1>从比特执行一个视频 Query</h1>
+      <p class="lede">一次注意力读取哪些字节，由索引和可见性决定。字节如何变成分数，由指令指定的数值格式决定。</p>
+    </header>
+    <HardwareWalkthrough />
+  </article>
+</Portal>

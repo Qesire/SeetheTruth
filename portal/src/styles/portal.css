@@ -36,6 +36,8 @@
   .research-comparison :is(th, td) { padding: .6rem .75rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--line); }
   .research-comparison th { background: var(--panel); }
   .research-comparison :is(th, td):first-child { width: 22%; }
+  .hardware-key-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .hardware-key-table :is(th, td) { padding: .35rem .2rem; text-align: start; border-bottom: 1px solid var(--line); }
   .reader-outline { display: grid; gap: .6rem; margin: .8rem 0 0; padding: .85rem 1rem; background: var(--panel); border-inline-start: 3px solid var(--accent); }
   .reader-outline > div { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: .5rem; }
   .reader-outline dt { font-weight: 700; color: var(--accent); }
