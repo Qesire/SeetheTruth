@@ -31,6 +31,11 @@
   .kicker { color: var(--muted); font-size: .9rem; }
   .lede { max-width: 44rem; font-size: 1.12rem; color: var(--muted); }
   .reader { max-width: 46rem; margin-inline: auto; }
+  .reader-outline { display: grid; gap: .6rem; margin: .8rem 0 0; padding: .85rem 1rem; background: var(--panel); border-inline-start: 3px solid var(--accent); }
+  .reader-outline > div { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: .5rem; }
+  .reader-outline dt { font-weight: 700; color: var(--accent); }
+  .reader-outline dd { margin: 0; }
+  .reader-outline div:first-child dd, .concept-principle { font-weight: 650; }
   .primary { display: inline-block; padding: .38rem .9rem; border: 1px solid var(--accent); border-radius: .24rem; background: var(--accent); color: white; text-decoration: none; }
   .listing ul, .related ul { list-style: none; padding: 0; }
   .listing ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 1.5rem; }
@@ -69,6 +74,7 @@
   }
   @media (max-width: 600px) {
     main { padding-top: 1.5rem; }
+    .reader-outline > div { grid-template-columns: minmax(0, 1fr); gap: .05rem; }
     dialog.concept-drawer { inset: auto 0 0; height: auto; max-height: 85dvh; border-radius: .55rem .55rem 0 0; }
   }
 }

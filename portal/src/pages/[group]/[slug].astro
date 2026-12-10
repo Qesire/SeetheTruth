@@ -29,7 +29,13 @@ const groupLink = item.type === 'instrument' ? 'observatory/' : 'library/';
       <a class="kicker" href={portalPath(groupLink)}>{groups[item.group]}</a>
       {item.type === 'paper' && <span class="kicker"> / {Note ? item.targetLevel : '计划 ' + item.targetLevel}</span>}
       <h1>{item.title}</h1>
-      <p class="lede">{item.summary}</p>
+      {item.type === 'paper' && item.outline ? (
+        <dl class="reader-outline" aria-label="开篇提纲">
+          <div><dt>数学理念</dt><dd>{item.outline.idea}</dd></div>
+          <div><dt>设计原则</dt><dd>{item.outline.principle}</dd></div>
+          <div><dt>成立依据</dt><dd>{item.outline.basis}</dd></div>
+        </dl>
+      ) : <p class="lede">{item.type === 'concept' ? item.principle ?? item.summary : item.summary}</p>}
     </header>
 
     {item.type === 'paper' && <ReadingMarker paper={item.id} />}

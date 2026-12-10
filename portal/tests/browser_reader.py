@@ -54,6 +54,7 @@ class Reader(unittest.TestCase):
                 expect(page.get_by_role("link", name=title, exact=True)).to_be_visible()
             page.get_by_role("link", name="FlashAttention", exact=True).click()
             expect(page.get_by_role("heading", name="FlashAttention", exact=True)).to_be_visible()
+            self.check_outline(page, "可合并的归约")
             expect(page.get_by_role("heading", name="分批加权时，先统一单位")).to_be_visible()
             expect(page.locator(".katex-display")).to_have_count(2)
             expect(page.locator(".katex-error")).to_have_count(0)
@@ -70,7 +71,7 @@ class Reader(unittest.TestCase):
             page.keyboard.press("Enter")
             drawer = page.get_by_role("dialog", name="Log-Sum-Exp")
             expect(drawer).to_be_visible()
-            expect(drawer.locator(".concept-analogy")).to_contain_text("最重一项")
+            expect(drawer.locator(".concept-principle + .concept-analogy")).to_contain_text("最重一项")
             self.assertIn(
                 "/concepts/log-sum-exp/",
                 drawer.get_by_role("link", name="查看概念页").get_attribute("href"),
@@ -147,6 +148,15 @@ class Reader(unittest.TestCase):
         finally:
             page.close()
 
+    def check_outline(self, page, idea):
+        outline = page.locator('article > header h1 + dl[aria-label="开篇提纲"]')
+        expect(outline).to_be_visible()
+        expect(outline.locator("dt")).to_have_text(["数学理念", "设计原则", "成立依据"])
+        expect(outline.locator("dd").first).to_have_text(idea)
+        self.assertTrue(outline.evaluate(
+            "node => [...node.querySelectorAll('dd')].every(item => item.textContent.trim().length > 0)"
+        ))
+
     def check_dashboard_and_handoff(self, page, base):
         page.goto(base + "/portal/dist/")
         dashboard = page.locator("reading-dashboard")
@@ -192,6 +202,7 @@ class Reader(unittest.TestCase):
         page.get_by_role("searchbox", name="搜索 150 个算子").fill("rope2d")
         expect(page.locator("[data-operator]:visible")).to_have_count(1)
         page.get_by_role("link", name="LoRA", exact=True).click()
+        self.check_outline(page, "用矩阵因子化约束更新的秩")
         expect(page.get_by_role("heading", name="给原混音加一条旁路")).to_be_visible()
         page.get_by_role("button", name="SVD 奇异值分解", exact=True).click()
         svd = page.get_by_role("dialog", name="SVD 奇异值分解")
@@ -200,11 +211,12 @@ class Reader(unittest.TestCase):
         expect(svd.locator("[data-status]")).to_contain_text("5 个原生节点")
         expect(svd.locator("dd").last).to_have_text("2")
 
-        for slug, title in (
-            ("paged-attention", "像查分箱存放的连续档案"),
-            ("roformer", "两根指针一起转"),
+        for slug, title, idea in (
+            ("paged-attention", "像查分箱存放的连续档案", "间接寻址分离逻辑位置与物理地址"),
+            ("roformer", "两根指针一起转", "平移的正交表示与内积不变性"),
         ):
             page.goto(base + f"/portal/dist/papers/{slug}/")
+            self.check_outline(page, idea)
             expect(page.get_by_role("heading", name=title)).to_be_visible()
             expect(page.locator(".katex-error")).to_have_count(0)
 

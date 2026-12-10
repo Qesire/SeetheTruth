@@ -54,10 +54,17 @@ function buildCatalog() {
       assert.ok(["seed","drafted","reviewed","published"].includes(n.stage));
       assert.ok(["L1","L2","L3"].includes(n.targetLevel));
       for(const key of ["question","method","evidence","focus"])required(n.note[key],n.id+" "+key);
+      if (n.stage !== "seed" || Object.hasOwn(n, "outline")) {
+        for (const field of ["idea", "principle", "basis"]) {
+          required(n.outline?.[field], n.id+" opening outline "+field);
+        }
+      }
     }
     if(n.type==="concept") {
       for(const key of ["definition","focus"])required(n[key],n.id+" "+key);
-      if (Object.hasOwn(n, "analogy")) required(n.analogy,n.id+" analogy");
+      for (const field of ["principle", "analogy"]) {
+        if (Object.hasOwn(n, field)) required(n[field],n.id+" "+field);
+      }
     }
     if(n.type==="mechanism")for(const key of ["property","transformation"])required(n[key],n.id+" "+key);
     if(n.type==="instrument") {
@@ -129,8 +136,8 @@ function render(catalog) {
     const edges=catalog.relations.filter(e=>e.from===n.id||e.to===n.id);
     const sourceLinks=n.sources?'<p class="muted">来源</p>'+list(n.sources.map(external)):"";
     let detail="";
-    if(n.type==="paper")detail=field("目标深度",n.targetLevel)+field("状态",n.stage)+field("问题",n.note.question)+field("方法",n.note.method)+field("证据",n.note.evidence)+field("阅读重点",n.note.focus);
-    if(n.type==="concept")detail=field("类比",n.analogy)+field("定义",n.definition)+field("理解重点",n.focus);
+    if(n.type==="paper")detail=field("数学理念",n.outline?.idea)+field("设计原则",n.outline?.principle)+field("成立依据",n.outline?.basis)+field("目标深度",n.targetLevel)+field("状态",n.stage)+field("问题",n.note.question)+field("方法",n.note.method)+field("证据",n.note.evidence)+field("阅读重点",n.note.focus);
+    if(n.type==="concept")detail=field("核心原理",n.principle)+field("类比",n.analogy)+field("定义",n.definition)+field("理解重点",n.focus);
     if(n.type==="mechanism")detail=field("利用性质",n.property)+field("计算变换",n.transformation);
     if(n.type==="experiment")detail=field("原生动作",n.native.lab+"/"+n.native.action)+field("认知任务",n.task)+field("声明证据",n.evidence)+'<p>'+link("打开原生实验室","../../"+n.href)+"</p>";
     if(n.type==="instrument")detail=list(n.tasks.map(esc))+'<p>'+link("项目与使用入口",n.launch.url)+"</p>";
