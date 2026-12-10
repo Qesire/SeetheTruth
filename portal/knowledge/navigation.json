@@ -48,6 +48,7 @@
       "title": "视频与扩散生成",
       "prompt": "每次去噪会读取上一步留下的什么？",
       "items": [
+        "question:multimodal-diffusion-blocks",
         "instrument:diffusion-explainer",
         "mechanism:online-reduction",
         "question:cache-feature"
@@ -103,7 +104,8 @@
         "paper:flash-attention": "同一行的权重可分块计算，最终仍给出相同的 Value 加权和。",
         "paper:paged-attention": "用块表找到注意力将要读取的历史 K/V。",
         "concept:rope": "比较相对位置如何改变 Q/K 内积。",
-        "paper:roformer": "从通道对的旋转推导相对位置如何进入点积。"
+        "paper:roformer": "从通道对的旋转推导相对位置如何进入点积。",
+        "question:multimodal-diffusion-blocks": "在同一条序列中追踪音频、画面和文本各自可以读到哪些 token。"
       }
     },
     "low-rank": {
@@ -121,7 +123,8 @@
       "views": {
         "concept:kv-cache": "逐 Token 观察缓存如何增长。",
         "instrument:diffusion-explainer": "看文本条件在哪一步参与去噪。",
-        "question:cache-feature": "检验视频中间特征能否按状态身份被复用。"
+        "question:cache-feature": "检验视频中间特征能否按状态身份被复用。",
+        "paper:omniforcing": "让不同帧率的音频和视频按物理秒共用块边界。"
       }
     },
     "scheduling-cache": {

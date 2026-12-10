@@ -501,6 +501,245 @@
         "在固定模型修订和输入的条件下捕获某层激活。",
         "把原始产物和运行配置放在一起。关联到论文前，用门户支持的 JSON 格式记录来源。"
       ]
+    },
+    {
+      "id": "paper:davinci-magihuman",
+      "type": "paper",
+      "title": "daVinci-MagiHuman",
+      "summary": "把条件和待去噪音视频放进同一条自注意力序列。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2",
+        "https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L899-L957",
+        "https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/common/sequence_schema.py"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "序列拼接使异质 token 共享注意力",
+        "principle": "把各模态映射到等宽向量，音频与画面就可以在同一次自注意力中直接交换信息。",
+        "basis": "首尾各 4 层有模态专用投影和归一化，中间 32 层共享主要参数。条件文本和参考图参与注意力，生成目标是音视频。"
+      },
+      "note": {
+        "question": "单流骨干能否直接用文本和参考图约束同步音视频生成？",
+        "method": "基础模型在每步联合去噪音频和视频。模型没有独立的时间步嵌入路径。",
+        "evidence": "PAPER_REPORTED。作者报告的人物生成结果基于其训练和推理设置。延迟还受蒸馏、超分辨率与解码器影响。",
+        "focus": "从作者实现的 ModalityDispatcher 跟踪 VIDEO、AUDIO 和 TEXT 的入栈映射，核对输出按哪些行拆分。"
+      }
+    },
+    {
+      "id": "paper:uniform-av",
+      "type": "paper",
+      "title": "UniForm",
+      "summary": "用任务 token 和部分去噪，在同一个音视频模型里切换生成目标。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2502.03897v2#S3.SS2"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "用噪声与损失定义条件和目标",
+        "principle": "将音频和视频 latent 重排后拼接，通过任务 ID 指定这次生成哪一侧。",
+        "basis": "音频来自频谱 VAE，视频来自 3D VAE。文本进入 STDiT3 的 cross-attention。"
+      },
+      "note": {
+        "question": "音频生成、视频生成和联合生成能否共用一个去噪器？",
+        "method": "任务 ID 经嵌入成为额外 token。联合表示送入时空块，损失掩码只作用于当前任务的目标模态。",
+        "evidence": "PAPER_REPORTED。论文在其视听数据集上报告三种任务的结果。",
+        "focus": "对照 §3.2.2 与三条损失公式，记录任务 token、干净条件和受监督的目标行各是什么。"
+      }
+    },
+    {
+      "id": "paper:ominicontrol",
+      "type": "paper",
+      "title": "OminiControl",
+      "summary": "观察参考图 patch 怎样进入 DiT，以及如何赋予它们坐标。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2411.15098v2#S3",
+        "https://github.com/Yuanshi9815/OminiControl"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "条件 patch 的坐标参与注意力打分",
+        "principle": "复用预训练图像 DiT 来处理条件图，将条件序列纳入原有多模态注意力。",
+        "basis": "空间对齐条件需要保持在目标图上的对应关系。参考主体等非对齐条件可采用不同位置偏移。"
+      },
+      "note": {
+        "question": "怎样在现有 DiT 里接入图像条件，而让每个条件 patch 对应到预期的位置？",
+        "method": "条件图和生成图复用视觉处理路径。条件图的坐标由任务决定，并随 token 一起进入位置编码。",
+        "evidence": "PAPER_REPORTED。论文评估图像控制与主体生成，应用范围为图像。",
+        "focus": "画出条件 patch 与目标 patch 的坐标。比较边缘图的同位控制与参考主体图的位置设置。"
+      }
+    },
+    {
+      "id": "paper:monl-avdit",
+      "type": "paper",
+      "title": "MoNL · AVDiT",
+      "summary": "按模态与时间段给每一块分配自己的扩散步。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2405.13762v1#S3",
+        "https://research.google/pubs/a-versatile-diffusion-transformer-with-mixture-of-noise-levels-for-audiovisual-generation-2/"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "联合噪声预测中的分块时间步",
+        "principle": "把全局扩散步改写为 t[m,b]。把已知块放在干净边界，才能在同一个训练目标下定义不同的条件任务。",
+        "basis": "切换任务时要让推理的噪声配置落在训练覆盖的范围。时间段映射必须保留音视频的对齐关系。"
+      },
+      "note": {
+        "question": "给定音频或少量已知时间段时，能否使用同一个去噪器生成其余部分？",
+        "method": "前向扩散在每个模态时间块分别加噪。训练共同的噪声预测网络，根据任务安排各块的时间步。",
+        "evidence": "PAPER_REPORTED。作者比较不同噪声策略对音视频生成及插值任务的影响。",
+        "focus": "读 §3 的 Eq. (5)。分别写出已知音频和两端已知视频时的时间步配置。"
+      }
+    },
+    {
+      "id": "paper:ltx-2",
+      "type": "paper",
+      "title": "LTX-2",
+      "summary": "音频与视频维护不同的隐状态，通过双向 cross-attention 交互。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2601.03233v1#S3",
+        "https://github.com/Lightricks/LTX-2"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "在两条保留独立表示的流之间传递信息",
+        "principle": "用不对称的音频和视频骨干分别处理两种 latent，通过层内的跨模态注意力交换信息。",
+        "basis": "音频和视频由各自的 VAE 编码。跨模态交互依赖时序位置编码，条件文本还有独立的编码路径。"
+      },
+      "note": {
+        "question": "联合生成能否在保留视频骨干容量的同时，为声音使用较小的独立表示？",
+        "method": "视频和音频流各自计算，双向 cross-attention 将另一侧的状态带入每条流。",
+        "evidence": "PAPER_REPORTED。作者的质量与同步结果包含其模型规模、训练和推理设置。",
+        "focus": "画一层的视频 Query 到音频 Key 的路径。与单流自注意力的同名分块比较投影和 Softmax 范围。"
+      }
+    },
+    {
+      "id": "paper:stripeattn",
+      "type": "paper",
+      "title": "StripeAttn",
+      "summary": "对 H3 只稀疏视频到视频的注意力，其余模态连接保持稠密。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2612.12344v1#S3",
+        "https://arxiv.org/html/2612.12344v1#S4"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "按模态选择稀疏子矩阵",
+        "principle": "远帧读取与查询对应的空间条带，近帧保留局部全帧上下文。可再用文本和音频等信息检索视频块。",
+        "basis": "观察来自 MiniMax-H3 的模型与输入设置。音画同步还依赖音频到视频及视频到音频的连接。"
+      },
+      "note": {
+        "question": "视频 token 占据主要注意力成本时，剪哪些边最少伤害音画同步？",
+        "method": "在同一条打包序列内，只改动视频到视频掩码。实际内核按页索引读取选中的 Key。",
+        "evidence": "PAPER_REPORTED。原文用 H3 的延迟、质量与消融结果评估，未在门户复跑。",
+        "focus": "对照 §4.3 的双向跨模态消融与同预算远端块对照。将可见性造成的误差与内核执行成本分开检查。"
+      }
+    },
+    {
+      "id": "paper:omniforcing",
+      "type": "paper",
+      "title": "OmniForcing",
+      "summary": "用相同物理时长的块对齐异速音视频序列。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2603.11647v1#S3.SS2",
+        "https://github.com/OmniForcing/OmniForcing"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "在共同物理时间上定义块因果性",
+        "principle": "让当前音视频块只读取同块和较早的块，并保留全局前缀。",
+        "basis": "论文配置下每秒有 3 个视频 latent 帧和 25 个音频 latent 帧。视频帧还包含多个空间 token。"
+      },
+      "note": {
+        "question": "原本离线双向的视听模型，怎样改成逐块生成而避免时间错配？",
+        "method": "由双流 LTX-2 蒸馏得到块因果模型。第一组 VAE latent 作全局前缀，音频与视频按物理秒对齐可见范围。",
+        "evidence": "PAPER_REPORTED。论文在其蒸馏和缓存配置下衡量首块延迟及同步。",
+        "focus": "看 Fig. 3。固定同一个视频 Query，用秒数找可见音频块，再与等 token 数切分的结果比较。"
+      }
+    },
+    {
+      "id": "paper:sparkstreamer",
+      "type": "paper",
+      "title": "SparkStreamer",
+      "summary": "将单流 H3 改成按时间块生成，并防止音频编码前视泄漏。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2612.04263v1#S3.SS1",
+        "https://arxiv.org/html/2612.04263v1#S4"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "块因果性必须覆盖编码器的输入范围",
+        "principle": "查询只读当前块和有限历史。切音频历史时还要扣除编码器已经看过的未来，否则掩码仍会漏掉因果约束。",
+        "basis": "论文用 5 个视频 latent 划一块，按该音频 VAE 的前视范围提前结束音频历史。最终音频仍用原时码拼接。"
+      },
+      "note": {
+        "question": "从单流 H3 迁移到流式音视频时，只改 DiT 掩码够不够？",
+        "method": "冻结 H3 基座，通过适配器迁移到块因果推理。读写缓存时区分当前带噪块和历史干净块。",
+        "evidence": "PAPER_REPORTED。延迟涉及稀疏计算、蒸馏、量化和部署配置。",
+        "focus": "先读 Fig. 4–5，画出下个视频块开始时历史音频的可见区间，再检查其中的 latent 是否读取过未来采样。"
+      }
+    },
+    {
+      "id": "concept:modality-token-role",
+      "type": "concept",
+      "title": "模态身份、条件角色与时间坐标",
+      "summary": "在共享序列中保留每行的来源，并单独记录扩散时是否更新它。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2",
+        "https://arxiv.org/html/2502.03897v2#S3.SS2",
+        "https://arxiv.org/html/2405.13762v1#S3",
+        "https://arxiv.org/html/2603.11647v1#S3.SS2"
+      ],
+      "definition": "模态标识来源；角色决定该行提供条件还是由采样器更新；时间坐标表示音视频在信号里的位置。文本可作为全局条件。",
+      "principle": "同一模态可以同时出现条件行与目标行。两行是否对应同一时刻，要看编码后的物理时间。",
+      "analogy": "把录音与视频剪辑放进同一张工作表，用来源标签决定回导到哪条轨道。已有参考与需要补齐的片段可以来自同一条轨道，时码还要单独对齐。",
+      "focus": "测试换序前后的可逆性。只移动行而遗漏索引时，即使模型能计算，回写和注意力位置也可能错位。"
+    },
+    {
+      "id": "question:multimodal-diffusion-blocks",
+      "type": "question",
+      "title": "单流扩散 Transformer 的条件 token 与模态切块",
+      "summary": "条件和目标可以在一条序列中共享注意力。为每行保留模态身份与条件角色后，仍可依据物理时码划分生成块。",
+      "tracks": [
+        "video"
+      ],
+      "status": "hypothesis",
+      "prediction": "固定保留边数时，裁剪音视频连接可能比仅裁剪视频到视频造成更大的同步误差。",
+      "test": "对同一批带事件时刻的输入比较稠密注意力和两种等预算掩码。对齐随机种子和采样步数，检查同步误差与延迟。"
     }
   ],
   "relations": [
@@ -691,6 +930,146 @@
       "reason": "从二维正交矩阵得到相对位置旋转。",
       "sources": [
         "https://arxiv.org/html/2104.09864v5#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:davinci-magihuman",
+      "type": "shares_structure",
+      "reason": "参考图和带噪音视频在同一个自注意力序列中相遇。",
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:uniform-av",
+      "type": "contrasts_with",
+      "reason": "UniForm 把音视频联合表示和外部文本 cross-attention 分开，提供任务 token 的对照。",
+      "sources": [
+        "https://arxiv.org/html/2502.03897v2#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:ominicontrol",
+      "type": "shares_structure",
+      "reason": "图像条件也能作为额外的 patch 进入原有注意力，需要为它们确定坐标。",
+      "sources": [
+        "https://arxiv.org/html/2411.15098v2#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:monl-avdit",
+      "type": "shares_structure",
+      "reason": "按模态和时间段改变噪声配置，使给定块与待生成块共用去噪器。",
+      "sources": [
+        "https://arxiv.org/html/2405.13762v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:ltx-2",
+      "type": "contrasts_with",
+      "reason": "LTX-2 通过两个独立流之间的 cross-attention 实现交互。",
+      "sources": [
+        "https://arxiv.org/html/2601.03233v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:stripeattn",
+      "type": "motivates",
+      "reason": "在 H3 上保留音频和文本连接，只裁剪视频到视频，可作为等预算消融基线。",
+      "sources": [
+        "https://arxiv.org/html/2612.12344v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:omniforcing",
+      "type": "shares_structure",
+      "reason": "不同帧率的两种 latent 用相同物理时长划定块的可见范围。",
+      "sources": [
+        "https://arxiv.org/html/2603.11647v1#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:sparkstreamer",
+      "type": "shares_structure",
+      "reason": "H3 改成流式生成时，编码器前视也进入因果边界。",
+      "sources": [
+        "https://arxiv.org/html/2612.04263v1#S3.SS1"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "识别当前行的来源后，仍须查明确认角色和时码才能确定生成目标。",
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:davinci-magihuman",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "共享自注意力仍要保留模态分派和每行的输出身份。",
+      "sources": [
+        "https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L899-L957"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:uniform-av",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "任务 ID 决定本次生成哪类输出，音视频编码器同时保留各自的来源。",
+      "sources": [
+        "https://arxiv.org/html/2502.03897v2#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:monl-avdit",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "块的条件角色对应推理时给定的噪声状态。",
+      "sources": [
+        "https://arxiv.org/html/2405.13762v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:omniforcing",
+      "to": "paper:ltx-2",
+      "type": "extends",
+      "reason": "由 LTX-2 的双向双流教师蒸馏得到块因果音视频模型。",
+      "sources": [
+        "https://arxiv.org/html/2603.11647v1#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:stripeattn",
+      "to": "paper:flash-attention",
+      "type": "shares_structure",
+      "reason": "保留边上的注意力用分块归约处理，论文的稀疏变化发生在可见边集合上。",
+      "sources": [
+        "https://arxiv.org/html/2612.12344v1#S3"
       ],
       "scope": "conceptual"
     }

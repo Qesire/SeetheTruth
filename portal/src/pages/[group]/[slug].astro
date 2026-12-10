@@ -4,6 +4,7 @@ import FlashAttention from '../../notes/flash-attention.mdx';
 import LoRA from '../../notes/lora.mdx';
 import PagedAttention from '../../notes/paged-attention.mdx';
 import RoFormer from '../../notes/roformer.mdx';
+import MultimodalDiffusionBlocks from '../../notes/multimodal-diffusion-blocks.mdx';
 import ReadingMarker from '../../components/ReadingMarker.astro';
 import ConceptMarker from '../../components/ConceptMarker.astro';
 import ConceptExperiment from '../../components/ConceptExperiment.astro';
@@ -19,15 +20,17 @@ const notes = {
   'paper:lora': LoRA,
   'paper:paged-attention': PagedAttention,
   'paper:roformer': RoFormer,
+  'question:multimodal-diffusion-blocks': MultimodalDiffusionBlocks,
 };
 const Note = notes[item.id];
-const groupLink = item.type === 'instrument' ? 'observatory/' : 'library/';
+const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
+const groupLink = isMultimodalTopic ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>
   <article class="reader">
     <header class="intro">
       <a class="kicker" href={portalPath(groupLink)}>{groups[item.group]}</a>
-      {item.type === 'paper' && <span class="kicker"> / {Note ? item.targetLevel : '计划 ' + item.targetLevel}</span>}
+      {item.type === 'paper' && <span class="kicker"> / {item.stage === 'seed' ? '计划 ' : ''}{item.targetLevel}</span>}
       <h1>{item.title}</h1>
       {item.type === 'paper' && item.outline ? (
         <dl class="reader-outline" aria-label="开篇提纲">
@@ -87,7 +90,7 @@ const groupLink = item.type === 'instrument' ? 'observatory/' : 'library/';
       </section>
     )}
 
-    {edges.length > 0 && (
+    {edges.length > 0 && !isMultimodalTopic && (
       <section class="related">
         <h2>关联内容</h2>
         <ul>{edges.map(edge => <li><a href={itemPath(edge.item)}>{edge.item.title}</a><p>{edge.reason}</p></li>)}</ul>

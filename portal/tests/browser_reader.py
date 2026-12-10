@@ -144,6 +144,7 @@ class Reader(unittest.TestCase):
             expect(select).to_have_value("2")
             if width == 1440:
                 self.check_dashboard_and_handoff(page, base)
+            self.check_multimodal_topic(page, base, width)
             self.assertEqual(errors, [])
         finally:
             page.close()
@@ -156,6 +157,25 @@ class Reader(unittest.TestCase):
         self.assertTrue(outline.evaluate(
             "node => [...node.querySelectorAll('dd')].every(item => item.textContent.trim().length > 0)"
         ))
+
+    def check_multimodal_topic(self, page, base, width):
+        page.goto(base + "/portal/dist/tracks/video/")
+        title = "单流扩散 Transformer 的条件 token 与模态切块"
+        page.get_by_role("link", name=title, exact=True).click()
+        expect(page.get_by_role("heading", name=title)).to_be_visible()
+        comparison = page.get_by_role("region", name="架构对照表")
+        expect(comparison.get_by_role("table")).to_be_visible()
+        if width < 600:
+            comparison.focus()
+            expect(comparison).to_be_focused()
+            self.assertTrue(comparison.evaluate("node => node.scrollWidth > node.clientWidth"))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+        expect(page.locator(".katex-error")).to_have_count(0)
+        expect(page.get_by_role("link", name="MoNL", exact=True)).to_be_visible()
+        expect(page.get_by_role("link", name="SparkStreamer", exact=True)).to_be_visible()
+        comparison.get_by_role("link", name="daVinci-MagiHuman", exact=True).click()
+        self.check_outline(page, "序列拼接使异质 token 共享注意力")
+        expect(page.get_by_role("heading", name="来源")).to_be_visible()
 
     def check_dashboard_and_handoff(self, page, base):
         page.goto(base + "/portal/dist/")
