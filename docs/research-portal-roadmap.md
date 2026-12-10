@@ -99,6 +99,7 @@ observation_snapshots.js 现有 create、restore、fork、route；unified_observ
 P0：本次提交提供规划、知识种子、作者 Skill 与目录构建器。  
 P1：门户按四条研究航道、五个横切机理、最近阅读与待补齐概念组织。航道复用原课程与专项注册表。仪器任务保留独立项目入口。FlashAttention 提供 L2 草稿，LoRA、PagedAttention 与 RoFormer 提供 L1 精读。四种背景抽屉调用 UnifiedCore 运行原生小图，核验快照后交给工作台编辑。
 论文记录已支持模型采集、Profiler 和原生观测快照的本地关联、查看及导出。含状态轨迹的快照由原引擎复跑后交给状态显微镜。工作台导出的分支可以通过文件关联回论文。
+FlashAttention 笔记附有可重复采集的 PyTorch SDPA 局部对照。已实测 cuDNN 融合与数学后端，证据范围为单组输入的前向误差与实际执行路径。
 
 待完成：作者导入、TorchLens 原始 Trace 适配、跨设备同步和真实硬件证据驱动的 L3 专著。
 

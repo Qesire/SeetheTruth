@@ -30,6 +30,14 @@ marimo 笔记本可以调用已有采集器，再把生成的 JSON 关联到论�
 node portal/scripts/pack-paper-record.mjs --paper paper:paged-attention --input kv-snapshot.json --output paged-attention-evidence.json
 ```
 
+### 采集注意力 GPU 记录
+
+在仓库根目录用支持 CUDA 的 PyTorch 2.8 运行。命令会在新目录保存两份可导入的 Profiler JSON，以及含输入条件、误差和文件指纹的比较报告。指定 `--fused flash` 可采集 PyTorch 的 FlashAttention 后端，需要当前构建提供该内核。
+
+```sh
+python -m scripts.capture_attention_profile --fused cudnn --out-dir sdpa-profile
+```
+
 构建结果位于 `portal/dist/`。从仓库根目录启动静态服务器即可使用同源的原生工作台。
 
 ## 验证与维护

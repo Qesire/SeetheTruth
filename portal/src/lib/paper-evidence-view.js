@@ -62,9 +62,14 @@ function renderTelemetry(host, view) {
     th.scope = 'col';
     header.append(th);
   }
-  table.createCaption().textContent = '按算子自身 CPU 时间排序，最多显示前 12 项';
+  const hasDeviceTime = view.operators.some(operator => operator.self_device_ms > 0);
+  const timeKey = hasDeviceTime ? 'self_device_ms' : 'self_cpu_ms';
+  const timing = hasDeviceTime ? '设备' : 'CPU';
+  table.createCaption().textContent = `按算子自身${timing}时间排序，最多显示前 12 项`;
+  if (hasDeviceTime) host.append(el('p', '设备列显示 Profiler 归到各条目的时间。算子与 GPU 内核可能记录同一次执行，逐行查看。'));
   const body = table.createTBody();
-  const operators = [...view.operators].sort((a, b) => b.self_cpu_ms - a.self_cpu_ms).slice(0, 12);
+  const ranked = operator => operator[timeKey] ?? -1;
+  const operators = [...view.operators].sort((a, b) => ranked(b) - ranked(a)).slice(0, 12);
   for (const operator of operators) {
     const row = body.insertRow();
     for (const item of [operator.name, operator.count, number(operator.self_cpu_ms), number(operator.self_device_ms)]) {

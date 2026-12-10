@@ -37,6 +37,15 @@ class PaperEvidence(unittest.TestCase):
         self.model = json.loads(Path(capture).read_bytes()) if capture else runpy.run_path(
             str(ROOT / "tests" / "browser_real_model_lab.py")
         )["synthetic_test_only"]()
+        profile_dir = os.environ.get("SEETHTRUTH_PAPER_TEST_GPU_PROFILES")
+        if profile_dir:
+            folder = Path(profile_dir)
+            self.gpu_profiles = [json.loads(path.read_bytes()) for path in sorted(folder.glob("sdpa-*-profile.json"))]
+            self.assertEqual(len(self.gpu_profiles), 2)
+        else:
+            gpu_fixture = json.loads(json.dumps(self.fixtures["profiler"]))
+            gpu_fixture["operators"][1]["self_device_ms"] = 1.0
+            self.gpu_profiles = [gpu_fixture]
         handler = partial(QuietHandler, directory=ROOT)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
@@ -139,6 +148,14 @@ class PaperEvidence(unittest.TestCase):
             self.put(page, "wrong-paper.json", exported)
             expect(page.get_by_role("status")).to_contain_text("另一篇论文")
             expect(page.locator("[data-list] li")).to_have_count(0)
+            page.goto(base + "papers/flash-attention/records/")
+            for index, profiler in enumerate(self.gpu_profiles):
+                self.put(page, f"gpu-profile-{index}.json", profiler)
+                expect(page.get_by_role("status")).to_contain_text("记录已关联")
+                expect(reading.get_by_role("caption")).to_have_text("按算子自身设备时间排序，最多显示前 12 项")
+                top = max(profiler["operators"], key=lambda op: op["self_device_ms"] or 0)
+                expect(reading.locator("tbody tr").first).to_contain_text(top["name"])
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
             self.assertEqual(errors, [])
             self.assertEqual(non_get, [])
         finally:

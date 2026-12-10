@@ -47,3 +47,9 @@ $$
 稠密注意力仍需遍历 Query–Key 对。在线归约让计算可以按块消费分数，HBM 收益则取决于实际发出的读写及块复用。上方实验比较固定矩阵上的前向结果与舍入差值。论文报告的耗时和吞吐量来自其具体 GPU、序列长度和实现。
 
 FlashAttention-2 在此基础上减少非矩阵乘法操作，重新划分线程块与 warp 的工作，提高占用率并降低通信。阅读 §3 时，分别追踪「同一行要保存什么」和「哪一组线程负责哪些行」。[FlashAttention-2 原文 §3](https://arxiv.org/html/2307.08691v1#S3)
+
+## 用 GPU Profiler 看计算是否融合
+
+先比较两个实现给出的数值，再看 GPU 实际执行了哪些内核。在 RTX 4060 Laptop GPU 上，我们用 PyTorch 2.8.0 把同一组 FP16 张量（1 个批次、4 个头、512 个位置、每头 64 维）送入 cuDNN 和数学两个 SDPA 后端。输入没有掩码，dropout 为零。以同一输入在 CPU 上用 FP64 显式计算的 Softmax 加权和为参考，两者的最大绝对误差分别为 $1.54\times10^{-4}$ 和 $1.22\times10^{-4}$。
+
+在[本地记录](./records/)导入两份 Profiler JSON，先看 cuDNN 生成的 SDPA 前向内核，再到数学后端找 `aten::bmm` 与 `aten::_softmax`。这些条目能确认本次运行采用了哪条执行路径。单次采集覆盖这一组输入，HBM 读写量仍需另测。本机 PyTorch 构建支持 cuDNN 融合后端，缺少 PyTorch 的 FlashAttention 后端。 [PyTorch 2.8 的 SDPA 调用与后端选择](https://docs.pytorch.org/docs/2.8/generated/torch.nn.functional.scaled_dot_product_attention.html)
