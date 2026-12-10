@@ -200,17 +200,24 @@ class Reader(unittest.TestCase):
         expect(page.get_by_role("heading", name="按功能切分运行时间轴")).to_be_visible()
         timeline = page.locator("functional-timeline")
         expected = {
-            "只交付画面": ("audioQueries", "audioFinal", "waveform", "mux"),
-            "只交付声音": ("videoQueries", "videoFinal", "frames", "mux"),
-            "带声视频": (),
+            "建立镜头布局": ("layout", "远处空间块"),
+            "建立台词的发声时序": ("speech", "台词对应的文本 K/V"),
+            "按发音校正口型": ("sync", "错时音频块"),
         }
-        for label, unused in expected.items():
+        visible = timeline.locator("[data-objective]:visible")
+        for label, (objective, intervention) in expected.items():
             timeline.get_by_role("radio", name=label, exact=True).check()
-            inactive = timeline.locator('[data-required="false"]')
-            expect(inactive).to_have_count(len(unused))
-            self.assertEqual(inactive.evaluate_all("items => items.map(item => item.dataset.stage)"), list(unused))
-            expect(timeline.locator('[data-stage="audioNext"]')).to_have_attribute("data-required", "true")
-            expect(timeline.locator('[data-stage="videoNext"]')).to_have_attribute("data-required", "true")
+            expect(visible).to_have_count(1)
+            expect(visible).to_have_attribute("data-objective", objective)
+            expect(visible).to_contain_text(intervention)
+            for window, checkpoint in (
+                ("较高噪声窗", "较高噪声的基线检查点"),
+                ("中间噪声窗", "窗口起点的基线状态"),
+                ("较低噪声窗", "较低噪声的基线检查点"),
+            ):
+                timeline.get_by_role("radio", name=window, exact=True).check()
+                expect(timeline.get_by_role("status")).to_contain_text(checkpoint)
+                expect(visible).to_have_attribute("data-objective", objective)
         expect(page.locator(".katex-error")).to_have_count(0)
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 

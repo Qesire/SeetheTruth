@@ -8,14 +8,8 @@ import { portalPath } from '../../../lib/catalog.js';
     <header class="intro">
       <a href={portalPath('questions/multimodal-diffusion-blocks/')}>返回单流扩散专题</a>
       <h1>按功能切分运行时间轴</h1>
-      <p class="lede">给每段计算指定要交出的结果。从这个结果往回找它读取的信息，再决定哪条路径还有用途。</p>
+      <p class="lede">去噪的每一步都在改写状态。要判断一条读边能否省掉，先问这段运行要让下一状态具备什么性质。</p>
     </header>
     <FunctionalTimeline />
   </article>
 </Portal>
-
-<style>
-  .reader :global(p code) {
-    overflow-wrap: anywhere;
-  }
-</style>

@@ -1,55 +1,52 @@
 ---
-import { outputs, phaseNames, stages } from '../lib/functional-timeline.js';
+import { objectives, windows } from '../lib/functional-timeline.js';
 ---
 <functional-timeline>
   <form>
     <fieldset>
-      <legend>这一轮要交付什么？</legend>
-      {Object.entries(outputs).map(([id, option]) =>
-        <label><input type="radio" name="timeline-output" value={id} checked={id === 'mux'} /> {option.label}</label>
+      <legend>这段运行要完成什么？</legend>
+      {Object.entries(objectives).map(([id, objective]) =>
+        <label><input type="radio" name="objective" value={id} checked={id === 'sync'} /> {objective.label}</label>
+      )}
+    </fieldset>
+    <fieldset>
+      <legend>在哪个去噪窗检验？</legend>
+      {Object.entries(windows).map(([id, window]) =>
+        <label><input type="radio" name="window" value={id} checked={id === 'middle'} /> {window.label}</label>
       )}
     </fieldset>
   </form>
-  <p data-explanation role="status">{outputs.mux.explanation}</p>
-  <ol>
-    {phaseNames.map((name, index) =>
-      <li>
-        <h3>{name}</h3>
-        <ul>
-          {stages.filter(stage => stage.phase === index).map(stage =>
-            <li data-stage={stage.id} data-required="true">
-              <strong>{stage.label}</strong>
-              <span class="unneeded" hidden>本次交付不读取</span>
-              <p>{stage.result}</p>
-            </li>
-          )}
-        </ul>
-      </li>
+  <section aria-label="切片的输入与预期结果">
+    <p data-checkpoint role="status">{windows.middle.checkpoint}</p>
+    {Object.entries(objectives).map(([id, objective]) =>
+      <dl data-objective={id} hidden={id !== 'sync'}>
+        <dt>当前能读到的量</dt><dd>{objective.input}</dd>
+        <dt>下一状态应具备的性质</dt><dd>{objective.result}</dd>
+        <dt>选定窗口内替换的计算</dt><dd>{objective.intervention}</dd>
+        <dt>区分两种解释的对照</dt><dd>{objective.control}</dd>
+      </dl>
     )}
-  </ol>
+  </section>
 </functional-timeline>
 
 <script>
-  import { outputs, requiredStages } from '../lib/functional-timeline.js';
+  import { windows } from '../lib/functional-timeline.js';
 
   class FunctionalTimeline extends HTMLElement {
     connectedCallback() {
       this.events?.abort();
       this.events = new AbortController();
-      const controls = this.querySelector('fieldset');
-      const stages = this.querySelectorAll('[data-stage]');
-      const explanation = this.querySelector('[data-explanation]');
+      const form = this.querySelector('form');
+      const cards = this.querySelectorAll('[data-objective]');
+      const checkpoint = this.querySelector('[data-checkpoint]');
       const update = () => {
-        const output = controls.querySelector('input:checked').value;
-        const required = requiredStages(output);
-        explanation.textContent = outputs[output].explanation;
-        for (const stage of stages) {
-          const needed = required.has(stage.dataset.stage);
-          stage.dataset.required = String(needed);
-          stage.querySelector('.unneeded').hidden = needed;
-        }
+        const selection = new FormData(form);
+        const objective = selection.get('objective');
+        const windowId = selection.get('window');
+        for (const card of cards) card.hidden = card.dataset.objective !== objective;
+        checkpoint.textContent = windows[windowId].checkpoint;
       };
-      controls.addEventListener('change', update, { signal: this.events.signal });
+      form.addEventListener('change', update, { signal: this.events.signal });
       update();
     }
 
@@ -62,15 +59,12 @@ import { outputs, phaseNames, stages } from '../lib/functional-timeline.js';
 
 <style>
   functional-timeline { display: block; }
+  form { display: grid; gap: .65rem; }
   fieldset { display: flex; gap: .45rem 1rem; flex-wrap: wrap; padding: .55rem .85rem .8rem; border: 1px solid var(--line); }
-  fieldset label { white-space: nowrap; }
-  legend { font-weight: 700; }
-  ol { padding-inline-start: 1.4rem; }
-  ol > li { margin-block: .85rem; padding-inline-start: .4rem; }
-  h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
-  ul { padding: 0; list-style: none; }
-  ul > li { margin-block: .3rem; padding: .45rem .7rem; background: var(--panel); border-inline-start: 2px solid var(--accent); }
-  ul > li[data-required="false"] { background: transparent; border-inline-color: var(--line); color: var(--muted); }
-  .unneeded { margin-inline-start: .5rem; font-size: .83rem; }
-  ul p { margin: .1rem 0 0; }
+  legend, dt { font-weight: 700; }
+  section { margin-block: .8rem; padding: .65rem .9rem; background: var(--panel); border-inline-start: 2px solid var(--accent); }
+  section > p { margin: 0 0 .8rem; }
+  dl { margin: 0; }
+  dd { margin: .15rem 0 .65rem; }
+  dd:last-child { margin-bottom: 0; }
 </style>

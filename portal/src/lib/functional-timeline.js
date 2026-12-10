@@ -1,39 +1,29 @@
-export const phaseNames = ['准备输入', '倒数第二步', '最后一步', '交付结果'];
-
-export const stages = [
-  { id: 'condition', phase: 0, label: '编码条件', result: '得到提示或参考的表示，记下模态、坐标和条件行。', reads: [] },
-  { id: 'state', phase: 0, label: '接收前面的去噪状态', result: '取到当前音视频 latent 和本轮噪声步。首轮的状态由条件和噪声初始化。', reads: [] },
-  { id: 'jointEarly', phase: 1, label: '运行共享主干', result: '音频和视频在同一次前向中交换信息。', reads: ['condition', 'state'] },
-  { id: 'videoNext', phase: 1, label: '更新视频状态', result: '把视频预测交给视频采样器，得到末步要读的视频 latent。', reads: ['jointEarly', 'state'] },
-  { id: 'audioNext', phase: 1, label: '更新音频状态', result: '把音频预测交给音频采样器，下一步的画面仍可能用到这份音频 latent。', reads: ['jointEarly', 'state'] },
-  { id: 'jointFinal', phase: 2, label: '准备末层的共同读集', result: '运行末步主干到最后一层，保留各模态的 K/V 供目标行读取。', reads: ['condition', 'videoNext', 'audioNext'] },
-  { id: 'videoQueries', phase: 2, label: '计算末层视频 Query 行', result: '用目标视频 Query 读取共同的 K/V，得到视频输出头所需的行。', reads: ['jointFinal'] },
-  { id: 'audioQueries', phase: 2, label: '计算末层音频 Query 行', result: '用目标音频 Query 读取共同的 K/V，得到音频输出头所需的行。', reads: ['jointFinal'] },
-  { id: 'videoFinal', phase: 2, label: '得出最终视频 latent', result: '视频头给出预测，视频采样器只更新目标行。', reads: ['videoQueries', 'videoNext'] },
-  { id: 'audioFinal', phase: 2, label: '得出最终音频 latent', result: '音频头给出预测，音频采样器只更新目标行。', reads: ['audioQueries', 'audioNext'] },
-  { id: 'frames', phase: 3, label: '解码画面', result: '视频解码器把最终视频 latent 变回帧。', reads: ['videoFinal'] },
-  { id: 'waveform', phase: 3, label: '解码声音', result: '音频解码器把最终音频 latent 变成波形。', reads: ['audioFinal'] },
-  { id: 'mux', phase: 3, label: '合成带声视频', result: '将视频帧和音频波形按时码封装。', reads: ['frames', 'waveform'] },
-];
-
-export const outputs = {
-  mux: { label: '带声视频', explanation: '画面与波形都要交付，所以两种终端预测都有消费者。' },
-  frames: { label: '只交付画面', explanation: '倒数第二步的音频状态仍要进入末层 K/V。末层音频 Query 的结果没有消费者。' },
-  waveform: { label: '只交付声音', explanation: '倒数第二步的视频状态仍要进入末层 K/V。末层视频 Query 的结果没有消费者。' },
+export const objectives = {
+  layout: {
+    label: '建立镜头布局',
+    input: '场景词、参考帧（如有）和分布在各时空块里的当前视频状态。',
+    result: '写进下一步视频 latent 的全局空间关系，例如两个人的位置及景别。检查干净样本估计中的主体中心点和相对距离。',
+    intervention: '固定场景词和参考帧。在指定去噪窗和层范围内，限制视频行读取远处空间块；同一帧内保留近邻。',
+    control: '用等量 K/V 块保留一份跨区低分辨率表示。比较布局误差和局部画质，判断需要的是全局覆盖还是远处块的细节。',
+  },
+  speech: {
+    label: '建立台词的发声时序',
+    input: '台词对应的文本行，以及各媒体时段的当前音频状态。有音频参考时另记它的读路径。',
+    result: '在采样写回后的音频状态中形成可辨认的语音事件。检查目标词的起止时刻和文字识别结果。',
+    intervention: '只在指定窗内限制目标音频 Query 读取台词对应的文本 K/V。允许视频 Query 继续读取这些文本行，并持续更新音频状态。',
+    control: '在可分离的样本上掩掉等量的非台词文本边。若起止偏移上升时字词仍正确，可以继续验证时序安排和词义对齐是否依赖不同路径。',
+  },
+  sync: {
+    label: '按发音校正口型',
+    input: '当前画面的目标嘴部区域，以及与这段媒体时码相邻的音频 K/V。文本、参考和现有画面仍供模型读取。',
+    result: '让下一步视频状态中的嘴部运动与音频事件对齐。以同一媒体时钟测量嘴部动作和发音事件的偏移，并检查画面是否仍有正常嘴部运动。',
+    intervention: '只在指定去噪窗和层范围内，遮住嘴部 Query 读取同一媒体时段附近音频块的边。视频到音频的读边照常，采样器仍更新两种 latent。',
+    control: '分别保留等量的同段或错时音频块。若更换时码关系改变口型对齐，而块数相同，才能进一步归因于时间匹配的信息。',
+  },
 };
 
-const readsById = new Map(stages.map(stage => [stage.id, stage.reads]));
-
-export function requiredStages(output) {
-  const required = new Set();
-  const pending = [output];
-  while (pending.length) {
-    const id = pending.pop();
-    if (required.has(id)) continue;
-    const reads = readsById.get(id);
-    if (!reads) throw new Error('Unknown dependency: ' + id);
-    required.add(id);
-    pending.push(...reads);
-  }
-  return required;
-}
+export const windows = {
+  early: { label: '较高噪声窗', checkpoint: '从较高噪声的基线检查点分叉。检查干预能否改变随后形成的状态。' },
+  middle: { label: '中间噪声窗', checkpoint: '从窗口起点的基线状态分叉。先前去噪保持一致，比较这段更新及后续效果。' },
+  late: { label: '较低噪声窗', checkpoint: '从较低噪声的基线检查点分叉。检查在前面状态已建立的条件下，当前路径是否仍影响结果。' },
+};
