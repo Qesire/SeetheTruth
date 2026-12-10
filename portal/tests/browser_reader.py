@@ -173,7 +173,7 @@ class Reader(unittest.TestCase):
         expect(page.locator(".katex-error")).to_have_count(0)
         expect(page.get_by_role("link", name="MoNL", exact=True)).to_be_visible()
         expect(page.get_by_role("link", name="SparkStreamer", exact=True)).to_be_visible()
-        page.get_by_role("link", name="从比特执行一个视频 Query", exact=True).click()
+        page.get_by_role("link", name="手演一次单流去噪", exact=True).click()
         self.check_attention_bits(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
         comparison.get_by_role("link", name="daVinci-MagiHuman", exact=True).click()
@@ -181,8 +181,11 @@ class Reader(unittest.TestCase):
         expect(page.get_by_role("heading", name="来源")).to_be_visible()
 
     def check_attention_bits(self, page, width):
-        expect(page.get_by_role("heading", name="从比特执行一个视频 Query")).to_be_visible()
+        expect(page.get_by_role("heading", name="手演一次单流去噪")).to_be_visible()
+        expect(page.get_by_role("heading", name="3. 决定这一格能看哪些内容")).to_be_visible()
         lab = page.locator("attention-bit-lab")
+        expect(lab).not_to_be_visible()
+        page.get_by_text("展开核对实验", exact=True).click()
         bit = lab.get_by_role("combobox", name="翻转音频 Key 的位")
         audio = lab.get_by_role("checkbox", name="允许读取音频行")
         output = lab.locator("[data-output]")

@@ -1,64 +1,55 @@
 import AttentionBitLab from '../components/AttentionBitLab.astro';
 
-## 1. 为每一行写出地址
+## 1. 登记这一轮能看到的内容
 
-先固定一个去噪步，选一个待生成的视频 Query。输入缓冲区可以连续放文本、参考图、视频和音频。给每行另外登记模态和位置，采样器靠目标行索引决定最后改写哪里。在 daVinci-MagiHuman 的实现中，模态表还用于选择输入与输出投影。参考图和待生成视频可以共享视觉处理路径，同时具有不同的更新角色。[作者实现中的模态分派与逆置换](https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L899-L957)
+假设正在生成门合上的片段。你收到一段文字、当前版本的音频片段和一格尚待去噪的视频。先把它们写进同一张表。每行带着来源和位置，另外注明这一轮是否要更新它。如果某张图是给定的参考，它和视频同属视觉模态，但你应保留那张参考图的原值。打包时可以搬动行，只要它的标签和位置也跟着搬。
 
-如果直接读 H3 的实现，用行索引回填文本、音频与视频。AdaLN 查表索引是 `timestep_indices * 3 + token_tags`，其中时间步索引可区分参考音视频与生成目标。下文的可见性位是另加的控制信号。[H3 的打包与输出投影](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L613-L707) · [H3 的时间步索引](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L1223-L1248)
+在硬件上，这张表可放在显存里。布局使你能从行号找到需要搬来的字节，模态标签使实现能找到对应的投影或调制。只是换了存放顺序时，行与行的计算关系仍可保持。
 
-若连续的 FP16 张量每行有 $d$ 个分量，行 $i$ 的第 $j$ 个分量从基址加 $2(id+j)$ 字节处读取。若张量有 padding 或作过转置，就查实际 stride 换算地址。接下来的 FP16 示例从投影后取一行，令 $d=1$。假设 Key 缓冲区从 `0x1000` 开始，文本、音频和视频依次占一行。
+## 2. 把当前视频格变成一次查询
+
+选中那格视频，用学到的投影从它的当前状态算出 Query。对可能参与计算的每行，Key 用来与 Query 做点积，Value 是拿来加权的内容。相同的读法适用于音频和文本，因为输入投影把它们表示成了能共同计算的向量。它们在时间上是否接近，还可以由作用于 Q 和 K 的位置编码表达。[MagiHuman 的 QKV 路径](https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L619-L651)
+
+下面固定 $q=1$，把每个 Key 和 Value 缩成一个数字。此时点积就是 Key 本身，Value 表示要融合的那个特征分量。
 
 <table class="hardware-key-table">
-  <thead><tr><th scope="col">行</th><th scope="col">Key 地址</th><th scope="col">FP16 Key</th><th scope="col">FP16 Value</th></tr></thead>
+  <thead><tr><th scope="col">来源</th><th scope="col">分数</th><th scope="col">特征值</th></tr></thead>
   <tbody>
-    <tr><th scope="row">文本</th><td><code>0x1000</code></td><td><code>0x0000</code> → 0</td><td><code>0x0000</code> → 0</td></tr>
-    <tr><th scope="row">音频</th><td><code>0x1002</code></td><td><code>0x3C00</code> → 1</td><td><code>0x4400</code> → 4</td></tr>
-    <tr><th scope="row">视频</th><td><code>0x1004</code></td><td><code>0x0000</code> → 0</td><td><code>0x4000</code> → 2</td></tr>
+    <tr><th scope="row">文字</th><td>0</td><td>0</td></tr>
+    <tr><th scope="row">音频</th><td>1</td><td>4</td></tr>
+    <tr><th scope="row">视频</th><td>0</td><td>2</td></tr>
   </tbody>
 </table>
 
-Value 有自己的基址。这些十六进制地址用于手算，运行时地址由设备分配。
+## 3. 决定这一格能看哪些内容
 
-## 2. 解释数值位，再算 Q/K/V
+假设你允许这次查询看文字和视频，暂时拿走音频行。两条可见记录的分数都是 0，指数权重各为 1，合成特征就是 $(0+2)/2=1$。
 
-音频 Key 的 `0x3C00` 以小端序写成 `00 3C`。按 FP16 解读时，符号位为 0，指数域为 15，尾数字段为 0，因此数值为 $1\times 2^{15-15}=1$。若将高字节改成 `BC`，只翻转了第 15 位。读同一地址会得到 `0xBC00`，解读为 $-1$。也可以先读取 `0x3C00`，在寄存器中与 `0x8000` 做异或。此时设备内存仍保存原字，一次计算用到的数值已经变了。
+如果现在打开音频行，新增的指数权重是 $e$。你要把音频值 $4$ 乘上 $e$，也要把 $e$ 加进分母，结果变成 $(2+4e)/(2+e)\approx2.72835$。音频加入同一个分母后，原来两行的权重也随之降低。**允许谁参与**由可见集合决定。集合固定后，**参与者各占多少**才由分数决定。
 
-完整模型会把输入 $X$ 分别投影成 $Q=XW_Q$、$K=XW_K$ 与 $V=XW_V$。计算某个投影分量时，地址决定要取哪两个操作数。对正常有限浮点数，乘法需拆出符号、指数和有效数，再把有效数相乘。执行加法前要对齐指数，进位可以逐位求出。若两位输入为 $a,b$，传入的进位为 $c$，这一位的和是 $a\oplus b\oplus c$，传出的进位是 $(a\land b)\lor(c\land(a\oplus b))$。累加后按选定格式做规格化与舍入。实际 CUDA 矩阵路径可以让一个 warp 以 MMA 指令协作计算矩阵片段。能否用到该路径取决于形状、类型和内核。[NVIDIA PTX 的矩阵指令](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#warp-level-matrix-instructions-mma)
+## 4. 显存里的表太大，就一片片读
 
-对需要旋转的位置，在点积前对 Q、K 施加对应坐标的 RoPE。模态与坐标从输入布局取得，精度由实现规定。例如 MagiHuman 这段代码把投影得到的 QKV 转为 FP32，再进入拆分、归一化和旋转。当前小例子固定 $q=1$，头维为 1，也不施加旋转，三项 $qk_i/\sqrt d$ 因而等于读出的三个 Key。[MagiHuman 的 QKV 路径](https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L619-L651)
+设你先处理文字和视频。处理完之后，手边只留三个量 $m=0$、$\ell=2$、$u=2$。$m$ 是已读分数的最大值，它确定指数权重使用的单位。$\ell$ 记录总权重，$u$ 是加权特征的和。
 
-## 3. 用可见性位控制读取
-
-设一个控制字为 `111₂`，从低到高表示文本、音频和视频可见。例子固定文本与视频可见，只测试 `routes & 0b010`。结果非零时才执行音频行的 K 和 V 加载。清掉第 1 位会得到 `101₂`。音频数据仍留在原缓冲区。对稠密参考计算，可以把该分数视为 $-\infty$，使它在 Softmax 中的权重为零。[PTX 谓词执行](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#predicated-execution)
-
-<AttentionBitLab />
-
-## 4. 搬运一个计算块并更新寄存器
-
-FlashAttention-2 的一种分工是让线程块负责一组 Query，依次读 K/V 的块。CUDA 内核可把可见块从全局内存经缓存搬入共享内存，再将需要的片段送到寄存器。同一 warp 的地址若足够连续，加载就更容易合并。本机 RTX 4060 Laptop GPU 的设备显存是 GDDR6。共享内存和寄存器位于 SM 上，片上容量约束会影响能同时处理多少行。[FlashAttention-2 §3](https://arxiv.org/html/2307.08691v1#S3) · [NVIDIA CUDA 内存访问指南](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#coalesced-access-to-global-memory) · [Ada 调优指南](https://docs.nvidia.com/cuda/ada-tuning-guide/) · [RTX 规格](https://www.nvidia.com/en-us/geforce/laptops/compare/)
-
-对一个 Query，寄存器保存已读范围的最大分数 $m$、指数和 $\ell$ 与加权分子 $u$。可以手工先读文本和视频，得到 $(m,\ell,u)=(0,2,2)$。此时若读入分数为 1 的音频，旧记录的单位要乘 $e^{-1}$。
+接下来搬来音频块，发现新分数 1 比原最大值大。先把旧的 $\ell$ 与 $u$ 同乘 $e^{-1}$，就把旧账换到了新的单位。音频在新单位下的权重是 1，因此在分母上加 1，在分子上加 4。
 
 $$
-(m,\ell,u)=\bigl(1,\ 2e^{-1}+1,\ 2e^{-1}+4\bigr),\qquad o=\frac{u}{\ell}\approx 2.72835.
+(m,\ell,u)=\bigl(1,\ 2e^{-1}+1,\ 2e^{-1}+4\bigr),\qquad o=\frac{u}{\ell}.
 $$
 
-把音频符号翻转后，它的分数成了 $-1$，最大值仍为 0，输出变为 $(2+4e^{-1})/(2+e^{-1})\approx1.46609$。清除音频可见性位时，这一步没有新贡献，输出仍为 $2/2=1$。整个 tile 都被遮蔽时直接跳过更新，可避免空状态下计算 $-\infty-(-\infty)$。这种归约可边读块边更新，整张分数矩阵无需写回全局内存。[FlashAttention 原文 §3](https://arxiv.org/html/2205.14135v2#S3)
+这样可得到与整行计算相同的实数结果。在 GPU 上，线程可以用寄存器保留这份小账，当前搬来的 K/V 块可暂存于共享内存。片上工作区能放多少数据决定每次处理的块大小。处理过的分数不用写成一整张矩阵。这里的切块改变了计算的组织方式，保留了第 3 步决定的可见集合。[FlashAttention §3](https://arxiv.org/html/2205.14135v2#S3) · [FlashAttention-2 §3](https://arxiv.org/html/2307.08691v1#S3)
 
-## 5. 把结果写回对应的行
+## 5. 把算出的特征交回去噪过程
 
-手写 PTX 用 `st.global.f32` 写出这个 Query 的结果。三行可见时，本机实测输出字为 `0x402e9d4c`，在小端序内存里对应 `4C 9D 2E 40`。完整 Transformer 将各头的输出接回同一行，经输出投影写入残差流。
+把 $o$ 放回这个视频 Query 的输出行。它是供后续层使用的特征。完整去噪器给出本轮预测后，采样器才据此更新目标 latent，然后继续下一轮。固定的参考行可以提供信息，其原始 latent 由采样器保留。它在中间层的状态仍可能随其他行变化，所以还要检查该状态是否恒定，才知道能否跨步复用 K/V。[H3 采样器的写回切片](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L219-L242)
 
-去噪器的输出还要经采样器写回 latent。在 H3 的 Diffusers 实现中，音频和视频分别步进，只将结果写入各自条件前缀之后的切片。固定条件行仍能参与注意力。即使这些行的原始 latent 没变，深层隐藏状态也可能受其他行影响。复用 K/V 前要核对生成它们的输入、位置与调制条件。[H3 采样器的写回切片](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L219-L242)
+## 用这套演算判断切块效果
 
-在仓库根目录可运行下面的 CUDA 小例子。一条线程用带谓词的 `ld.global.b16` 读允许的 Key 和 Value，对整行做一次重标度后写回。浏览器面板按块运行原生在线归约，可以对照两条路径的值。本机 GPU 用独立 CPU 参考核对了五种设置。翻转内存和翻转寄存器得到了同一个输出字。关闭音频读取后，输出恒为 1。
+如果你只把同一批允许读取的行分成更小的块，第 4 步的汇总结果在实数算术中保持不变。如果你决定某块不可见，变化发生在第 3 步，分母也跟着改变。若希望节省显存流量，要在搬运之前就排除整个块。即使少发一次读取，有重叠的缓存扇区仍可能被其他行带进片上，因此实际收益要用显存读字节和时间核对。[StripeAttn 的块索引执行](https://arxiv.org/html/2612.12344v1#S3.SS4) · [CUDA 的访存合并](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#coalesced-access-to-global-memory)
 
-```sh
-python -m scripts.trace_av_attention_bits --out av-attention-bit-trace.json
-```
-
-## 6. 用硬件计数区分掩码和真正的访存节省
-
-一个谓词能让线程不发出音频行的加载指令。若音频字节和其他行落在同一缓存扇区，硬件仍可能因别的加载而搬运该扇区。要省下物理流量，应让被排除的 tile 不进入加载列表，再用分析器核对显存读字节与实际延迟。若先加载全部 K/V 再设掩码，输出同样能变，但那次加载已经发生。
-
-做一次固定输入对照。把相同的可见边送入两种执行路径，一种在加载后掩码，一种由块表在加载前跳过 tile。先比较输出，之后核对显存读、L2 流量和内核时间。保留与音频及文本有关的边，只裁剪视频内部边，是 StripeAttn 在单流 H3 上采用的对照起点。本页的 GPU 结果只核对指令语义与行输出，显存节省需要在实际模型尺寸下测量。[StripeAttn 的块索引执行](https://arxiv.org/html/2612.12344v1#S3.SS4) · [Nsight Compute 的访存分析](https://docs.nvidia.com/nsight-compute/NsightCompute/)
+<details class="course">
+  <summary>展开核对实验</summary>
+  <p>先关闭音频读取，试算的输出应为 1。打开读取后，翻转音频 Key 的符号位会把音频分数改成 −1，输出约为 1.46609。</p>
+  <AttentionBitLab />
+  <p>浏览器复用原生在线归约。仓库里的 <code>scripts/<wbr />trace_av_attention_bits.py</code> 在 CUDA 上单独核对了同一行的数据位和读取许可。它覆盖一个 Query 的数值，整模型访存量仍需测量。</p>
+</details>

@@ -3,12 +3,12 @@ import Portal from '../../../layouts/Portal.astro';
 import HardwareWalkthrough from '../../../notes/multimodal-attention-hardware.mdx';
 import { portalPath } from '../../../lib/catalog.js';
 ---
-<Portal title="从比特执行一个视频 Query">
+<Portal title="手演一次单流去噪">
   <article class="reader">
     <header class="intro">
       <a href={portalPath('questions/multimodal-diffusion-blocks/')}>返回单流扩散专题</a>
-      <h1>从比特执行一个视频 Query</h1>
-      <p class="lede">一次注意力读取哪些字节，由索引和可见性决定。字节如何变成分数，由指令指定的数值格式决定。</p>
+      <h1>手演一次单流去噪</h1>
+      <p class="lede">假设你负责更新一格视频。先定哪些内容可以参与加权平均。只要分批得到的汇总可以换到同一单位，你就不用把每条记录都留在手边。</p>
     </header>
     <HardwareWalkthrough />
   </article>
