@@ -1,0 +1,76 @@
+---
+import { outputs, phaseNames, stages } from '../lib/functional-timeline.js';
+---
+<functional-timeline>
+  <form>
+    <fieldset>
+      <legend>这一轮要交付什么？</legend>
+      {Object.entries(outputs).map(([id, option]) =>
+        <label><input type="radio" name="timeline-output" value={id} checked={id === 'mux'} /> {option.label}</label>
+      )}
+    </fieldset>
+  </form>
+  <p data-explanation role="status">{outputs.mux.explanation}</p>
+  <ol>
+    {phaseNames.map((name, index) =>
+      <li>
+        <h3>{name}</h3>
+        <ul>
+          {stages.filter(stage => stage.phase === index).map(stage =>
+            <li data-stage={stage.id} data-required="true">
+              <strong>{stage.label}</strong>
+              <span class="unneeded" hidden>本次交付不读取</span>
+              <p>{stage.result}</p>
+            </li>
+          )}
+        </ul>
+      </li>
+    )}
+  </ol>
+</functional-timeline>
+
+<script>
+  import { outputs, requiredStages } from '../lib/functional-timeline.js';
+
+  class FunctionalTimeline extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const controls = this.querySelector('fieldset');
+      const stages = this.querySelectorAll('[data-stage]');
+      const explanation = this.querySelector('[data-explanation]');
+      const update = () => {
+        const output = controls.querySelector('input:checked').value;
+        const required = requiredStages(output);
+        explanation.textContent = outputs[output].explanation;
+        for (const stage of stages) {
+          const needed = required.has(stage.dataset.stage);
+          stage.dataset.required = String(needed);
+          stage.querySelector('.unneeded').hidden = needed;
+        }
+      };
+      controls.addEventListener('change', update, { signal: this.events.signal });
+      update();
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+  customElements.define('functional-timeline', FunctionalTimeline);
+</script>
+
+<style>
+  functional-timeline { display: block; }
+  fieldset { display: flex; gap: .45rem 1rem; flex-wrap: wrap; padding: .55rem .85rem .8rem; border: 1px solid var(--line); }
+  fieldset label { white-space: nowrap; }
+  legend { font-weight: 700; }
+  ol { padding-inline-start: 1.4rem; }
+  ol > li { margin-block: .85rem; padding-inline-start: .4rem; }
+  h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
+  ul { padding: 0; list-style: none; }
+  ul > li { margin-block: .3rem; padding: .45rem .7rem; background: var(--panel); border-inline-start: 2px solid var(--accent); }
+  ul > li[data-required="false"] { background: transparent; border-inline-color: var(--line); color: var(--muted); }
+  .unneeded { margin-inline-start: .5rem; font-size: .83rem; }
+  ul p { margin: .1rem 0 0; }
+</style>

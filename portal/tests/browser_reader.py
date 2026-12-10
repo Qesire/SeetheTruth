@@ -179,6 +179,9 @@ class Reader(unittest.TestCase):
         page.get_by_role("link", name="单流模型怎样选择注意力块", exact=True).click()
         self.check_block_attention(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
+        page.get_by_role("link", name="按功能切分运行时间轴", exact=True).click()
+        self.check_functional_timeline(page, width)
+        page.get_by_role("link", name="返回单流扩散专题").click()
         comparison.get_by_role("link", name="daVinci-MagiHuman", exact=True).click()
         self.check_outline(page, "序列拼接使异质 token 共享注意力")
         expect(page.get_by_role("heading", name="来源")).to_be_visible()
@@ -190,6 +193,24 @@ class Reader(unittest.TestCase):
         expect(page.get_by_role("table").get_by_role("rowheader", name="FLUX.1")).to_be_visible()
         expect(page.locator("article")).to_contain_text("[T T T A]")
         expect(page.locator("article")).to_contain_text("7.524")
+        expect(page.locator(".katex-error")).to_have_count(0)
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+
+    def check_functional_timeline(self, page, width):
+        expect(page.get_by_role("heading", name="按功能切分运行时间轴")).to_be_visible()
+        timeline = page.locator("functional-timeline")
+        expected = {
+            "只交付画面": ("audioQueries", "audioFinal", "waveform", "mux"),
+            "只交付声音": ("videoQueries", "videoFinal", "frames", "mux"),
+            "带声视频": (),
+        }
+        for label, unused in expected.items():
+            timeline.get_by_role("radio", name=label, exact=True).check()
+            inactive = timeline.locator('[data-required="false"]')
+            expect(inactive).to_have_count(len(unused))
+            self.assertEqual(inactive.evaluate_all("items => items.map(item => item.dataset.stage)"), list(unused))
+            expect(timeline.locator('[data-stage="audioNext"]')).to_have_attribute("data-required", "true")
+            expect(timeline.locator('[data-stage="videoNext"]')).to_have_attribute("data-required", "true")
         expect(page.locator(".katex-error")).to_have_count(0)
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 

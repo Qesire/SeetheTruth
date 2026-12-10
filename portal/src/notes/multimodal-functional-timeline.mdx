@@ -1,0 +1,45 @@
+import FunctionalTimeline from '../components/FunctionalTimeline.astro';
+
+## 先从要交付的结果倒推
+
+以 H3 联合生成后「只交付画面」为例。先找到视频帧由哪份 latent 解码，再问最终视频 latent 由谁写出。末步的视频预测仍能读到本步输入的音频状态，因此上一步更新音频仍有用途。末步共享主干结束后，音频头的结果只会去音频采样器和解码器。如果这些结果没有其他消费者，才出现可以省掉的末端分支。[H3 的共享前向和输出头](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L669-L709) · [分模态采样写回](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L219-L242)
+
+按实际入口读一遍。提示词和用户提供的媒体先进入各自的编码路径。随后把条件、目标初值和行索引交给去噪循环。每一步将当前视听状态和各行的时间步送入共享主干，并分别写回两个目标切片。循环结束后，视频和音频的解码器分别读取各自的最终 latent。[H3 的请求流程](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/modular_blocks_minimax_h3.py#L745-L776) · [每步送入主干的参数](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L111-L132)
+
+切换交付目标，看看哪些步骤仍被后面的计算读取。这里把较早的去噪压缩为当前输入状态，只展开最后两个去噪步。标记来自这张依赖图。若要让现有 H3 实现真正跳过无消费者的终端计算，还要沿输出头、采样器和导出入口接通分支，并核对保留输出。
+
+<FunctionalTimeline />
+
+## 一项功能怎样落到时间轴上？
+
+取一个能判定成功的功能。比如要求一句话出现在第 2 至 3 秒，同时让发音和嘴部动作在这个区间对齐。接到任务时，文字、时间区间和可选的人物参考已经给定。到了某个去噪步，能读的是当前带噪状态及该步预测出的干净 latent。若要挪动一句话，须先得到它在原片段中的位置，再把视听两侧对应的内容映射到目标时段。
+
+媒体时间与去噪时间要分别记录。同一轮去噪可以覆盖整段媒体内容，第 2 秒不等于第 2 个去噪步。用 $(c,k,\ell)$ 标出你要检查的切片。$c$ 是媒体时间块，$k$ 是去噪步，$\ell$ 是网络层。输入编码与最终解码可以单独记为每次请求的前缀和后缀。
+
+<div class="research-comparison" role="region" aria-label="语音定时功能的输入与结果" tabindex="0">
+  <table>
+    <thead><tr><th scope="col">切在哪</th><th scope="col">此刻能读什么</th><th scope="col">要交出什么</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">写入条件</th><td>指定台词与目标秒区间。参考素材只有在用户提供时才进入条件。</td><td>台词对应的 token 范围与目标时间区间，供后面的定位和重映射使用。</td></tr>
+      <tr><th scope="row">定位一句话</th><td>已产生的干净 latent 估计以及能反映时间关系的注意力。TimeSteer 用一次额外前向检查该估计。</td><td>模型原本安排这句话出现的区间。它为下一阶段提供源地址。</td></tr>
+      <tr><th scope="row">改这段的位置</th><td>源区间、目标区间和预测中的视听内容。</td><td>按从目标时段到原时段的映射重排预测的干净 latent，供当前采样更新使用。</td></tr>
+      <tr><th scope="row">验收输出</th><td>解码的波形与画面。</td><td>发声的起止偏差，以及对应嘴部动作的时间误差。字幕或内容正确率单独记录。</td></tr>
+    </tbody>
+  </table>
+</div>
+
+TimeSteer 的作者在 LTX-2 和 daVinci-MagiHuman 上演示了这条路径。定位阶段从干净 latent 的一次额外前向取出注意力，所以它仍有代价。它提供了一个功能拆解实例，H3 上要保留哪些层和时间窗口需单独测定。[TimeSteer 方法与消融](https://arxiv.org/html/2609.01277v1)
+
+## 怎么判断一段计算能省？
+
+**先裁掉没有消费者的结果。** 例如只交付画面时，从最后一个视频消费者回溯。若末步的音频头只是给音频采样器提供结果，且没有其他分支读取它，可以连同后续音频解码一并跳过。前一步音频状态仍通向末步视频。共享主干里能改变该视频状态的音频行继续属于依赖范围。实现时检查附带读者，例如采样回调和诊断输出，并用相同初始噪声与采样配置核对保留结果。
+
+还可以把这条边界推到**最后一层的注意力**。每个 Query 单独做 Softmax。若只读取目标视频行，只计算这些 Query 就足够，仍须保留它们会用到的全部 K/V。往前推一层，其他行的注意力输出可能成为后一层的视频 K/V，这次裁剪就不再成立。本机 RTX 4060 上的合成单层试验中，只保留视频 Query 和原 K/V 的最大绝对误差为 0。若同时去掉音频 K/V，误差变为约 0.731。仓库的 `python -m scripts.check_attention_query_slice` 可复做这一算子对照，H3 的端到端延迟尚未测量。[H3 的注意力块](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L350-L375)
+
+把 Query 想成要算的表格行，K/V 是这些行共用的查阅材料。计算视频行时，GPU 仍要把它们可见的音频 K/V 块搬进片上内存。若在启动内核前缩小 Query 的行范围，GPU 就可以少派发没有输出用途的 Query 块。先把整张表算完再取视频行，注意力内核的工作量保持原样。
+
+**同一结果可以换个地方计算。** 这里核对的 H3 实现先对整个隐藏序列做模态输出投影，然后取对应行。对逐行线性投影，先取需要的行再投影，数学结果相同。这样能少算输出投影，但保留了前面共享注意力中的行。也可检查哪些输入跨步不变。比如位置编码只依赖本次请求固定的坐标时，可以在循环外得到并复用。深层 K/V 还依赖不断变化的隐藏状态。实际重排后要核对数值，并计入选行或保存结果的开销。[H3 的位置编码与输出切片](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L666-L707)
+
+**已有消费者时，要检验替代的代价。** 例如复用上一轮的音频相关信息，应先对同一个当前 latent 做一次正常前向，再替换指定去噪窗中的一部分计算。记录该步预测的偏差，然后在相同条件下完整跑到输出，查看起止偏移与口型误差是否仍在约定范围。局部输出相近可能在后续去噪累积。AVCache 在 LTX-2 和 Ovi 的双流模型中保留每步音频计算，跳过视频计算时复用视频到音频的残差。H3 的不同模态共用一个 Softmax 分母，若改为缓存其中一块的归约结果，还须确认查询变化后能否用这份结果合并。[AVCache §3.2–3.5](https://arxiv.org/html/2612.11383v1#S3)
+
+对 H3 可以把「某一段音频到视频的读边」作为单个干预对象。先在一段有明确发声时刻的样本上记录稠密基线，然后只在一个去噪窗内改这些边。相同保留 token 预算下换一个窗口复跑，即可看出差异是否与阶段有关。等功能误差符合条件后，再把相同索引接进稀疏内核，比较实际内核耗时和显存读流量。当前页面提供结构依赖与实验判据，尚未测出 H3 的安全跳算窗口。
