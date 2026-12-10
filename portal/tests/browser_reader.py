@@ -176,9 +176,22 @@ class Reader(unittest.TestCase):
         page.get_by_role("link", name="手演一次单流去噪", exact=True).click()
         self.check_attention_bits(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
+        page.get_by_role("link", name="单流模型怎样选择注意力块", exact=True).click()
+        self.check_block_attention(page, width)
+        page.get_by_role("link", name="返回单流扩散专题").click()
         comparison.get_by_role("link", name="daVinci-MagiHuman", exact=True).click()
         self.check_outline(page, "序列拼接使异质 token 共享注意力")
         expect(page.get_by_role("heading", name="来源")).to_be_visible()
+
+    def check_block_attention(self, page, width):
+        expect(page.get_by_role("heading", name="单流模型怎样选择注意力块")).to_be_visible()
+        sections = page.locator("article h2")
+        expect(sections).to_have_count(4)
+        expect(page.get_by_role("table").get_by_role("rowheader", name="FLUX.1")).to_be_visible()
+        expect(page.locator("article")).to_contain_text("[T T T A]")
+        expect(page.locator("article")).to_contain_text("7.524")
+        expect(page.locator(".katex-error")).to_have_count(0)
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 
     def check_attention_bits(self, page, width):
         expect(page.get_by_role("heading", name="手演一次单流去噪")).to_be_visible()
