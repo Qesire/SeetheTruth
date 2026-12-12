@@ -1,7 +1,7 @@
 import WanTrace from '../components/WanTrace.astro';
 import WanBudget from '../components/WanBudget.astro';
 import ConceptExperiment from '../components/ConceptExperiment.astro';
-import { byId } from '../lib/catalog.js';
+import { byId, itemPath } from '../lib/catalog.js';
 
 export const research = new URL('./', byId.get('question:wan-information-flow').sources[0]).href;
 export const native = 'https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/';
@@ -68,7 +68,7 @@ $$
 \end{aligned}
 $$
 
-旧行 $n_0$ 和时间表足以给出中间一行。最后一行是时间与状态共同变化产生的交互项，必须知道当前的 $\Delta n$ 才能确定。下一步学习从 $u$ 进入第一层 QKV。<a href={native + 'networks/wan/infer/transformer_infer.py#L171-L264'}>对照六组调制参数及首层投影</a>。
+旧行 $n_0$ 和时间表足以给出中间一行。最后一行是时间与状态共同变化产生的交互项，必须知道当前的 $\Delta n$ 才能确定。沿 $u$ 进入<a href={itemPath(byId.get('question:wan-self-attention'))}>下一讲的首层自注意力实验</a>。<a href={native + 'networks/wan/infer/transformer_infer.py#L171-L264'}>对照六组调制参数及首层投影</a>。
 
 <h2 id="width">缩短每行，还是减少行数？</h2>
 

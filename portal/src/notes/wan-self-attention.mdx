@@ -1,0 +1,116 @@
+import WanAttention from '../components/WanAttention.astro';
+import WanFrequency from '../components/WanFrequency.astro';
+import { byId, itemPath } from '../lib/catalog.js';
+
+export const lesson = byId.get('question:wan-self-attention').sources[0];
+export const model = 'https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py';
+
+<h2 id="experiment">位置 0 怎样读到位置 2？</h2>
+
+<a href={itemPath(byId.get('question:wan-information-flow'))}>上一讲</a>走到首层时间调制。现在固定专家、时间与网格，在归一化之前只给位置 2 的第 0 个通道加 2。**先看位置 0 的查询。** 它和位置 2 的匹配分数变了，其余七个分数保持原值。
+
+<WanAttention />
+
+图中每格是一个视频位置。线长按本次两行权重的共同最大值缩放。把观察位置也改成 2，这次查询自身会变。再选“整行平移”，LayerNorm 会消去共同偏移，此时检查残差旁路还能读到多少变化。
+
+<h2 id="projection">拆头前，哪些通道共用分母？</h2>
+
+令调制后的第 $i$ 行为列向量 $u_i$。三套矩阵分别投影出 $z_i^Q,z_i^K,z_i^V$。以 Q 为例，计算顺序为
+
+$$
+\begin{aligned}
+z_i^Q &= W_Qu_i+b_Q,\\
+q_{ia} &= P_a\frac{\gamma_Q\odot z_i^Q}
+{\sqrt{\|z_i^Q\|^2/C+\varepsilon}}.
+\end{aligned}
+$$
+
+在 Wan2.2 I2V A14B 中，先用 $C=5120$ 个通道求一个均方根，再用 $P_a$ 取出头 $a$ 的 128 个通道。因此，一个头的 Q 变大，另一个头也可能被共同分母缩小。K 用自己的分母和通道权重，V 投影后直接拆头。到这里，每个视频位置仍独立处理。<a href={model + '#L119-L155'}>核对投影与拆头顺序</a>。
+
+<h2 id="rotation">把视频坐标放进点积</h2>
+
+每头 128 个实通道配成 64 对。时间、高度、宽度各自生成一张频率表。全局编号 0、22、43 分别是三张表的起点。点选轴名，观察每个起点的频率，再把编号拨到前一对。
+
+<WanFrequency />
+
+蓝线是初始单位向量，红色箭头表示相对旋转。设一条轴上有 $m$ 对通道，轴内编号为 $b$，则每移动一格转过 $10000^{-b/m}$ 弧度。上图采用真实的 128 维头配置。开篇的六通道小图则每轴只有一对。
+
+固定一个头，省去头标。Q 和 K 分别旋转，V 沿用拆头后的值。对查询位置 $i$ 和键位置 $j$，分数为
+
+$$
+s_{ij}=\frac{q_i^\top R_i^\top R_j k_j}{\sqrt{D}}.
+$$
+
+同一对通道上，$R_i^\top R_j$ 的旋转角由对应轴的坐标差决定。固定向量内容，同时等量平移两点，点积保持原值。视频本身平移后，特征也可能改变。<a href={model + '#L399-L405'}>三张频率表</a> · <a href={model + '#L27-L66'}>按网格取相位</a>。
+
+<h2 id="softmax">为什么其他七格也跟着变？</h2>
+
+回到初始示例。对位置 0，只有第 2 个键的分数改变。令变化量为 $\delta$，新旧 Softmax 分母之比为 $Z$。把这一项从和式中提出，可得
+
+$$
+\begin{aligned}
+Z&=1+p_{02}(e^\delta-1),\\
+p'_{02}&=p_{02}e^\delta/Z,\\
+p'_{0l}&=p_{0l}/Z,\quad l\ne2.
+\end{aligned}
+$$
+
+初始示例里，位置 2 的权重从约 3.21% 升到 14.36%。其他七格都要除以同一个 $Z$，它们之间的比例保持不变。若观察位置也改成 2，查询变化会进入整行点积，单个分数变化的前提随之消失。
+
+<h2 id="readout">读到的内容变了多少？</h2>
+
+读出 $o_i=\sum_jp_{ij}v_j$。先让旧内容按新权重重新分配，再按新权重读入内容变化，得到一个精确差分。
+
+$$
+\begin{aligned}
+\Delta o_i={}&\sum_j(p'_{ij}-p_{ij})v_j\\
+&+\sum_jp'_{ij}(v'_j-v_j).
+\end{aligned}
+$$
+
+单点干预还有一种更直接的算法。对 $i\ne j$，其余位置彼此的权重比不变，因而它们的加权平均值固定。用原读出 $o_i$ 消去这个平均值，得到
+
+$$
+\begin{aligned}
+\Delta o_i={}&(p'_{ij}-p_{ij})
+\frac{v_j-o_i}{1-p_{ij}}\\
+&+p'_{ij}(v'_j-v_j).
+\end{aligned}
+$$
+
+这给出了判断第一项符号的办法。权重上升时，如果旧值低于原读出，重分配就会拉低读出。初始示例中，位置 2 在通道 2 上的旧值偏低。它获得更大权重，第一项约为 **−0.07471**。同时它写入的新值更大，第二项约为 **+0.14228**。两个方向部分抵消，读出净增约 **0.06756**。页面按未舍入数据求和。
+
+随后输出矩阵混合各头和通道，门控 $g$ 决定写入各通道的量。原残差 $r_i$ 从旁路加入。
+
+$$
+\begin{aligned}
+y_i &= W_O\,\mathrm{concat}_a(o_{ia})+b_O,\\
+r_i^+ &= r_i+g\odot y_i.
+\end{aligned}
+$$
+
+仍看通道 2，初始示例的残差反而减少了约 0.00118。判定一个位置影响多大，要沿计算追到真正写回的张量。<a href={model + '#L237-L255'}>检查门控与残差顺序</a>。
+
+<h2 id="research">合并两个位置时，必须保留什么？</h2>
+
+假设三个位置的分数全为零，值依次是 0、2、4。直接平均得到 2。把前两个位置合并成一个值为 1 的代表，再与 4 等权相加，结果是 2.5。原来它们占了两份权重。把代表的分数加上 $\log 2$，结果就回到 2。
+
+再让三个位置的指数权重变成 1.5、0.5、1。前两项合计仍为 2，真实读出却降到 $5/3$。合并时还要保留组内带权分子。三维位置旋转会使这两项随查询改变，这给 R05 的位置恢复提供了直接的检验条件。
+
+<details class="course">
+<summary>R10 的 130 维紧凑表示还能走多远？</summary>
+
+上一讲把首层残差表示成 $B\xi_i$。把各项除以 LayerNorm 分母，即以 $\xi_i/d_i$ 为新坐标，再补一个常数得到 $\eta_i$。固定时间调制后，带偏置的 Q 投影可写成 $M_Q\eta_i$。它的均方值可以在紧凑坐标上计算。
+
+$$
+\frac{\|z_i^Q\|^2}{C} =
+\eta_i^\top\frac{M_Q^\top M_Q}{C}\eta_i.
+$$
+
+这一步保留了全宽分母。拆头后每头只有 128 维，直接用 131 维坐标重写每头点积，宽度还会增加。即便分数矩阵秩一，Softmax 也可以产生满秩权重。<a href={lesson}>查看反例与研究条件</a>。
+
+</details>
+
+本页沿用 51 个节点的合成计算图。<a href="https://github.com/Qesire/SeetheTruth/blob/51e3c65339eac55316260e299ed31d5ed4e14eea/tests/wan_self_attention_oracle.py">PyTorch 双精度核对</a>覆盖首层自注意力前向及 A14B 频率表。真实模型的画面变化与 GPU 耗时需要另外测量。<a href={lesson}>第四讲推导</a> · <a href={new URL('check_self_attention.py', lesson).href}>双头复算脚本</a>。
+
+下一讲从 $r_i^+$ 出发，追踪视频查询何时读到文本键值。

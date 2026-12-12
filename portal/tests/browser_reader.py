@@ -145,6 +145,7 @@ class Reader(unittest.TestCase):
             if width == 1440:
                 self.check_dashboard_and_handoff(page, base)
             self.check_wan_review(page, base, width)
+            self.check_wan_self_attention(page, width)
             self.check_multimodal_topic(page, base, width)
             self.assertEqual(errors, [])
         finally:
@@ -200,6 +201,55 @@ class Reader(unittest.TestCase):
             "(items) => items.length === 6 && items.every(el => el.scrollWidth <= el.clientWidth)"
         ))
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+
+    def check_wan_self_attention(self, page, width):
+        page.get_by_role("link", name="下一讲的首层自注意力实验").click()
+        page.wait_for_url("**/questions/wan-self-attention/")
+        lab = page.locator("wan-attention")
+        expect(lab.locator("[data-count]")).to_contain_text("1 个分数、8 个权重")
+        expect(lab.locator('[data-key="2"] [data-new]')).to_have_text("14.36%")
+        expect(lab.locator('[data-term="2"]')).to_have_text("+0.06756")
+        expect(lab.locator("[data-write]")).to_contain_text("-0.00118")
+        lab.locator("[data-query]").select_option("2")
+        expect(lab.locator("[data-count]")).to_contain_text("8 个分数、8 个权重")
+        lab.locator("[data-mode]").select_option("row")
+        expect(lab.locator("[data-count]")).to_contain_text("0 个分数、0 个权重")
+        expect(lab.locator("[data-write]")).to_contain_text("残差总变化为 +2.00000")
+        lab.locator('[data-key="7"]').click()
+        expect(lab.locator("[data-write]")).to_contain_text("残差总变化为 0.00000")
+        lab.locator("[data-channel]").select_option("1")
+        lab.locator("[data-offset]").select_option("0")
+        expect(lab.locator("[data-note]")).to_contain_text("偏移为零")
+        lab.locator("[data-reset]").click()
+        expect(lab.locator("[data-channel]")).to_have_value("2")
+        expect(lab.locator("[data-count]")).to_contain_text("1 个分数、8 个权重")
+        frequencies = page.locator("wan-frequency")
+        detail = frequencies.locator("[data-detail]")
+        expect(detail).to_contain_text("高度轴 · 轴内编号 0，每格 1.000000")
+        frequencies.get_by_role("slider").first.press("ArrowLeft")
+        expect(detail).to_contain_text("时间轴 · 轴内编号 21")
+        frequencies.locator('[data-start="43"]').click()
+        expect(detail).to_contain_text("宽度轴 · 轴内编号 0，每格 1.000000")
+        frequencies.get_by_role("slider").last.press("Home")
+        expect(detail).to_contain_text("相对转角 -20.000000")
+        page.locator("article details").evaluate_all("(items) => items.forEach(item => item.open = true)")
+        expect(page.locator(".katex-error")).to_have_count(0)
+        self.assertTrue(page.locator(".katex-display").evaluate_all(
+            "(items) => items.length === 7 && items.every(el => el.scrollWidth <= el.clientWidth)"
+        ))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+        if width == 1440:
+            lab.locator("[data-edit]").click()
+            page.wait_for_url("**/learn.html?portal=edit-graph")
+            expect(page.locator("#status")).to_contain_text("可编辑图")
+            graph = page.evaluate("SeetheTruthUnifiedWorkbench.inspect().graph")
+            self.assertEqual(len(graph["nodes"]), 51)
+            self.assertEqual(page.evaluate("g => SeetheTruthGraphLayout.metrics(g).overlap", graph), [])
+            source = next(n for n in graph["nodes"] if n["id"] == "attention_input")
+            self.assertEqual(source["kind"], "nd_parameter")
+            page.locator("#studyMode").select_option("numeric")
+            page.locator("#run").click()
+            self.assertTrue(page.evaluate("SeetheTruthUnifiedWorkbench.inspectAccepted().numericOk"))
 
     def check_multimodal_topic(self, page, base, width):
         page.goto(base + "/portal/dist/tracks/video/")

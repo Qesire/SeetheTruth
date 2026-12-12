@@ -1,0 +1,86 @@
+---
+import { portalPath } from '../lib/catalog.js';
+---
+<wan-frequency data-runtime={portalPath('runtime/micro-graph.js')}>
+  <div>
+    <div class="bands" role="group" aria-label="跳到各轴首对">
+      <button data-start="0">时间 · 22 对</button>
+      <button data-start="22">高度 · 21 对</button>
+      <button data-start="43">宽度 · 21 对</button>
+    </div>
+    <label>全局通道对 <output data-pair>22</output>
+      <input type="range" min="0" max="63" step="1" value="22" />
+    </label>
+    <label>该轴相对位移 <output data-position>1</output>
+      <input type="range" min="-20" max="20" step="1" value="1" />
+    </label>
+    <p data-detail role="status">正在读取三轴频率表…</p>
+  </div>
+  <svg viewBox="0 0 156 156" role="img" aria-label="相对旋转作用于单位向量">
+    <circle cx="78" cy="78" r="59" fill="none" stroke="var(--ink-3)" stroke-width="1.3"/>
+    <path d="M9 78H147 M78 9V147" stroke="var(--rule)" stroke-dasharray="4 3"/>
+    <path d="M78 78H137" stroke="var(--pen-blue)" stroke-width="2.5"/>
+    <circle cx="137" cy="78" r="3.5" fill="var(--pen-blue)"/>
+    <g data-hand visibility="hidden" fill="var(--pen-red)">
+      <path d="M78 78H137" stroke="var(--pen-red)" stroke-width="2.5"/>
+      <path d="M137 78l-10 -5v10z"/>
+    </g>
+    <circle cx="78" cy="78" r="3" fill="var(--ink)"/>
+  </svg>
+</wan-frequency>
+<script>
+  class WanFrequency extends HTMLElement {
+    async connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const { signal } = this.events;
+      const detail = this.querySelector('[data-detail]');
+      try {
+        const {wanFrequency} = await import(/* @vite-ignore */ this.dataset.runtime);
+        if (signal.aborted) return;
+        const [pair, position] = this.querySelectorAll('input');
+        const buttons = this.querySelectorAll('button');
+        const draw = () => {
+          const f = wanFrequency(128, Number(pair.value));
+          const theta = f.frequency * Number(position.value);
+          buttons.forEach(btn => btn.setAttribute('aria-pressed', String(f.pair - f.localPair === Number(btn.dataset.start))));
+          this.querySelector('[data-pair]').value = pair.value;
+          this.querySelector('[data-position]').value = position.value;
+          const axis = {F:'时间',H:'高度',W:'宽度'}[f.axis];
+          detail.textContent = axis + '轴 · 轴内编号 ' + f.localPair + '，每格 ' +
+            f.frequency.toFixed(6) + ' 弧度，相对转角 ' + theta.toFixed(6) + ' 弧度。';
+          const hand = this.querySelector('[data-hand]');
+          hand.setAttribute('transform', 'rotate(' + (-theta * 180 / Math.PI) + ' 78 78)');
+          hand.setAttribute('visibility','visible');
+        };
+        this.addEventListener('input', draw, {signal});
+        buttons.forEach(btn => btn.addEventListener('click', () => {
+          pair.value = btn.dataset.start;
+          draw();
+        }, {signal}));
+        draw();
+      } catch {
+        if (!signal.aborted) detail.textContent = '频率表加载失败，请重新打开页面。';
+      }
+    }
+    disconnectedCallback() { this.events?.abort(); }
+  }
+  customElements.define('wan-frequency', WanFrequency);
+</script>
+<style>
+  wan-frequency { display: grid; grid-template-columns: minmax(0,1fr) 10rem; gap: 1rem; align-items: center; padding-block: 1rem; border-block: 1px dashed var(--rule); font: .87rem/1.65 var(--font-ui); }
+  .bands { display: grid; grid-template-columns: 22fr 21fr 21fr; gap: .18rem; }
+  button { border: 1px solid var(--rule); border-radius: 4px; padding: .35rem .1rem; font-size: .78rem; }
+  [aria-pressed="true"] { color: var(--pen-blue); border-color: var(--pen-blue); background: var(--highlight-blue); }
+  label { display: block; margin-top: .55rem; font-size: .85rem; }
+  output { color: var(--pen-red); float: right; font-weight: 700; }
+  input { display: block; margin: .2rem 0; width: 100%; accent-color: var(--pen-blue); }
+  [data-position] + input { accent-color: var(--pen-red); }
+  p { margin: .75rem 0 0; font-variant-numeric: tabular-nums; }
+  svg { width: 100%; }
+  @media(max-width:640px) {
+    wan-frequency { grid-template-columns: minmax(0,1fr); gap: .25rem; }
+    svg { width: 8rem; justify-self: center; }
+    button { font-size: .72rem; }
+  }
+</style>

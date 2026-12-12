@@ -772,6 +772,22 @@
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md"
       ]
+    },
+    {
+      "id": "question:wan-self-attention",
+      "type": "question",
+      "title": "改一个位置，为什么整行权重都变了？",
+      "summary": "沿 Wan 首层自注意力跟踪一次局部改动，把读出变化分成权重重分配与内容更新，再查它怎样写回残差。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "只改变一个位置时，其他查询行中未改键的权重保持相对比例。被改位置的查询也可能变化。",
+      "test": "在相同权重与网格下分别修改单通道和整行，核对分数、归一化权重、读出和门控写回。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/e0fe187462d3e4600a1934cd1b1aeb7ba9c968b0/research/learning_tree/04_SELF_ATTENTION.md"
+      ]
     }
   ],
   "relations": [
@@ -1124,6 +1140,36 @@
         "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md"
       ],
       "scope": "hypothesis"
+    },
+    {
+      "from": "question:wan-self-attention",
+      "to": "question:wan-information-flow",
+      "type": "extends",
+      "reason": "从时间调制后的首层输入开始，沿 QKV 继续追踪跨位置读取。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/e0fe187462d3e4600a1934cd1b1aeb7ba9c968b0/research/learning_tree/04_SELF_ATTENTION.md"
+      ]
+    },
+    {
+      "from": "question:wan-self-attention",
+      "to": "paper:roformer",
+      "type": "requires",
+      "reason": "同一二维旋转的相对角关系，在视频中沿三个坐标轴分别使用。",
+      "scope": "conceptual",
+      "sources": [
+        "https://arxiv.org/abs/2104.09864"
+      ]
+    },
+    {
+      "from": "question:wan-self-attention",
+      "to": "paper:flash-attention",
+      "type": "shares_structure",
+      "reason": "相同的 Softmax 加权和可以按键分块归约，保留当前最大值与归一化统计量。",
+      "scope": "conceptual",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135"
+      ]
     }
   ]
 }

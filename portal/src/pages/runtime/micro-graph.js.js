@@ -16,6 +16,8 @@ export async function GET() {
     stdin: {
       contents: `
         export { default as core } from './learning_experience_core.js';
+        export { default as graphLayout } from './graph_layout.js';
+        export { wanVideoRoPE3DFrequency as wanFrequency } from './nd_tensor.js';
         export { default as snapshots } from './observation_snapshots.js';
         export { default as stateMicroscope } from './state_microscope_ui.js';
       `,

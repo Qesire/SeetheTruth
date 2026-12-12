@@ -49,6 +49,7 @@
       "prompt": "每次去噪会读取上一步留下的什么？",
       "items": [
         "question:wan-information-flow",
+        "question:wan-self-attention",
         "question:multimodal-diffusion-blocks",
         "instrument:diffusion-explainer",
         "mechanism:online-reduction",
@@ -106,7 +107,8 @@
         "paper:paged-attention": "用块表找到注意力将要读取的历史 K/V。",
         "concept:rope": "比较相对位置如何改变 Q/K 内积。",
         "paper:roformer": "从通道对的旋转推导相对位置如何进入点积。",
-        "question:multimodal-diffusion-blocks": "在同一条序列中追踪音频、画面和文本各自可以读到哪些 token。"
+        "question:multimodal-diffusion-blocks": "在同一条序列中追踪音频、画面和文本各自可以读到哪些 token。",
+        "question:wan-self-attention": "固定一个视频查询，只修改另一个位置，观察其余键的权重怎样联动。"
       }
     },
     "low-rank": {

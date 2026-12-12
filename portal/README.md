@@ -20,7 +20,17 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 
 从「视频与扩散生成」或「时间步与状态转移」进入[首帧固定，Wan 每一步还要重算什么？](http://127.0.0.1:8765/portal/dist/questions/wan-information-flow/)。读者可选目标与来源，在第 0、1 步间比较文本的跨步路径。LayerNorm 示例沿用原生计算图和工作台快照。四步预算按选中的整次调用估算主 MAC，比较位置恢复方案时另查时间与画面。
 
-研究依据为 [FFNDS 学习树 d35f764](https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。下一处学习位置为首层调制输出到 QKV 线性投影。
+研究依据为 [FFNDS 学习树 d35f764](https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。
+
+从上篇的调制输出进入[改一个位置，为什么整行权重都变了？](http://127.0.0.1:8765/portal/dist/questions/wan-self-attention/)。[第四讲推导](https://github.com/Qesire/FFNDS/blob/e0fe187462d3e4600a1934cd1b1aeb7ba9c968b0/research/learning_tree/04_SELF_ATTENTION.md)对应 G13–G15。实验只替换 51 节点预设的输入，保留门控与残差旁路。改动后的图可在工作台复跑。三维 RoPE 面板用 128 维头配置逐轴展示频率，合成前向图用单头六通道。下一处从 G16/G17 的 LN3 与文本交叉注意力继续。
+
+在仓库根目录运行以下测试。最后一项需要 CPU 版 PyTorch 或等效环境。
+
+```sh
+node --test portal/tests/wan-self-attention.test.js
+node tests/wan_video_rope3d_contracts.js
+python tests/wan_self_attention_oracle.py
+```
 
 ## 关联本地实验
 
