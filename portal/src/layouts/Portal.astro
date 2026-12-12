@@ -24,6 +24,39 @@ const { title } = Astro.props;
         <a href={portalPath('#reading')}>我的阅读</a>
       </nav>
     </header>
-    <main id="content" tabindex="-1"><slot /></main>
+    <div class="desk" id="desk">
+      <nav class="toc" id="toc" aria-label="本页目录" hidden></nav>
+      <main id="content" class="page" tabindex="-1"><slot /></main>
+    </div>
+    <script is:inline>
+      (() => {
+        const page = document.getElementById('content');
+        const toc = document.getElementById('toc');
+        const desk = document.getElementById('desk');
+        if (!page || !toc || !desk) return;
+        const heads = Array.from(page.querySelectorAll('h2'))
+          .filter(head => !head.closest('dialog, [hidden], template'));
+        if (heads.length < 2) return;
+        const used = new Set(Array.from(document.querySelectorAll('[id]'), node => node.id));
+        const list = document.createElement('ol');
+        heads.forEach((head, index) => {
+          if (!head.id) {
+            let id = 'section-' + (index + 1);
+            while (used.has(id)) id += '-';
+            head.id = id;
+            used.add(id);
+          }
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          link.href = '#' + head.id;
+          link.textContent = head.textContent.trim();
+          item.append(link);
+          list.append(item);
+        });
+        toc.append(list);
+        toc.hidden = false;
+        desk.classList.add('has-toc');
+      })();
+    </script>
   </body>
 </html>

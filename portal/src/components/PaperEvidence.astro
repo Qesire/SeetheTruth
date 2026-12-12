@@ -201,36 +201,36 @@ const { paper } = Astro.props;
   paper-evidence { display: block; }
   .record-import { max-width: 48rem; }
   .file-picker { position: relative; cursor: pointer; }
-  .file-picker:focus-within { outline: 3px solid #a04a20; outline-offset: 3px; }
+  .file-picker:focus-within { outline: 2px dashed var(--pen-red); outline-offset: 3px; }
   .file-picker:has(input:disabled) { opacity: .6; cursor: wait; }
   .file-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
   #import-help { font-size: .92rem; color: var(--muted); }
-  [data-status]:not(:empty) { border-inline-start: 3px solid var(--accent); padding-inline-start: .6rem; }
+  [data-status]:not(:empty) { border-inline-start: 3px solid var(--pen-blue); padding-inline-start: .6rem; }
   .record-layout { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 1.5rem; }
   .record-list { list-style: none; padding: 0; max-height: 18rem; overflow: auto; }
-  .record-list :global(li) { border-bottom: 1px solid var(--line); padding-block: .5rem; }
+  .record-list :global(li) { border-bottom: 1px solid var(--rule); padding-block: .5rem; }
   .record-list :global(button) { display: block; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
-  .record-list :global(button[aria-pressed=true]) { border-color: var(--accent); background: var(--panel); }
-  button, .record-list :global(button) { color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: .3rem; padding: .3rem .55rem; }
+  .record-list :global(button[aria-pressed=true]) { border-color: var(--pen-red); background: var(--highlight); }
+  button, .record-list :global(button) { color: var(--ink); background: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-sm); padding: .3rem .7rem; }
   .record-list :global(small) { display: block; margin: .22rem .55rem; }
   .record-detail { min-width: 0; overflow-wrap: anywhere; }
   .record-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .85rem; }
   [data-reading] :global(.evidence-facts) { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .8rem; margin: 0 0 1rem; }
   [data-reading] :global(dd) { margin: 0; font-variant-numeric: tabular-nums; }
   [data-reading] :global(.evidence-label) { font-weight: 650; color: var(--muted); }
-  [data-reading] :global(.evidence-samples) { border-block: 1px solid var(--line); padding-block: .55rem; }
+  [data-reading] :global(.evidence-samples) { border-block: 1px solid var(--rule); padding-block: .55rem; }
   [data-reading] :global(h4) { margin-bottom: .15rem; }
   [data-reading] :global(summary) { cursor: pointer; }
   [data-reading] :global(table) { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
   [data-reading] :global(caption) { text-align: start; color: var(--muted); }
-  [data-reading] :global(th), [data-reading] :global(td) { border-bottom: 1px solid var(--line); text-align: left; padding: .32rem; }
-  [data-reading] :global(.evidence-state) { background: var(--panel); color: var(--ink); padding: .7rem; border: 1px solid var(--line); border-radius: .4rem; margin-bottom: .6rem; font-size: .88rem; }
+  [data-reading] :global(th), [data-reading] :global(td) { border-bottom: 1px solid var(--rule); text-align: left; padding: .32rem; }
+  [data-reading] :global(.evidence-state) { background: var(--paper-2); color: var(--ink); padding: .7rem; border: 1.5px dashed var(--ink-3); border-radius: var(--radius-sketch-sm); margin-bottom: .6rem; font-size: .88rem; }
   [data-reading] :global(.sm-step), [data-reading] :global(.sm-meta small) { color: var(--ink); }
-  [data-reading] :global(.sm-step) { background: #fff; border-color: var(--line); font-size: .78rem; }
-  [data-reading] :global(.sm-step[aria-current=step]) { background: #dcebe1; border-color: var(--accent); }
+  [data-reading] :global(.sm-step) { background: var(--paper-sheet); border-color: var(--edge); font-size: .78rem; }
+  [data-reading] :global(.sm-step[aria-current=step]) { background: var(--highlight); border-color: var(--pen-red); }
   [data-reading] :global(.sm-hint), [data-reading] :global(.sm-warning) { color: var(--muted); font-size: .78rem; }
-  [data-reading] :global(.sm-row), [data-reading] :global(.sm-surface details), [data-reading] :global(.sm-warning) { border-color: var(--line); }
-  [data-reading] :global(.sm-row pre) { background: #fff; font-size: .72rem; }
+  [data-reading] :global(.sm-row), [data-reading] :global(.sm-surface details), [data-reading] :global(.sm-warning) { border-color: var(--rule); }
+  [data-reading] :global(.sm-row pre) { background: var(--paper-2); font-size: .72rem; }
   @media (max-width: 650px) {
     .record-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
     [data-reading] :global(table) { font-size: .8rem; }

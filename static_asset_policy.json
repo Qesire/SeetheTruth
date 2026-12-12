@@ -96,6 +96,7 @@
     "paper_patches.js",
     "portable_operator_rules.js",
     "python_codegen.js",
+    "seethetruth.css",
     "semantic_state.html",
     "semantic_state.js",
     "semantic_state_examples.js",

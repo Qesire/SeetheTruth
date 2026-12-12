@@ -1,25 +1,50 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SeetheTruth · DeepInfer Worker 时序实验室</title>
+<link rel="stylesheet" href="seethetruth.css">
+<link rel="stylesheet" href="state_microscope.css">
 <style>
-:root{color-scheme:dark;--bg:#071120;--panel:#102438;--line:#2a4a60;--text:#e9f5ff;--muted:#95aec2;--green:#6ee1c3;--cyan:#6ccbe9;--orange:#f4ba7c}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -15%,#1b4260,#071120 65%);color:var(--text);font:14px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
-a{color:#91def4;text-decoration:none}a:hover{text-decoration:underline}button,select,input,textarea{font:inherit}button,select{background:#16324a;border:1px solid #426279;color:#ecf8ff;border-radius:8px;padding:8px 12px;cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--orange)}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 30px;border-bottom:1px solid var(--line);background:#091828aa;flex-wrap:wrap}
-header strong{letter-spacing:.18em;font-size:17px}header b{color:var(--cyan)}nav{display:flex;gap:20px}
-main{max-width:1420px;margin:auto;padding:28px;display:grid;gap:20px}
-h1{font-size:30px;line-height:1.2;margin:8px 0}h2{font-size:18px;margin:0 0 10px}p{margin:8px 0}small,.muted{color:var(--muted)}.kicker{color:var(--cyan);font:600 11px/1.5 Consolas,monospace;letter-spacing:.17em}
-.panel{border:1px solid var(--line);background:#102439d9;border-radius:14px;padding:19px;min-width:0;box-shadow:0 8px 24px #0002}
-.controls{display:flex;gap:16px;align-items:end;flex-wrap:wrap}label{display:flex;flex-direction:column;gap:5px;min-width:150px}label small{color:#aec6d4}.controls input{accent-color:#6ee1c3} .switch{flex-direction:row;align-items:center;gap:8px;min-width:auto}
-.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:20px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.metric{border:1px solid #37536a;background:#132c40;border-radius:11px;padding:13px}.metric strong{display:block;font:700 25px/1.5 Consolas,monospace;color:var(--green)}
-.chartwrap{overflow-x:auto}svg{display:block;min-width:760px;width:100%;height:auto}svg rect.event{cursor:pointer;stroke:#a8d8e8;stroke-opacity:.25;stroke-width:1.1;rx:4}svg rect.event:hover{stroke:#fff;stroke-width:2.5}svg text{fill:#cbe6f0;font:12px "Segoe UI",sans-serif}svg .axis{stroke:#426278;stroke-dasharray:3 6}svg .caption{fill:#85a9c0;font-size:11px}
-#details{min-height:136px;white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c2c;border:1px solid #37536a;border-radius:10px;padding:14px;font:12px/1.6 Consolas,monospace}
-table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:8px 9px;border-bottom:1px solid #28455a;text-align:left}th{color:#b8d5e5}td{color:#dcebf6}td.num{font:12px Consolas,monospace}
-textarea{width:100%;height:135px;resize:vertical;background:#071a2b;color:#deefff;border:1px solid #45647e;border-radius:9px;padding:12px;font:12px/1.45 Consolas,monospace}
-code{background:#183349;padding:2px 5px;border-radius:4px;color:#97e7e1}.warn{color:#ffc28f}.note{font-size:12px;color:#aec6d4;line-height:1.65}
-.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:#bdd4e0}.swatch{display:inline-block;height:9px;width:9px;border-radius:2px;margin-right:6px}
-@media(max-width:900px){.two{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}main{padding:14px}header{padding:14px}}
-</style><link rel="stylesheet" href="state_microscope.css"></head><body>
+/* 本页独有：中央纸页骨架、指标格、SVG 事件时间线与两栏列宽；其余组件来自 seethetruth.css */
+main{width:min(1420px,calc(100% - 32px));margin:16px auto;padding:clamp(16px,2.2vw,30px);display:grid;gap:20px;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+header strong{font:700 17px/1.3 var(--font-book);letter-spacing:.14em}
+header b{color:var(--pen-red)}
+nav{display:flex;gap:20px;flex-wrap:wrap;font:600 13px/1.5 var(--font-ui)}
+main p{margin:8px 0}
+main small{color:var(--ink-2)}
+main label{display:flex;flex-direction:column;gap:5px;min-width:150px;font:600 12px/1.4 var(--font-ui);color:var(--ink-2)}
+.controls{display:flex;gap:16px;align-items:end;flex-wrap:wrap}
+.controls input{accent-color:var(--pen-green)}
+.switch{flex-direction:row;align-items:center;gap:8px;min-width:auto}
+.row{justify-content:space-between;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:20px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.metric{padding:13px;background:var(--paper-2);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm)}
+.metric strong{display:block;font:700 25px/1.3 var(--font-mono);color:var(--pen-green);font-variant-numeric:tabular-nums}
+.chartwrap{overflow-x:auto}
+svg{display:block;min-width:760px;width:100%;height:auto}
+svg rect.event{cursor:pointer;stroke:var(--edge);stroke-opacity:.45;stroke-width:1.2;rx:4}
+svg rect.event:hover{stroke:var(--pen-red);stroke-width:2.5}
+svg text{fill:var(--ink-2);font:12px var(--font-ui)}
+svg .axis{stroke:var(--rule);stroke-dasharray:3 6}
+svg .caption{fill:var(--ink-3);font-size:11px}
+#details{min-height:136px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper-2);border:1.5px solid var(--edge);border-radius:var(--radius-soft);padding:14px;font:12px/1.6 var(--font-mono);color:var(--ink)}
+main textarea{width:100%;height:135px;resize:vertical;font:12px/1.5 var(--font-mono)}
+td.num{font:12px var(--font-mono)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;height:auto;margin:0;padding:0;border:0;background:none;font:12px/1.5 var(--font-ui);color:var(--ink-2)}
+.swatch{display:inline-block;height:9px;width:9px;border-radius:2px;margin-right:6px;border:1px solid var(--edge)}
+details summary{cursor:pointer;font:600 13px/1.5 var(--font-ui);color:var(--pen-blue)}
+/* 共享脚本（unified_state_lab_ui.js / unified_observation_ui.js）用内联深色注入面板，这里改写为纸页 */
+#unifiedStateMicroscope,#unifiedObservationPanel{width:min(1420px,calc(100% - 32px));max-width:1420px!important;margin:16px auto 28px!important;padding:22px!important;background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-lg)!important;box-shadow:var(--shadow-lift)!important;font:14px/1.75 var(--font-book)!important}
+#unifiedStateMicroscope button,#unifiedObservationPanel button{background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important;box-shadow:var(--shadow-sheet);font:600 13px/1.4 var(--font-ui)!important}
+#unifiedObservationPanel select,#unifiedObservationPanel input[type=number]{background-color:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important}
+#unifiedObservationImport{display:block;max-width:260px;padding:7px 10px;background:var(--paper-sheet);color:var(--ink-2);border:1.5px dashed var(--ink-3);border-radius:var(--radius-sketch-sm);font:12px/1.4 var(--font-ui)}
+#unifiedObservationOpenSource{color:var(--pen-blue)!important}
+#unifiedObservationPanel pre{background:var(--paper-2)!important;color:var(--ink)!important;border:1.5px solid var(--rule)!important;border-radius:var(--radius-soft)!important;font:12px/1.6 var(--font-mono)!important}
+
+
+#unifiedStateStatus{color:var(--ink-2)}
+@media(max-width:900px){.two{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}main{margin:8px auto 12px;border-radius:var(--radius-soft)}}
+</style></head><body>
 <header><div><strong>SEETHE<b>TRUTH</b></strong><div class="muted">INFERENCE SYSTEMS / DEEPINFER WORKER</div></div>
 <nav><a href="learn.html">← 返回积木工作台</a><a href="deepinfer_kv_lifecycle_lab.html">◈ KV Block 生命周期</a><a href="deepinfer_scheduler_lab.html">⇄ Scheduler 联合执行</a><a href="https://github.com/Qesire/SeetheTruth/blob/main/docs/deepinfer-worker-events.md" target="_blank">源码映射说明</a></nav></header>
 <main>
@@ -33,7 +58,7 @@ code{background:#183349;padding:2px 5px;border-radius:4px;color:#97e7e1}.warn{co
 <label class="switch"><input id="flush" type="checkbox" checked> 结束后显式 Flush</label>
 <button id="download" type="button">导出事件 JSON</button>
 </div>
-<details style="margin-top:13px"><summary style="cursor:pointer;color:#9bdbef">编辑自定义 Step 序列（纯本地，最大 12 步）</summary><p class="note">每项指定 mode: prompt / decode / placeholder，以及 sequenceIds 数组。请求 ID 用于推导前后步 remap 交集；这里不运行模型。</p>
+<details style="margin-top:13px"><summary style="cursor:pointer;color:var(--pen-blue)">编辑自定义 Step 序列（纯本地，最大 12 步）</summary><p class="note">每项指定 mode: prompt / decode / placeholder，以及 sequenceIds 数组。请求 ID 用于推导前后步 remap 交集；这里不运行模型。</p>
 <textarea id="customSteps" spellcheck="false" aria-label="自定义 Step JSON"></textarea><button id="applySteps" type="button">验证并使用这组 Step</button><span id="editorStatus" role="status" class="muted"></span></details>
 </section>
 <div class="metrics" id="metrics"><div class="metric"><small>ZOS 总时长</small><strong id="zosTime">—</strong></div><div class="metric"><small>非 ZOS 总时长</small><strong id="blockingTime">—</strong></div><div class="metric"><small>假设差值（非测速）</small><strong id="deltaTime">—</strong></div></div>
@@ -41,7 +66,7 @@ code{background:#183349;padding:2px 5px;border-radius:4px;color:#97e7e1}.warn{co
 <p class="note">这里的 <code>seqlenQ</code>、<code>seqlenK</code>、上一轮已接收 Token 数和置信度由下方显式 Fixture 提供。只有 ZOS 延迟结果与当前序列相交时才修正；无交集时按官方 C++ 逻辑短路。</p>
 <div class="controls"><label class="switch"><input id="numericMetadata" type="checkbox" checked> 运行真实 Q/K 元数据算术</label>
 <button id="applyMetadata" type="button">验证并应用 Fixture</button><span id="metadataStatus" role="status" class="muted">已启用明确的教学样例</span></div>
-<details style="margin-top:12px"><summary style="cursor:pointer;color:#a2e1ee">编辑各步 SequenceMetadata、采样接收数与历史置信度 JSON</summary>
+<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--pen-blue)">编辑各步 SequenceMetadata、采样接收数与历史置信度 JSON</summary>
 <p class="note">必须逐步提供 sequences、accepted、confidenceRates；其中 remap 按序列 ID 与前一批自动计算。显式 nextn=2，variableMtp=true。变更普通场景时会暂停这组独立 Fixture，直至重新确认。</p>
 <textarea id="metadataJson" aria-label="数值 QK 元数据 Fixture JSON" spellcheck="false"></textarea></details>
 <div style="overflow:auto;margin-top:12px"><table><thead><tr><th>当前 Step</th><th>上一 Step</th><th>Remap</th><th>Q 修正</th><th>K 基础值</th><th>K 修正</th><th>采样侧 Q/K</th></tr></thead><tbody id="metadataRows"></tbody></table></div>
@@ -51,7 +76,7 @@ code{background:#183349;padding:2px 5px;border-radius:4px;color:#97e7e1}.warn{co
 <div class="controls"><label class="switch"><input type="checkbox" id="decodeEnabled" checked> 计算 Decode 页表与 MTP 状态</label>
 <button id="applyDecode" type="button">验证 Decode Fixture</button>
 <span id="decodeStatus" role="status" class="muted">已加载显式教学数据</span></div>
-<details style="margin-top:10px"><summary style="cursor:pointer;color:#a2e1ee">查看并编辑 Decode Block Table / MTP 槽位 Fixture</summary>
+<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--pen-blue)">查看并编辑 Decode Block Table / MTP 槽位 Fixture</summary>
 <textarea id="decodeJson" spellcheck="false" aria-label="Decode 元数据 Fixture JSON"></textarea></details>
 <div style="overflow:auto;margin-top:12px"><table><thead><tr><th>Step</th><th>物理 Block ID</th><th>Block Offset</th><th>每序列块数</th><th>累计 Q</th><th>Sampler Q/K</th><th>MTP 读 / 写槽位</th><th>Golden Token 窗口</th></tr></thead><tbody id="decodeRows"></tbody></table></div>
 <p class="note">采样槽位转移、Golden Token 读窗口按官方 <code>SequenceMetadata.refresh_for_sampling()</code> 执行；结构化输出 Matcher 仅传递对象，不运行完整语法自动机。</p>
@@ -66,7 +91,7 @@ code{background:#183349;padding:2px 5px;border-radius:4px;color:#97e7e1}.warn{co
 <article class="panel"><h2>严格的模型边界</h2><p class="note">CPU 和 GPU 各为单资源事件队列；只有合法依赖满足后才能执行。ZOS 允许将上轮 Sample 的 CPU 后处理放到下一轮 Forward 发起后，产生潜在重叠。</p><p class="note">元数据修正按上一轮采样事件建立依赖，但这里<strong>没有</strong>实现 C++ Scheduler、CUDA Graph、真实 Token 接收、H2D/D2H 时间、设备并行流、EP/CP 或 KV 内存生命周期。</p></article>
 <article class="panel"><h2>技术依据</h2><p class="note"><a href="https://github.com/deepseek-ai/DeepInfer/blob/main/deepinfer/worker/worker.py" target="_blank" rel="noopener noreferrer">官方 Worker.execute_model_step</a> 定义四阶段以及 Prompt/非 ZOS 的当步处理与 ZOS Decode 的延迟处理。</p><p class="note"><a href="https://github.com/deepseek-ai/DeepInfer/blob/main/deepinfer/engine/llm_engine.py" target="_blank" rel="noopener noreferrer">官方 LLMEngine.step</a> 调用 C++ Scheduler 并安排 Worker 步骤。</p></article>
 </div></section>
-<section class="panel"><div class="row"><h2>事件顺序与产出交付</h2><div class="legend"><span><i class="swatch" style="background:#67c9e3"></i>CPU</span><span><i class="swatch" style="background:#9d93ef"></i>GPU</span><span>点击任一时间线阶段查看依赖</span></div></div>
+<section class="panel"><div class="row"><h2>事件顺序与产出交付</h2><div class="legend"><span><i class="swatch" style="background:var(--pen-blue)"></i>CPU</span><span><i class="swatch" style="background:var(--pen-violet)"></i>GPU</span><span>点击任一时间线阶段查看依赖</span></div></div>
 <div style="overflow:auto"><table><thead><tr><th>Step</th><th>模式</th><th>请求</th><th>ZOS 输出交付</th><th>非 ZOS 输出交付</th></tr></thead><tbody id="results"></tbody></table></div></section>
 </main><script src="deepinfer_runtime_ops.js"></script><script src="deepinfer_zos_metadata.js"></script><script src="deepinfer_decode_metadata.js"></script><script src="deepinfer_worker_events.js"></script><script src="deepinfer_worker_lab.js"></script><script src="state_microscope.js"></script>
 <script src="learning_experience_core.js"></script><script src="specialized_learning_adapter.js" data-experience="deepinfer_worker"></script><script src="state_microscope_ui.js"></script><script src="observation_snapshots.js"></script><script src="unified_observation_ui.js"></script><script src="unified_state_lab_ui.js"></script></body></html>

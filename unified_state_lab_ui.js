@@ -8,7 +8,7 @@
  if(!lab||!UI)throw Error("shared event microscope dependencies missing");
  const host=document.createElement("section");
  host.id="unifiedStateMicroscope";
- host.style.cssText="margin:24px auto 36px;max-width:1180px;padding:18px;border:1px solid #456379;border-radius:14px;background:#0d2435;color:#e5f6ff;";
+ host.style.cssText="margin:24px auto 36px;max-width:1180px;padding:18px;border:1.5px solid var(--edge,#3a342b);border-radius:var(--radius-sketch-lg,26px 9px 22px 11px/11px 22px 9px 26px);background:var(--paper-sheet,#fdfaf1);color:var(--ink,#2a2620);box-shadow:var(--shadow-lift,3px 5px 0 rgba(42,38,32,.14));";
  const title=document.createElement("h2");
  title.textContent="统一状态显微镜 / ACTIVE SOURCE-VALIDATED TRACE";
  const hint=document.createElement("p");
@@ -17,7 +17,7 @@
  button.id="runUnifiedState";
  button.type="button";
  button.textContent="核对当前实验的状态变化";
- button.style.cssText="padding:10px 13px;border-radius:8px;border:1px solid #63b9b3;background:#184b59;color:white;cursor:pointer;";
+ button.style.cssText="padding:10px 13px;border-radius:var(--radius-sketch-sm,10px);border:1.5px solid var(--ink,#2a2620);background:var(--ink,#2a2620);color:var(--paper-sheet,#fdfaf1);cursor:pointer;";
  const output=document.createElement("p");
  output.id="unifiedStateStatus";
  output.setAttribute("aria-live","polite");

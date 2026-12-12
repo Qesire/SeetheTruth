@@ -116,16 +116,17 @@ const experiment = byId.get('experiment:online-attention');
 </script>
 
 <style>
-  online-attention-lab { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: .45rem; padding: clamp(.75rem, 3vw, 1.2rem); }
+  online-attention-lab { display: block; background: var(--paper-2); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-lg); box-shadow: var(--shadow-sheet); padding: clamp(.75rem, 3vw, 1.2rem); }
   form { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem .85rem; }
   form label { white-space: nowrap; }
-  form button:not(.primary), select { color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: .25rem; padding: .32rem .6rem; }
+  form button:not(.primary), select { color: var(--ink); background-color: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-sm); padding: .32rem 1.7rem .32rem .6rem; }
   button:disabled { opacity: .55; cursor: default; }
   [data-status] { margin: .8rem 0; }
   .table-scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
   caption { text-align: left; color: var(--muted); }
   th, td { text-align: right; border-bottom: 1px solid var(--line); padding: .35rem .45rem; }
+  th { background: var(--paper-3); border-bottom: 1.5px solid var(--edge); }
   .native { margin: 1rem 0 0; }
   @media (max-width: 400px) {
     table { font-size: .8rem; white-space: normal; }

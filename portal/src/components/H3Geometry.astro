@@ -85,14 +85,14 @@ const display = geometryReadout(initialToken, initialMode);
 <style>
   h3-geometry { display: block; margin-block: 1rem 1.5rem; }
   form { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem 1rem; }
-  fieldset { display: flex; flex-wrap: wrap; gap: .6rem; padding: .5rem .65rem; border: 1px solid var(--line); }
+  fieldset { display: flex; flex-wrap: wrap; gap: .6rem; padding: .5rem .65rem; border: 1.5px dashed var(--ink-3); border-radius: var(--radius-soft); }
   legend { font-weight: 700; }
   label { display: inline-flex; align-items: center; gap: .4rem; }
   .mode { align-items: start; flex-direction: column; max-width: 100%; }
-  input, select { padding: .25em .35em; background: var(--panel); border: 1px solid var(--line); color: var(--text); font: inherit; }
+  input, select { padding: .25em .35em; min-height: 0; background-color: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-soft); color: var(--text); font: inherit; }
   input { width: 5ch; box-sizing: content-box; }
   select { max-width: 100%; }
-  figure { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin: 1rem 0 0; padding: .8rem; background: var(--panel); border: 1px solid var(--line); }
+  figure { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin: 1rem 0 0; padding: .8rem; background: var(--paper-2); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-lg); box-shadow: var(--shadow-sheet); }
   .video, figcaption { grid-column: 1 / -1; }
   h3 { margin: 0; font-size: 1rem; }
   .signal p, .video p { margin: .2rem 0 .6rem; }

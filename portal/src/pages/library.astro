@@ -8,8 +8,11 @@ const levels = { L1: '结构化精读', L2: '机理实验', L3: '深度研究' }
   <section class="related">
     <h2>论文</h2>
     <ul>{catalog.papers.map(paper => <li>
-      <a href={itemPath(byId.get(paper.id))}>{paper.title}</a>
-      <small>{paper.stage === 'seed' ? '计划 ' : ''}{paper.targetLevel} · {levels[paper.targetLevel]}</small>
+      <div class="entry-head">
+        <a href={itemPath(byId.get(paper.id))}>{paper.title}</a>
+        <span class="dots" aria-hidden="true"></span>
+        <small>{paper.stage === 'seed' ? '计划 ' : ''}{paper.targetLevel} · {levels[paper.targetLevel]}</small>
+      </div>
       <p>{paper.summary}</p>
     </li>)}</ul>
   </section>

@@ -19,7 +19,11 @@ const includesRoPE = Object.hasOwn(primitive.views, 'concept:rope');
     <ul>{Object.entries(primitive.views).map(([id, view]) => {
       const item = byId.get(id);
       return <li>
-        <a href={itemPath(item)}>{item.title}</a> <small>{groups[item.group]}</small>
+        <div class="entry-head">
+          <a href={itemPath(item)}>{item.title}</a>
+          <span class="dots" aria-hidden="true"></span>
+          <small>{groups[item.group]}</small>
+        </div>
         <p>{view}</p>
       </li>;
     })}</ul>

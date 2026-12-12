@@ -71,12 +71,12 @@ const required = requiredNodes(initial.results);
 <style>
   functional-timeline { display: block; }
   label { display: flex; align-items: baseline; gap: .4rem .85rem; flex-wrap: wrap; }
-  select { max-width: 100%; padding: .4em .55em; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
+  select { max-width: 100%; padding: .4em 1.7em .4em .55em; font: inherit; color: var(--text); background-color: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-sm); }
   .phases { padding-inline-start: 1.4rem; }
   .phases > li { margin-block: 1rem; }
   h3 { margin: 0 0 .35rem; font-size: 1.1rem; }
   ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .35rem; padding: 0; list-style: none; }
-  ul li { padding: .45rem .7rem; background: var(--panel); border-inline-start: 2px solid var(--accent); }
+  ul li { padding: .45rem .7rem; background: var(--paper-2); border-inline-start: 3px solid var(--pen-blue); }
   ul li[data-needed="false"] { background: transparent; border-color: var(--line); color: var(--muted); }
   ul li[data-target="true"] { outline: 1px solid var(--accent); outline-offset: -1px; }
   .target, .outside { margin-inline-start: .45rem; font-size: .8em; }

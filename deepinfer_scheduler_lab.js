@@ -43,24 +43,24 @@ function paint(){
   const tr=el("tr");for(const txt of [j,d.scheduled.join(", ")||"placeholder",
     d.preempted.map(p=>p.id+":"+p.outcome).join(" · ")||"无",
     d.waiting.join(", ")||"无",d.freeAfter.length])tr.append(el("td",{},txt));
-  if(j===index-1)tr.style.background="#28504b";
+  if(j===index-1)tr.style.background="var(--highlight)";
   table.push(tr);
  });$("decisionRows").replaceChildren(...table);
  const trace=run.worker.events.filter(e=>e.step<Math.max(index,1)),n=run.worker.makespan||1;
  const w=1080,l=85,r=20,graph=svg("svg",{viewBox:"0 0 "+w+" 145",role:"img",
   "aria-label":"Worker CPU/GPU order derived from real KV scheduler decisions"});
  for(const [lane,y] of [["CPU",52],["GPU",97]]){
-  graph.append(svg("text",{x:8,y},lane));graph.append(svg("line",{x1:l,y1:y+8,x2:w-r,y2:y+8,stroke:"#52708a"}));
+  graph.append(svg("text",{x:8,y},lane));graph.append(svg("line",{x1:l,y1:y+8,x2:w-r,y2:y+8,stroke:"#5b5447"}));
  }
  for(const evt of trace){
   const y=evt.resource==="CPU"?33:78,x=l+(evt.start/n)*(w-l-r),ew=Math.max(2,(evt.duration/n)*(w-l-r));
-  const rect=svg("rect",{x,y,width:ew,height:25,rx:4,fill:evt.resource==="CPU"?"#3487a6":"#736bc0",
-   stroke:"#abcfe0","stroke-opacity":".4",tabindex:0,role:"button",
+  const rect=svg("rect",{x,y,width:ew,height:25,rx:4,fill:evt.resource==="CPU"?"#2f5d8c":"#6b5b95",
+   stroke:"#2a2620","stroke-opacity":".4",tabindex:0,role:"button",
    "aria-label":evt.id+" at "+evt.start+".."+evt.end});
   rect.append(svg("title",{},evt.stage+" "+evt.id+" dependencies "+evt.dependsOn.join(", ")));
   rect.addEventListener("click",()=>{$("detail").textContent=JSON.stringify({decision,event:evt,requestStatus:state.requests},null,2)});
   graph.append(rect);
-  if(ew>50)graph.append(svg("text",{x:x+4,y:y+17,"pointer-events":"none",fill:"#f6fbff"},evt.stage.slice(0,17)));
+  if(ew>50)graph.append(svg("text",{x:x+4,y:y+17,"pointer-events":"none",fill:"#fdfaf1"},evt.stage.slice(0,17)));
  }
  $("workerTimeline").replaceChildren(graph);
  $("detail").textContent=JSON.stringify(index?{

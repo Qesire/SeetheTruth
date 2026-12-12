@@ -1,33 +1,42 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081b2a"><title>SeetheTruth · 从数据到推理的工程实战</title>
+<meta name="theme-color" content="#f7f2e6"><title>SeetheTruth · 从数据到推理的工程实战</title>
+<link rel="stylesheet" href="seethetruth.css">
 <style>
-:root{color-scheme:dark;--bg:#071723;--panel:#10293a;--border:#31586c;--text:#ebf7fd;--muted:#a9c5d3;--mint:#6fe0c9;--accent:#f1c78e}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% -20%,#1f4f60,#071723 58%);color:var(--text);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
-a{color:#93dff3;text-decoration:none}a:hover{text-decoration:underline}button,input,select{font:inherit}button{cursor:pointer}
-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #315265;padding:15px 22px}header strong{letter-spacing:.11em}header small{color:var(--muted)}nav{display:flex;gap:16px;flex-wrap:wrap}
-main{max-width:1460px;margin:auto;padding:25px 18px 55px}.eyebrow{font:700 11px ui-monospace,monospace;letter-spacing:.15em;color:var(--mint)}
-h1{margin:7px 0;font-size:clamp(26px,4vw,37px);line-height:1.25}h2{font-size:22px;line-height:1.35;margin:6px 0}h3{font-size:15px;margin:10px 0 5px}.intro{max-width:1000px;color:#c1dbe5}.badge{display:inline-block;border:1px solid #417967;border-radius:99px;padding:5px 12px;color:#95e8d6;font-size:11px}
-.layout{display:grid;grid-template-columns:280px minmax(0,1fr) 315px;gap:14px;align-items:start;margin-top:20px}
-.panel{background:#102838e8;border:1px solid var(--border);border-radius:14px;padding:18px;min-width:0}
-aside.panel{position:sticky;top:10px}#stages{display:grid;gap:7px;margin-top:13px}
-.stage{border:1px solid #315368;background:#112d3e;color:#d5e8ef;border-radius:9px;text-align:left;padding:9px 11px;min-height:48px}
-.stage[aria-current=step]{border-color:var(--mint);background:#205260;color:white}.stage:disabled{opacity:.44;cursor:not-allowed}
-.stage .num{color:var(--mint);font:11px ui-monospace,monospace;margin-right:9px}.stage .done{float:right;color:#93e3b5}
-.block{padding:13px 0;border-bottom:1px solid #294858}.block:last-child{border-bottom:0}
-.caption{font:700 11px ui-monospace,monospace;color:#93cbd1;letter-spacing:.06em}
-#goal,#operations,#principle,#pitfall,#question{line-height:1.7;margin:8px 0;color:#c9dce6}
-#source{white-space:pre-wrap;word-break:break-word;background:#091d2e;border:1px solid #2b5062;border-radius:9px;padding:14px;color:#abe7df;font:12px/1.8 ui-monospace,monospace}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.field{display:grid;gap:4px;min-width:94px;color:#b8d6e2;font-size:12px}.field input,.field select{background:#091d2d;color:white;border:1px solid #527287;border-radius:8px;padding:8px;min-height:41px;width:100%}
-button.btn{padding:10px 14px;border:1px solid #48738a;background:#1b4357;color:white;border-radius:9px;min-height:44px}
-button.primary{background:#1c7874;border-color:#68dbc9;font-weight:700}button:disabled{opacity:.44;cursor:not-allowed}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f1c78e;outline-offset:2px}
-#result{white-space:pre-wrap;word-break:break-word;background:#0a2030;border:1px solid #38586b;border-radius:9px;padding:13px;font:12px/1.65 ui-monospace,monospace;min-height:120px}
-#result[data-status=pass]{border-color:#3b9984}#result[data-status=fail]{border-color:#b77b64}
+/* 本页独有：12 关工程关卡的三栏栅格、关卡按钮、运行证据块与右侧状态栏；其余组件来自 seethetruth.css */
+main{max-width:1460px;margin:0 auto;padding:22px 18px 55px}
+main h1{margin:6px 0 10px}
+header strong{font:700 17px/1.3 var(--font-book);letter-spacing:.12em}
+header small{font:400 11px/1.4 var(--font-ui);letter-spacing:.04em;color:var(--ink-2)}
+nav{display:flex;gap:16px;flex-wrap:wrap}
+.intro{max-width:1000px;color:var(--ink-2)}
+.layout{grid-template-columns:280px minmax(0,1fr) 315px;gap:14px;align-items:start;margin-top:20px}
+.layout > aside.panel{position:sticky;top:88px;background:var(--paper-2);border:1.5px dashed var(--rule);box-shadow:none}
+.layout > section.panel{margin:0;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+#stages{display:grid;gap:7px;margin-top:13px}
+.stage{display:block;width:100%;padding:9px 11px;min-height:48px;text-align:left;overflow:visible;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);font:600 13px/1.5 var(--font-ui);color:var(--ink)}
+.stage[aria-current=step]{background:var(--highlight);border-color:var(--pen-red)}
+.stage .num{margin-right:9px;font:11px var(--font-mono);color:var(--pen-blue)}
+.stage .done{float:right;color:var(--pen-green)}
+.block{padding:13px 0;border-bottom:1px dashed var(--rule)}
+.block:last-child{border-bottom:0}
+.block .caption{font:700 11px/1.5 var(--font-hand);letter-spacing:.06em;color:var(--pen-blue)}
+#goal,#operations,#principle,#pitfall,#question{line-height:1.7;margin:8px 0;color:var(--ink-2)}
+#source{white-space:pre-wrap;word-break:break-word;font:12px/1.8 var(--font-mono)}
+#result{white-space:pre-wrap;word-break:break-word;min-height:120px;font:12px/1.65 var(--font-mono)}
+#result[data-status=pass]{border-color:var(--pen-green)}
+#result[data-status=fail]{border-color:var(--pen-red)}
+.field{display:grid;gap:4px;min-width:94px;color:var(--ink-2);font-size:12px}
+.field input,.field select{width:100%;min-height:42px}
 .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.metric{border:1px solid #305268;border-radius:8px;padding:10px;background:#0b2030}.metric .value{font:700 15px ui-monospace,monospace;color:#c2f8e9;overflow-wrap:anywhere}.metric .name{font-size:10px;color:#a5c1d2}
-small.note{color:#aec9d8}#related{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}#related a{font-size:12px;border-bottom:1px dashed #7dcddd}
-#progress{height:7px;border-radius:5px;background:#234656;overflow:hidden;margin:12px 0}#progress div{height:100%;width:0;background:linear-gradient(90deg,#56d3bd,#e0c084)}
-@media(max-width:1100px){.layout{grid-template-columns:240px 1fr}.right{grid-column:2;position:static!important}}@media(max-width:730px){main{padding:18px 12px 36px}.layout{display:flex;flex-direction:column}aside.panel,.right{position:static;width:100%}#stages{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{font-size:12px}.panel{padding:14px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.metric{border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);padding:10px;background:var(--paper-sheet)}
+.metric .value{font:700 15px var(--font-mono);color:var(--pen-blue);overflow-wrap:anywhere}
+.metric .name{font-size:10px;color:var(--ink-2)}
+#related{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}
+#related a{font-size:12px}
+#progress{height:8px;border:1.5px solid var(--edge);border-radius:99px;background:var(--paper-3);overflow:hidden;margin:12px 0}
+#progress div{height:100%;width:0;background:var(--pen-green)}
+@media(max-width:1150px){.layout{grid-template-columns:240px minmax(0,1fr)}.layout > aside.panel.right{grid-column:2;position:static}}
+@media(max-width:850px){main{padding:18px 12px 36px}.layout > aside.panel{position:static;width:100%}#stages{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{font-size:12px}}
 </style></head><body>
 <header><div><strong>SEE THE TRUTH</strong><div><small>ENGINEERING JOURNEY · CPU 数学微实验</small></div></div><nav><a href="teaching.html">教学中心</a><a href="learn.html?edition=teaching">积木工作台</a><a href="training.html">训练回路</a><a href="engineering_pipeline.html">进阶训练流水线</a><a href="cache.html">KV / Decode</a></nav></header>
 <main><div class="eyebrow">BUILD → TRAIN → EVALUATE → RESTORE → INFER</div>

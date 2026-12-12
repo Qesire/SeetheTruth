@@ -115,14 +115,15 @@ const field = bit => bit === 15 ? '符号位' : bit >= 10 ? '指数位' : '尾�
 </script>
 
 <style>
-  attention-bit-lab { display: block; padding: clamp(.75rem, 3vw, 1.1rem); background: var(--panel); border: 1px solid var(--line); border-radius: .45rem; }
+  attention-bit-lab { display: block; padding: clamp(.75rem, 3vw, 1.1rem); background: var(--paper-2); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-lg); box-shadow: var(--shadow-sheet); }
   form { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
   form label { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
-  select { max-width: 100%; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: .25rem; padding: .28rem; }
+  select { max-width: 100%; color: var(--ink); background-color: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-sm); padding: .28rem 1.7rem .28rem .5rem; }
   .bit-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
   .bit-summary dd { margin: 0; font-weight: 700; }
-  [data-fields] { display: block; font-family: monospace; font-weight: 400; }
-  [data-output] { color: var(--accent); }
+  [data-fields] { display: block; font-family: var(--font-mono); font-weight: 400; }
+  [data-output] { color: var(--pen-blue); }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: .35rem; text-align: start; border-bottom: 1px solid var(--line); }
+  th { background: var(--paper-3); border-bottom: 1.5px solid var(--edge); }
 </style>

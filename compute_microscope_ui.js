@@ -29,7 +29,7 @@ function mini(t,label,click,selected){
  g.style.gridTemplateColumns='repeat('+Math.min(C,24)+',minmax(37px,1fr))';
  for(let i=0;i<Math.min(R,20);i++)for(let j=0;j<Math.min(C,24);j++){
   const v=t.values[offset+i*C+j],b=el('button',Number(v).toPrecision(3),'cmp-cell');
-  b.type='button';b.style.background='rgba('+(v>=0?'41,145,134,':'178,108,92,')+(.17+.69*Math.abs(v)/peak)+')';
+  b.type='button';b.style.background='rgba('+(v>=0?'63,115,85,':'179,64,47,')+(.14+.5*Math.abs(v)/peak)+')';
   const coords=[...prefix,...(rank===1?[]:[i]),j],coordLabel='['+coords.map((value,axis)=>(axes?axes[axis]+'=':'')+value).join(',')+']';
   b.title=coordLabel+' '+v.toPrecision(15);
   b.setAttribute('aria-label',label+' index '+coordLabel+' = '+v.toPrecision(9));

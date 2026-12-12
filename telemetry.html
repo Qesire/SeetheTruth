@@ -1,47 +1,34 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SeetheTruth | Performance & Tensor Observatory</title>
+<link rel="stylesheet" href="seethetruth.css">
 <style>
-:root{color-scheme:dark;--bg:#050913;--panel:#0d1726;--line:#274059;--cyan:#67e5ef;--violet:#ac8cff;--ink:#e7f6ff;--muted:#91a9c3}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 4%,#143252 0%,#07101d 47%,#03070e 100%);color:var(--ink);font:13px/1.55 Inter,Segoe UI,Microsoft Yahei,sans-serif}
-a{color:#8ceeff;text-decoration:none}a:hover{text-decoration:underline}button,select,input{font:inherit;color:inherit}
-header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;border-bottom:1px solid #294760;background:#06101fe0;gap:12px}
-.brand{font-weight:750;letter-spacing:2px;font-size:16px}.brand small{display:block;letter-spacing:1px;font-size:10px;font-weight:450;color:var(--muted)}.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-button,.filebtn,select{border:1px solid #315873;background:#12253b;border-radius:9px;padding:9px 13px;cursor:pointer}button:hover,.filebtn:hover{border-color:#66dff8}button.primary,.filebtn.primary{background:linear-gradient(120deg,#176b83,#3e5293);border-color:#5bc4e1}
-input[type=file]{display:none}.badge{font-size:10px;color:#8dcde1;border:1px solid #315669;border-radius:99px;padding:5px 9px}
-.layout{display:grid;grid-template-columns:285px minmax(420px,1fr) 340px;height:calc(100dvh - 76px);min-height:690px}
-.sidebar,.inspector{background:#081321dc;overflow:auto;scrollbar-width:thin;padding:22px;border-color:#29425a}.sidebar{border-right:1px solid var(--line)}.inspector{border-left:1px solid var(--line)}
-h1{font-size:20px;margin:0 0 6px}h2{font-size:15px;margin:0 0 12px}h3{font-size:12px;margin:20px 0 9px;color:#b9eaf5;letter-spacing:1px}.muted,.hint{color:var(--muted);font-size:11px}.eyebrow{font-size:10px;letter-spacing:2px;color:#7ba2be;font-weight:700}
-hr{border:0;border-top:1px solid #244059;margin:17px 0}.topnotes{font-size:11px;color:#a8c2dc}
-.empty{border:1px dashed #39718a;border-radius:15px;padding:26px;text-align:center;color:#9bb7d2;margin:60px auto;max-width:570px;background:#081b2d99}
-main{padding:24px;overflow:auto;scrollbar-width:thin}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:18px 0}
-.stat,.panel{background:linear-gradient(150deg,#12253aa6,#0b1726d9);border:1px solid #294963;border-radius:14px;padding:16px;box-shadow:inset 0 1px #79e5ff13}
-.stat b{font-size:20px;display:block;margin:4px 0;color:#cdfaff;font-variant-numeric:tabular-nums}.stat span{font-size:10px;color:#8eabc3}.stat small{font-size:10px;color:#7ea8c6}
-.panel{margin:15px 0}.panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
-.panel-title strong{font-size:13px;letter-spacing:.2px}.badge.source{color:#94fcce;border-color:#326c61}
-.chart{width:100%;height:200px;display:block}.rank{display:grid;grid-template-columns:175px 1fr 75px;align-items:center;gap:9px;margin:10px 0;cursor:pointer;font-size:11px}
-.rank .bar{height:9px;border-radius:99px;background:#162a40;overflow:hidden}.rank .bar i{display:block;background:linear-gradient(90deg,#36b1cf,#a18cff);height:100%;border-radius:99px}
-.rank span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.rank em{font-style:normal;color:#c6eafa;text-align:right;font-variant-numeric:tabular-nums}.rank:hover span{color:#76f1fb}
-.module{padding:11px 12px;border:1px solid #294159;border-radius:11px;margin:8px 0;cursor:pointer;background:#101e2e}.module:hover,.module.active{border-color:#64dbea;background:#152e46}
-.module b{font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis}.module .sub{display:flex;justify-content:space-between;color:#9ab8cf;font-size:10px;margin-top:6px}
-.tensorlist button{display:block;text-align:left;width:100%;margin:7px 0;padding:11px;background:#0d2033}
-.tensorlist button.active{border-color:#6ef2f6;background:#173448}.shape{display:block;color:#92abc6;font-family:Consolas,monospace;font-size:10px;margin-top:3px}
-.inspect-grid{display:grid;grid-template-columns:1fr auto;gap:12px;border-bottom:1px solid #28435a;padding:9px 0;font-size:11px}.inspect-grid span{color:#8ca9c4}.inspect-grid strong{font-weight:600;text-align:right;overflow-wrap:anywhere;max-width:170px}
-.canvasframe{padding:10px;border:1px solid #2f536b;border-radius:12px;background:radial-gradient(ellipse,#0c2037,#060e1b);position:relative}
+/* 本页独有：整屏三栏骨架与张量检视细节，其余组件来自 seethetruth.css */
+header{min-height:76px}
+.layout{grid-template-columns:285px minmax(420px,1fr) 340px;height:calc(100dvh - 76px);min-height:660px}
+.topnotes{margin:6px 0 2px;font-size:12px;color:var(--ink-2)}
+.panel{margin:16px 0}
+.module{margin:8px 0;padding:11px 12px;cursor:pointer}
+.module:hover,.module.active{background:var(--highlight);border-color:var(--pen-red)}
+.module b{display:block;font:700 13px/1.4 var(--font-ui);overflow:hidden;text-overflow:ellipsis}
+.module .sub{display:flex;justify-content:space-between;gap:10px;margin-top:5px;color:var(--ink-2);font-size:11px}
+.tensorlist button{display:block;width:100%;margin:7px 0;padding:10px 12px;text-align:left}
+.tensorlist button.active{background:var(--highlight);border-color:var(--pen-red)}
+.shape{display:block;margin-top:3px;color:var(--ink-2);font:11px/1.4 var(--font-mono)}
+.inspect-grid{display:grid;grid-template-columns:1fr auto;gap:12px;padding:8px 0;border-bottom:1px dashed var(--rule);font-size:12px}
+.inspect-grid span{color:var(--ink-2)}
+.inspect-grid strong{font-weight:600;text-align:right;overflow-wrap:anywhere;max-width:170px}
 #heatmap{width:100%;height:275px;display:block;image-rendering:pixelated;cursor:crosshair}
-#hist{height:155px;width:100%;display:block}.info{color:#9fc5dc;font-size:11px}.legend{height:9px;border-radius:12px;margin-top:12px;background:linear-gradient(90deg,#3b6ed8,#0d1d33,#ffbd73)}
-.twocol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:15px}.tiny{font-size:10px;color:#86a5bf}
-#tooltip{position:fixed;pointer-events:none;display:none;background:#071523;border:1px solid #78ebff;border-radius:8px;padding:7px 10px;color:#e7fbff;font-size:11px;z-index:9}
-.notice{font-size:11px;color:#afd3e8;line-height:1.75;border-left:2px solid #63dceb;padding:9px 13px;background:#102033}
-.error{color:#ffb7a7}code{font-family:Consolas,monospace;color:#b8f0fc;font-size:11px}
-@media(max-width:1150px){.layout{grid-template-columns:220px minmax(320px,1fr) 290px}.sidebar,.inspector,main{padding:15px}.rank{grid-template-columns:115px 1fr 65px}}
-@media(max-width:850px){header{height:auto;padding:14px;flex-wrap:wrap}.layout{display:flex;flex-direction:column;height:auto}.sidebar,.inspector{border:0;border-bottom:1px solid var(--line)}.stats{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}main{overflow:visible}}
+#hist{height:155px;width:100%}
+.info{color:var(--ink-2);font-size:12px}
+@media(max-width:1150px){.layout{grid-template-columns:220px minmax(320px,1fr) 290px}}
+@media(max-width:850px){.layout{height:auto}}
 </style></head><body>
-<header><div><div class="brand">SEETHE<span style="color:#6deafa">TRUTH</span> / OBSERVATORY</div><small class="muted">PERFORMANCE INTELLIGENCE · TENSOR MICROSCOPY</small></div>
+<header><div><div class="brand">SEETHE<span>TRUTH</span> / OBSERVATORY</div><small class="muted">PERFORMANCE INTELLIGENCE · TENSOR MICROSCOPY</small></div>
 <div class="actions"><span class="badge">本地 JSON 分析 · 无网络上传</span><a href="index.html">◈ 返回全息架构</a><label class="filebtn primary" for="file">＋ 导入 Telemetry JSON</label><input id="file" type="file" accept="application/json,.json"><button id="demo">示意样本</button></div></header>
 <div class="layout"><aside class="sidebar"><div class="eyebrow">01 / PERFORMANCE</div><h2 style="margin-top:8px">模块效率地图</h2><div class="hint">Host 时间包含子模块且不代表 GPU 延迟；同次采样的新 ATen 独占自 CPU 与包含子模块成本可分别显示，后者跨父子模块不可加总。</div><div id="modules"><p class="muted">导入采集结果后显示模块及调用次数。</p></div><div id="moduleCalls" class="hint"></div><hr><div class="eyebrow">02 / TENSOR GALLERY</div><div id="tensorlist" class="tensorlist"><p class="muted">需要显式开启 capture_values 才有数值样本。</p></div></aside>
 <main><div class="eyebrow">INSTRUMENTED EXECUTION / QUANTITATIVE VIEW</div><h1>运行画像 · 张量显微镜</h1><div class="topnotes">统计证据驱动的计算图补充视图。不同数据来源分别标记；不将估算吞吐当作硬件利用率。</div>
-<div id="empty" class="empty"><div style="font-size:32px;color:#7defff">◇</div><h2>导入一次真实 PyTorch Profiler 采集</h2><p>该视图能够探索 ATen 算子性能排行、模块调用时间、实测张量形状，以及自愿提供的统计样本。</p><p><code>python examples/telemetry_demo.py</code></p><p class="tiny">点击「示意样本」可预览布局；其数据由程序生成，并明确标记 SYNTHETIC。</p></div>
+<div id="empty" class="empty"><div style="font-size:32px;color:var(--pen-blue)">◇</div><h2>导入一次真实 PyTorch Profiler 采集</h2><p>该视图能够探索 ATen 算子性能排行、模块调用时间、实测张量形状，以及自愿提供的统计样本。</p><p><code>python examples/telemetry_demo.py</code></p><p class="tiny">点击「示意样本」可预览布局；其数据由程序生成，并明确标记 SYNTHETIC。</p></div>
 <div id="body" hidden><div class="stats" id="stats"></div><div class="panel"><div class="panel-title"><strong>ATen · Self time 排行</strong><span class="badge source" id="timerel"></span></div><div id="operators"></div><div class="tiny">算子时间来自 torch.profiler.key_averages；按 self time 排序。聚合 CPU 与设备时间不应相加为总延迟。</div></div>
 <div class="twocol"><div class="panel"><div class="panel-title"><strong>张量切片热力图</strong><select id="heatmode"><option value="signed">正负值</option><option value="magnitude">幅值</option><option value="zero">零 / 非零</option></select></div><div class="canvasframe"><canvas id="heatmap"></canvas></div><div class="legend" id="legend"></div><div class="tiny" id="matrixnote"></div></div>
 <div class="panel"><div class="panel-title"><strong>采样值分布</strong><select id="histmode"><option value="hist">采样直方图</option><option value="rowenergy">行 L2 能量</option><option value="colabs">列平均绝对值</option></select><span class="badge" id="samplecount">sample</span></div><canvas id="hist" class="chart"></canvas><div class="tiny">直方图只代表有限的抽样值，不是整个张量的精确分布。</div></div></div>
@@ -85,20 +72,20 @@ $('#interpret').textContent='所见热力图对应一次观测的激活切片。
 drawMatrix();drawHistogram();}
 function clearCanvas(id){const c=$('#'+id);const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);}
 function initCanvas(id){const c=$('#'+id),r=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);c.width=Math.max(50,Math.round(r.width*dpr));c.height=Math.max(50,Math.round(r.height*dpr));const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return{c,ctx,w:r.width,h:r.height};}
-function color(v,mode,maxabs,lo,hi){if(v==null||!Number.isFinite(v))return '#fb4872';if(mode==='zero')return v===0?'#152438':'#76e7ed';if(mode==='magnitude'){const t=Math.min(1,Math.abs(v)/Math.max(maxabs,1e-9));return 'rgb('+Math.round(17+225*t)+','+Math.round(38+142*t)+','+Math.round(67+38*t)+')';}
-const t=Math.min(1,Math.abs(v)/Math.max(maxabs,1e-9));return v<0?'rgb('+Math.round(21+41*t)+','+Math.round(36+68*t)+','+Math.round(62+183*t)+')':'rgb('+Math.round(21+234*t)+','+Math.round(36+146*t)+','+Math.round(62+64*t)+')';}
+function color(v,mode,maxabs,lo,hi){if(v==null||!Number.isFinite(v))return '#b3402f';if(mode==='zero')return v===0?'#e5dac2':'#3f7355';if(mode==='magnitude'){const t=Math.min(1,Math.abs(v)/Math.max(maxabs,1e-9));return 'rgb('+Math.round(253-74*t)+','+Math.round(250-186*t)+','+Math.round(241-194*t)+')';}
+const t=Math.min(1,Math.abs(v)/Math.max(maxabs,1e-9));return v<0?'rgb('+Math.round(253-206*t)+','+Math.round(250-157*t)+','+Math.round(241-101*t)+')':'rgb('+Math.round(253-74*t)+','+Math.round(250-186*t)+','+Math.round(241-194*t)+')';}
 function drawMatrix(){const {ctx,w,h}=initCanvas('heatmap'),s=doc.snapshots[activeSnap],mat=s?.summary?.matrix||[],rows=mat.length,cols=mat[0]?.length||0;if(!rows||!cols)return;let all=mat.flat().filter(x=>typeof x==='number'&&Number.isFinite(x)),max=Math.max(1e-8,...all.map(Math.abs)),mode=$('#heatmode').value;let pad=18,cell=Math.min((w-pad*2)/cols,(h-pad*2)/rows),startX=(w-cols*cell)/2,startY=(h-rows*cell)/2;
 for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){ctx.fillStyle=color(mat[i][j],mode,max);ctx.fillRect(startX+j*cell,startY+i*cell,Math.ceil(cell)-.5,Math.ceil(cell)-.5);}
-window.__heat={mat,cell,startX,startY,rows,cols};const l=$('#legend');l.style.background=mode==='zero'?'linear-gradient(90deg,#152438,#76e7ed)':mode==='magnitude'?'linear-gradient(90deg,#112643,#f48c69)':'linear-gradient(90deg,#3e68f5,#15243e,#ffb262)';}
+window.__heat={mat,cell,startX,startY,rows,cols};const l=$('#legend');l.style.background=mode==='zero'?'linear-gradient(90deg,#e5dac2,#3f7355)':mode==='magnitude'?'linear-gradient(90deg,#fdfaf1,#b3402f)':'linear-gradient(90deg,#2f5d8c,#fdfaf1,#b3402f)';}
 function drawHistogram(){
 const {ctx,w,h}=initCanvas('hist'),s=doc.snapshots[activeSnap],mode=$('#histmode').value,matrix=s?.summary?.matrix||[];
 let bins=s?.summary?.histogram?.bins||[];
 if(mode==='rowenergy') bins=matrix.map(row=>Math.sqrt(row.reduce((a,v)=>a+(Number.isFinite(v)?v*v:0),0)));
 if(mode==='colabs'){const cols=matrix[0]?.length||0;bins=Array.from({length:cols},(_,j)=>{const vals=matrix.map(row=>row[j]).filter(Number.isFinite);return vals.length?vals.reduce((a,v)=>a+Math.abs(v),0)/vals.length:0});}
 const M=Math.max(1e-9,...bins),pad=20;if(!bins.length)return;
-ctx.strokeStyle='#40607d';ctx.beginPath();ctx.moveTo(pad,h-pad);ctx.lineTo(w-8,h-pad);ctx.stroke();
-const step=(w-pad-10)/bins.length;bins.forEach((v,i)=>{const hh=v/M*(h-45);ctx.fillStyle='rgba(109,222,245,.84)';ctx.fillRect(pad+i*step,h-pad-hh,Math.max(1,step-2),hh)});
-ctx.fillStyle='#b5d5ed';ctx.font='10px Consolas';
+ctx.strokeStyle='#8b8270';ctx.beginPath();ctx.moveTo(pad,h-pad);ctx.lineTo(w-8,h-pad);ctx.stroke();
+const step=(w-pad-10)/bins.length;bins.forEach((v,i)=>{const hh=v/M*(h-45);ctx.fillStyle='rgba(47,93,140,.85)';ctx.fillRect(pad+i*step,h-pad-hh,Math.max(1,step-2),hh)});
+ctx.fillStyle='#5b5447';ctx.font='10px Consolas';
 ctx.fillText(mode==='hist'?format(s.summary.histogram.domain[0],3):'0',pad,h-4);
 ctx.fillText(mode==='hist'?format(s.summary.histogram.domain[1],3):mode==='rowenergy'?'row L2':'column abs',w-90,h-4);
 }

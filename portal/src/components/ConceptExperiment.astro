@@ -102,9 +102,9 @@ const courses = scenario?.courses.map(id => catalog.courses.find(course => cours
 </script>
 
 <style>
-  concept-experiment { display: block; padding-block: 1rem; border-block: 1px solid var(--line); }
+  concept-experiment { display: block; padding-block: 1rem; border-block: 1.5px dashed var(--rule); }
   h3 { margin: 0; }
   form { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-  [data-metrics] { padding: .55rem .8rem; background: var(--panel); }
+  [data-metrics] { padding: .55rem .8rem; background: var(--paper-2); border: 1.5px dashed var(--ink-3); border-radius: var(--radius-sketch-sm); }
   [data-metrics] :global(dd) { margin: 0 0 .55rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 </style>

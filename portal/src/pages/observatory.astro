@@ -25,9 +25,12 @@ const launchLabel = item => new URL(item.launch.url).hostname === 'github.com' ?
       <h2>{title}</h2>
       <ul>{instruments.filter(filter).map(item => (
         <li>
-          <a href={itemPath(item)}>{item.title}</a>
+          <div class="entry-head">
+            <a href={itemPath(item)}>{item.title}</a>
+            <span class="dots" aria-hidden="true"></span>
+            <a class="entry-action" href={item.launch.url} target="_blank" rel="noopener">{launchLabel(item)}</a>
+          </div>
           <p>{item.tasks[0]}</p>
-          <a href={item.launch.url} target="_blank" rel="noopener">{launchLabel(item)}</a>
         </li>
       ))}</ul>
       {title === '注意力与 LLM 内部机理' && <a href={portalPath('primitives/attention-routing/')}>比较注意力的研究视角</a>}
