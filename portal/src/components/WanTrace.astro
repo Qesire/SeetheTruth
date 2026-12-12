@@ -6,10 +6,10 @@ const rows = traceStep(initial);
 <wan-trace>
   <div class="steps" role="group" aria-label="选择去噪步">
     {steps.map(({ k, expert, h }) => (
-      <button type="button" data-step={k} aria-pressed={k === initial} data-expert={expert}>
+      <button type="button" data-step={k} aria-pressed={k === initial} data-expert={expert} title={'步长 ' + Number(h.toFixed(6))}>
         <span>第 {k} 步</span><b>{expert}</b>
         <i aria-hidden="true" style={'--length:' + (100 * h / .625) + '%'}></i>
-        <small>h {Number(h.toFixed(4))}</small>
+        <small>{['从噪声出发','继承上一步','切换专家','送去解码'][k]}</small>
       </button>
     ))}
   </div>
@@ -49,15 +49,14 @@ const rows = traceStep(initial);
       let k = 0;
       let target = 'qkv';
       const render = () => {
-        const { sigma, next, expert } = steps[k];
+        const { expert } = steps[k];
         const state = [
           '从噪声开始。首帧和掩码进入块投影，文本稍后汇入。',
-          '沿用高噪声专家。文本已通过第 0 步的速度写进当前状态。',
+          '沿用高噪声专家。上一步读到的文本信息可以经速度预测传入当前状态。',
           '切到低噪声专家。状态接续，图像投影和文本键值要按新权重计算。',
           '沿用低噪声专家。写回的潜变量将送入解码器。',
         ][k];
-        const format = n => Number(n.toFixed(6));
-        find('[data-state]').textContent = 'σ ' + format(sigma) + ' → ' + format(next) + '　' + state;
+        find('[data-state]').textContent = state;
         this.querySelectorAll('[data-step]').forEach(btn =>
           btn.setAttribute('aria-pressed', String(Number(btn.dataset.step) === k)));
         this.querySelectorAll('[data-origin]').forEach(btn =>

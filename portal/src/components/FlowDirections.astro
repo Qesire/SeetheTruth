@@ -1,0 +1,86 @@
+---
+import '../styles/wan-story.css';
+---
+<flow-directions class="ws-figure">
+  <strong>如果把眼下的方向一直走到底，会落在哪儿？</strong>
+  <div class="ws-picks" role="group" aria-label="改变两个终点的先验概率">
+    {['两种结果一样常见','更常见的是乙','更常见的是甲'].map((label,i)=>
+      <button type="button" data-prior={i} aria-pressed={String(i===0)}>{label}</button>)}
+  </div>
+  <svg viewBox="0 0 580 262" aria-hidden="true">
+    <g fill="none" stroke="var(--rule)">
+      <path d="M50 30V214H512M50 122H512M50 30H512" stroke-dasharray="4 5"/>
+      <path d="M512 30V214"/>
+    </g>
+    <g fill="var(--ink-2)" font-size="15">
+      <text x="44" y="248">噪声端</text><text x="456" y="248">数据端</text>
+      <text x="265" y="248">生成进度 →</text>
+      <text x="536" y="36">甲</text><text x="536" y="220">乙</text>
+      <text transform="translate(23 154) rotate(-90)">状态坐标</text>
+    </g>
+    <g fill="var(--paper-sheet)" stroke="var(--ink-2)" stroke-width="1.4">
+      <circle cx="512" cy="30" r="6"/><circle cx="512" cy="214" r="6"/>
+    </g>
+    <path class="full" stroke="var(--pen-blue)" opacity=".28" stroke-width="3" fill="none"/>
+    <path class="past" stroke="var(--pen-blue)" stroke-width="4" fill="none"/>
+    <line class="x" stroke="var(--ink-3)" y1="18" y2="217" stroke-dasharray="3 3"/>
+    <path class="line" stroke="var(--pen-red)" stroke-width="2.8" stroke-dasharray="8 5" fill="none"/>
+    <circle data-now r="6.5" stroke="var(--paper-sheet)" stroke-width="2" fill="var(--pen-blue)"/>
+    <circle data-end cx="512" r="5" fill="var(--pen-red)"/>
+  </svg>
+  <label>生成进度<input type="range" min="0" max="99" value="33"/></label>
+  <div class="fd-key"><span>蓝线　沿途重新判断</span><span>红虚线　沿当前方向直走</span></div>
+  <p aria-live="polite"></p>
+  <small>固定起点，改变甲、乙两种结果在数据中出现的比例。纵轴是合成的一维状态。淡蓝线画出继续更新方向的轨迹，红点标出此刻的终点估计。</small>
+  <details class="course">
+    <summary>这张图怎样得到？</summary>
+    <p>设干净状态只有甲、乙两种可能，各自加上高斯噪声。在每个中间位置，按两种解释的条件概率平均各自的速度，再沿平均速度数值积分。滑块停在数据端之前，避免在离散终点计算速度。图中没有使用模型权重。</p>
+  </details>
+</flow-directions>
+<script>
+  import {flowPath,priors} from '../lib/flow-directions.js';
+  class FlowDirections extends HTMLElement {
+    connectedCallback() {
+      const get=s=>this.querySelector(s);
+      const slider=get('input');
+      const paths=priors.map(p=>flowPath(p));
+      const px=u=>50+462*u,py=x=>122-92*x;
+      const point=({u,x})=>px(u)+' '+py(x);
+      const buttons=[...this.querySelectorAll('button')];
+      let path=paths[0];
+      const update=()=>{
+        const i=slider.valueAsNumber;
+        const now=path[i];
+        const end=path.at(-1);
+        get('.full').setAttribute('d','M'+path.map(point).join('L'));
+        get('.past').setAttribute('d','M'+path.slice(0,i+1).map(point).join('L'));
+        get('.line').setAttribute('d','M'+point(now)+'L512 '+py(now.endpoint));
+        for(const key of ['x1','x2']) get('.x').setAttribute(key,px(now.u));
+        get('[data-now]').setAttribute('cx',px(now.u));
+        get('[data-now]').setAttribute('cy',py(now.x));
+        get('[data-end]').setAttribute('cy',py(now.endpoint));
+        const side=end.x>0?'甲':'乙';
+        get('p').textContent=Math.abs(now.endpoint-end.x)<.045 ?
+          '此时两种走法已经很接近。把进度拖回开头，看看当时的判断。' :
+          '沿当前方向直走，红点还落在两个结果之间。沿途反复更新方向，蓝线逐渐靠近'+side+'。';
+      };
+      buttons.forEach((b,i)=>b.onclick=()=>{
+        buttons.forEach(v=>v.setAttribute('aria-pressed',String(b===v)));
+        path=paths[i];
+        update();
+      });
+      slider.oninput=update;
+      update();
+    }
+  }
+  if(!customElements.get('flow-directions'))customElements.define('flow-directions',FlowDirections);
+</script>
+<style>
+  svg {display:block;max-width:100%;width:39rem;margin:0 auto}
+  label {display:flex;align-items:center;gap:1rem;font-size:.88rem}
+  input {flex:1;min-width:0;accent-color:var(--pen-blue)}
+  .fd-key {display:flex;gap:.3rem 1.6rem;flex-wrap:wrap;font-size:.83rem;margin:.6rem 0;color:var(--pen-blue)}
+  .fd-key span+span {color:var(--pen-red)}
+  details {margin-top:.8rem}
+  summary {cursor:pointer}
+</style>

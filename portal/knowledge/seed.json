@@ -753,7 +753,7 @@
       "principle": "静态条件与当前状态相加后共同决定每一行的缩放。",
       "focus": "第三个通道保持 −1。只改变前两个通道，观察第三个通道经过归一化后怎样变化。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/03_INFORMATION_DEPENDENCY.md",
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/03_INFORMATION_DEPENDENCY.md",
         "https://arxiv.org/abs/1607.06450"
       ]
     },
@@ -761,7 +761,7 @@
       "id": "question:wan-information-flow",
       "type": "question",
       "title": "首帧固定，Wan 每一步还要重算什么？",
-      "summary": "跟随一个视频位置走过四步去噪。追到第一层 QKV 入口，看看固定条件怎样参与动态计算。",
+      "summary": "前三讲回顾 · 固定一张红车照片，分别改变指令、噪声和时间，看画面从哪一步开始分开。",
       "tracks": [
         "video",
         "efficient"
@@ -770,7 +770,7 @@
       "prediction": "若紧凑表示能在多层保持有效，减少实际执行的位置数或投影宽度才可能带来可观的整片收益。",
       "test": "固定图文条件、种子和调度，核对恢复后的逐位置变化，再比较包含恢复成本的整片时间与运动纹理。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/PORTAL_REVIEW.md"
       ]
     },
     {
@@ -786,7 +786,7 @@
       "prediction": "只改变一个位置时，其他查询行中未改键的权重保持相对比例。被改位置的查询也可能变化。",
       "test": "在相同权重与网格下分别修改单通道和整行，核对分数、归一化权重、读出和门控写回。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
@@ -802,7 +802,7 @@
       "prediction": "在相同专家与层中固定上下文，视频干预可改变读出，同时保持文本键值不变。",
       "test": "在第一个 Block 配对修改视频与文本，复算 G17 并比较两种缓存的投影误差。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05_CROSS_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05_CROSS_ATTENTION.md"
       ]
     },
     {
@@ -818,7 +818,7 @@
       "prediction": "改变本步音频预测，画面最早可在下一步经音频状态受到影响。",
       "test": "固定本步视频预测和初始状态，仅替换音频写回，核对下一次视频速度。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
       ]
     },
     {
@@ -834,7 +834,7 @@
       "prediction": "对同一联合查询，移除有正权重的视频候选并重新归一化，保留的音频候选将分到更多权重。",
       "test": "保留全部音频连接，比较视频候选裁剪前后的分配，再隔离经文字行传递的影响。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05B_H3_SINGLE_STREAM.md"
       ]
     }
   ],
@@ -1175,7 +1175,7 @@
       "type": "requires",
       "reason": "首层时间调制读取归一化的结果，先检查行内共享的统计量。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/03_INFORMATION_DEPENDENCY.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/03_INFORMATION_DEPENDENCY.md"
       ],
       "scope": "conceptual"
     },
@@ -1185,7 +1185,7 @@
       "type": "motivates",
       "reason": "专家切换时需要重新核对缓存中每一行的身份。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md"
       ],
       "scope": "hypothesis"
     },
@@ -1196,7 +1196,7 @@
       "reason": "从时间调制后的首层输入开始，沿 QKV 继续追踪跨位置读取。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
@@ -1206,7 +1206,7 @@
       "reason": "同一二维旋转的相对角关系，在视频中沿三个坐标轴分别使用。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
@@ -1216,7 +1216,7 @@
       "reason": "相同的 Softmax 加权和可以按键分块归约，保留当前最大值与归一化统计量。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
@@ -1226,7 +1226,7 @@
       "reason": "第五讲接着第四讲的门控残差，追踪同一个视频位置如何改写文本分配。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05_CROSS_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05_CROSS_ATTENTION.md"
       ]
     },
     {
@@ -1236,7 +1236,7 @@
       "reason": "区分精确复用文本表与跨步保留旧响应，比较两类候选的写回误差。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05_CROSS_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05_CROSS_ATTENTION.md"
       ]
     },
     {
@@ -1246,7 +1246,7 @@
       "reason": "Wan 只更新视频。H3 在同一次前向读两份目标状态，分别写回画面和声音。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
       ]
     },
     {
@@ -1256,7 +1256,7 @@
       "reason": "从同一张首帧开始，比较两种模型怎样把文字和画面送进主干。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
       ]
     },
     {
@@ -1266,7 +1266,7 @@
       "reason": "先分清哪些行是条件，哪些行会由采样器写回，再跟踪一次联合读取。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05B_H3_SINGLE_STREAM.md"
       ]
     },
     {
@@ -1276,7 +1276,7 @@
       "reason": "Wan 的文本表只供读取。H3 的文字隐藏行还能接收当前视频的信息。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05B_H3_SINGLE_STREAM.md"
       ]
     },
     {
@@ -1286,7 +1286,7 @@
       "reason": "把联合读取对应到时空坐标、候选范围与实际执行。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+        "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05B_H3_SINGLE_STREAM.md"
       ]
     }
   ]

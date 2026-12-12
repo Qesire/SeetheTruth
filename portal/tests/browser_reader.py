@@ -165,6 +165,13 @@ class Reader(unittest.TestCase):
     def check_wan_review(self, page, base, width):
         page.goto(base + "/portal/dist/tracks/video/")
         page.get_by_role("link", name="首帧固定，Wan 每一步还要重算什么？").click()
+        directions = page.locator("flow-directions")
+        directions.locator("[data-prior='1']").click()
+        expect(directions.locator("p").first).to_contain_text("靠近乙")
+        directions.locator("[data-prior='2']").click()
+        expect(directions.locator("p").first).to_contain_text("靠近甲")
+        directions.get_by_role("slider").press("End")
+        expect(directions.locator("p").first).to_contain_text("很接近")
         trace = page.locator("wan-trace")
         cell = trace.locator('[data-row="qkv"] td').nth(2)
         expect(cell).to_have_attribute("data-kind", "none")
@@ -350,6 +357,10 @@ class Reader(unittest.TestCase):
         clocks.get_by_role("slider").press("End")
         expect(clocks.locator("p")).to_contain_text("到达终点")
         self.assertEqual(position, moment.evaluate("el => getComputedStyle(el).left"))
+        clocks.get_by_role("button", name="只推迟鸣笛").click()
+        expect(clocks.locator("[data-sync]")).to_contain_text("声音相对画面滞后")
+        clocks.get_by_role("button", name="只推迟过灯").click()
+        expect(clocks.locator("[data-sync]")).to_contain_text("声音就提前了")
         page.get_by_role("link", name="进入 H3 的单流主干").click()
         shares = page.locator("h3-shares")
         band = shares.locator(".h3-dist").last.locator(".band-2")
@@ -357,6 +368,12 @@ class Reader(unittest.TestCase):
         before = band.bounding_box()["width"]
         shares.locator('[data-test="prune"]').click()
         self.assertGreater(band.bounding_box()["width"], before)
+        expect(shares.locator("[data-audio-read]")).to_have_text("保持原样")
+        shares.locator('[data-test="restore"]').click()
+        expect(shares.locator("[data-audio-share]")).to_have_text("与原来相同")
+        expect(shares.locator("[data-video-content]")).to_have_text("只有车头")
+        expect(shares.locator(".h3-dist").first.locator("b")).to_have_text(["车头", "灯杆"])
+        expect(shares.locator(".h3-dist").last.locator("b")).to_have_text(["车头"])
         compare = page.locator("wan-h3-compare")
         compare.locator('[data-edit-row="text"]').click()
         compare.locator('[data-moment="read"]').click()
@@ -370,6 +387,17 @@ class Reader(unittest.TestCase):
             self.assertEqual(group.locator("[data-view]:visible").evaluate_all(
                 "items => items.map(el => el.dataset.view)"
             ), pair.split(","))
+            if pair == "0,1":
+                affected = group.locator('[data-view="0"] [data-node="output"][data-active="true"]')
+                expect(affected).to_have_count(1)
+                group.locator('[data-source="text"]').click()
+                expect(affected).to_have_count(2)
+            elif pair == "2,3":
+                group.locator('[data-source="audio"]').click()
+                expect(group.locator('[data-view="2"] [data-node="output"][data-active="true"]')).to_have_count(0)
+                expect(group.locator('[data-view="3"] [data-node="output"][data-active="true"]')).to_have_count(4)
+            else:
+                expect(group.locator('[data-source="video"]')).to_have_attribute("aria-pressed","true")
 
     def check_multimodal_topic(self, page, base, width):
         page.goto(base + "/portal/dist/tracks/video/")

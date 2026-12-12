@@ -20,7 +20,7 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 
 从「视频与扩散生成」或「时间步与状态转移」进入[首帧固定，Wan 每一步还要重算什么？](http://127.0.0.1:8765/portal/dist/questions/wan-information-flow/)。读者可选目标与来源，在第 0、1 步间比较文本的跨步路径。LayerNorm 示例沿用原生计算图和工作台快照。四步预算按选中的整次调用估算主 MAC，比较位置恢复方案时另查时间与画面。
 
-研究依据为 [FFNDS 学习树 d35f764](https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。
+研究依据为 [FFNDS 学习树 8497046](https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。
 
 ## 从同一辆车看 Wan 和 MiniMax H3
 
@@ -28,7 +28,7 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 
 让车头经过路灯时响一声喇叭。[H3 的输入和生成循环](http://127.0.0.1:8765/portal/dist/questions/h3-input-loop/)把片中的事件时刻与去噪进度分开。[单流联合读取](http://127.0.0.1:8765/portal/dist/questions/h3-single-stream/)从文字、首帧、音频和视频的共同分配讲起。改动一行，比较 Wan 和 H3 在首次读取、下一层和下一步各能看到什么。
 
-[对应讲义、推导与源码位置](https://github.com/Qesire/FFNDS/tree/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree)涵盖 04、05、02B、05B。画面示意用于说明动作，合成实验给出特定输入上的结果，路径图按公开实现标出可能的依赖。
+[对应讲义、推导与源码位置](https://github.com/Qesire/FFNDS/tree/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree)涵盖 Wan 第一至五讲、H3 两讲及研究分支。画面示意用于说明动作，合成实验给出特定输入上的结果，路径图按公开实现标出可能的依赖。
 
 在仓库根目录运行以下测试。最后一项需要 CPU 版 PyTorch 或等效环境。
 

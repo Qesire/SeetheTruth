@@ -1,75 +1,149 @@
 ---
 import '../styles/wan-story.css';
 
-// Hold global modulation fixed. Group only valid rows within the same request.
-// In H3 these are groups by source, not its projector's numeric modality labels.
+// Change a single hidden row entering this attention, holding all modulation fixed.
+// H3 groups reflect sources after packing. They are distinct from token_tags.
+const sources = [
+  ['video', '视频行'], ['text', '文字行'], ['audio', '音频行'], ['frame', '首帧条件行']
+];
 const views = [
-  { label: 'Wan · 交叉注意力', keys: ['外部文字'], reads: ['视频'], kind: 'cross',
-    caption: '视频带着自己的查询来读文字。文字提供键和值，这次读取只把结果交给视频。' },
-  { label: '混元 · 双流', keys: ['视频','文字'], kind: 'dual',
-    caption: '两组行各用一套投影。视频和文字的键值放在一起，两边的查询都能读取。' },
-  { label: '混元 · 单流', keys: ['视频','文字'], kind: 'single',
-    caption: '现在两边使用同一套投影。每个查询仍能读到视频和文字。' },
-  { label: 'H3 · 单流', keys: ['图文','首帧','音频','视频'], kind: 'single',
-    caption: '四组来源进入共享主干。文字、首帧也能接收本层读出。走到采样器时，只有目标音频和视频继续更新。' },
+  { label: 'Wan · 交叉注意力', rows: [['video','视频 Q'],['text','文字 K/V']],
+    projection: '视频提供查询，文字提供键和值',
+    routes: {
+      video: '这处视频改变自己的查询。其他视频行仍读原来的文字表，读出保持原样。',
+      text: '外部文字提供的键和值变了。各视频行都能读到这份变化。'
+    } },
+  { label: '混元 · 双流', rows: [['video','视频'],['text','文字']],
+    projection: '视频与文字各用一套 Q、K、V 投影',
+    routes: {
+      video: '两套投影的结果合在一起读取。其他视频行和文字行都能读到新画面。',
+      text: '文字的键和值进入联合注意力。视频和其他文字行都能读取。'
+    } },
+  { label: '混元 · 单流', rows: [['video','视频'],['text','文字']],
+    projection: '视频与文字共用一套 Q、K、V 投影',
+    routes: {
+      video: '共用投影后，两组行都能读取改动的视频行。',
+      text: '共用投影后，视频和其他文字行仍能读到这处变化。',
+      audio: '这条文生视频路径没有音频行。',
+      frame: '这条文生视频路径没有单独输入的首帧条件行。'
+    } },
+  { label: 'H3 · 单流', rows: [['text','图文条件'],['frame','首帧条件'],['audio','音频'],['video','视频']],
+    projection: '四组行共用一套 Q、K、V 投影',
+    routes: {
+      video: '声音可以直接读到画面变化。图文和首帧条件行也能接收这份信息。',
+      text: '只改图文条件中的一行文字。音频和视频都能在本层读取它。',
+      audio: '改动待生成的声音。视频行可以直接读到这份变化，条件行也能读取。',
+      frame: '只动视觉编码器提供的首帧条件行，保持图文输入不动。本层的图文读出也可能变化。'
+    } },
 ];
 const pairs = [
-  ['混元的双流和单流',1,2,'试着沿“视频”找到对面的“文字”。这条路在双流阶段就已接通。'],
-  ['Wan 和混元双流',0,1,'同样把文字和视频分开投影，混元还让文字来读视频。Wan 这一次交叉注意力中只有视频发出查询。'],
-  ['混元单流和 H3',2,3,'两边主干都使用共享投影。H3 的声音可以直接读取视频，还能读到首帧和图文条件。'],
+  ['混元的双流和单流',1,2,'混元在双流段就允许文字读取视频。进入单流段，变化的是两边如何使用投影参数。'],
+  ['Wan 和混元双流',0,1,'这里只比较这一次读取。Wan 的视频行之间可以在更早的自注意力中互相影响。'],
+  ['混元单流和 H3',2,3,'H3 的条件行能获得新读出。到采样器写回时，只有待生成的音频和视频行继续更新。'],
 ];
-const level = (i,n) => 90 + (i-(n-1)/2)*39;
+const level = (i,n) => 101 + (i-(n-1)/2)*38;
 ---
 <stream-reading class="ws-figure">
-  <strong>文字从哪一层开始读到视频？</strong>
+  <strong>改动一个位置，哪些行的读出可能变化？</strong>
   <div class="ws-picks" role="group" aria-label="选择并排查看的结构">
     {pairs.map(([title,left,right,note],i)=>
       <button type="button" data-pair={left+','+right} data-note={note} aria-pressed={String(i===0)}>{title}</button>)}
   </div>
-  <small>从左往右读。左边列出提供键和值的来源，右边是接收本次读出的行。连线表示可读取。</small>
-  <div class="sr-models">
-    {views.map(({label,keys,reads=keys,kind,caption},m)=>
-      <div data-view={m} hidden={m===0 || m===3}>
+  <div class="ws-picks sr-picks" role="group" aria-label="选择改动来源">
+    <span>只改一行</span>
+    {sources.map(([id,name],i)=>
+      <button type="button" data-source={id} aria-pressed={String(i===0)} hidden={i>1}>{name}</button>)}
+  </div>
+  <small>固定调制和其余输入。蓝线表示该行的键和值可被读取，虚线表示自身查询的作用。</small>
+  <div class="sr-models" aria-live="polite">
+    {views.map(({label,rows,projection,routes},m)=>{
+      const outputs=m===0 ? [['own','本行视频'],['other','其他视频']] : rows;
+      return <div data-view={m} hidden={m===0 || m===3}>
         <b>{label}</b>
-        <div class="sr-weights">{kind==='single'?'共用一套 Q、K、V 投影':kind==='dual'?'两套 Q、K、V 投影':'视频投影出 Q，文字投影出 K、V'}</div>
-        <svg viewBox="0 0 302 180" aria-hidden="true">
-          {keys.map((_,i)=>reads.map((_,j)=>
-            <path d={`M79 ${level(i,keys.length)} C147 ${level(i,keys.length)} 155 ${level(j,reads.length)} 223 ${level(j,reads.length)}`}
-              stroke={i===0?'#2e6091':'#aa8d62'} stroke-width="1.7" fill="none" opacity=".87" />))}
-          {[keys,reads].map((items,side)=>items.map((item,j)=>
-            <g transform={`translate(${side?223:3} ${level(j,items.length)})`}>
-              <rect x="0" y="-14.5" width="76" height="29" rx="5" fill="var(--paper-2)"/>
-              <text x="38" y="5" font-size="14" text-anchor="middle" fill="var(--ink)">{item}</text>
-              {side===1 && <path d="M-7 -4L0 0L-7 4Z" fill="var(--ink-2)"/>}
+        <div class="sr-weights">{projection}</div>
+        <svg viewBox="0 0 302 183" aria-hidden="true">
+          <text x="48" y="15" class="sr-hint">输入来源</text>
+          <text x="254" y="15" class="sr-hint">本次读出</text>
+          {rows.map(([key],i)=>
+            <g data-origin={key} data-active={String(key==='video')}>
+              {outputs.map(([id],j)=> {
+                const own=m===0 && key==='video';
+                if (own && id!=='own') return null;
+                const y=level(j,outputs.length);
+                return <g class={own?'sr-query':'sr-kv'}>
+                  <path d={`M92 ${level(i,rows.length)} C144 ${level(i,rows.length)} 156 ${y} 205 ${y}`}
+                    stroke="currentColor" stroke-width="2" stroke-dasharray={own?'5 4':undefined} fill="none" />
+                  <path d={`M202 ${y-4} l8 4 -8 4Z`} fill="currentColor"/>
+                </g>;
+              })}
+            </g>)}
+          {[rows,outputs].map((items,side)=>items.map(([id,item],j)=>
+            <g transform={`translate(${side?210:4} ${level(j,items.length)})`}
+              data-node={side?'output':'input'} data-id={id}
+              data-active={String(side ? m!==0 || id==='own' : id==='video')}>
+              <rect x="0" y="-14.5" width="88" height="29" rx="5"/>
+              <text x="44" y="5" font-size="14">{item}</text>
             </g>))}
         </svg>
-        <small>{caption}</small>
-      </div>
-    )}
+        <small data-caption data-routes={JSON.stringify(routes)}>{routes.video}</small>
+      </div>;
+    })}
   </div>
   <p aria-live="polite">{pairs[0][3]}</p>
-  <small>图中只画注意力读取，省略原有残差和全局调制。混元采用原版 HunyuanVideo 13B 的有效图文行，H3 采用单请求全注意力，按输入来源分组。</small>
+  <small>联合注意力中，被改行自身的查询也可变化。图中按来源分组，仅画本次读取。混元取原版 HunyuanVideo 13B 的有效行，H3 取单请求全注意力。</small>
 </stream-reading>
 <script>
   class StreamReading extends HTMLElement {
     connectedCallback() {
       this.onclick = e => {
-        const pick=e.target.closest('button[data-pair]');
+        const pick=e.target.closest('button[data-pair], button[data-source]');
         if(!pick) return;
-        const pair=pick.dataset.pair.split(',');
-        this.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===pick)));
-        this.querySelectorAll('[data-view]').forEach(v=>v.hidden=!pair.includes(v.dataset.view));
-        this.querySelector('p').textContent=pick.dataset.note;
+        const selected=attr=>this.querySelector('button['+attr+'][aria-pressed="true"]');
+        const pairButton=pick.dataset.pair ? pick : selected('data-pair');
+        const pair=pairButton.dataset.pair.split(',');
+        let source=pick.dataset.source || selected('data-source').dataset.source;
+        const available=id=>pair.includes('3') || id==='video' || id==='text';
+        if(!available(source)) source='video';
+        this.querySelectorAll('[data-pair]').forEach(b=>b.setAttribute('aria-pressed',String(b===pairButton)));
+        this.querySelectorAll('[data-source]').forEach(b=>{
+          b.hidden=!available(b.dataset.source);
+          b.setAttribute('aria-pressed',String(b.dataset.source===source));
+        });
+        this.querySelectorAll('[data-view]').forEach(v=>{
+          v.hidden=!pair.includes(v.dataset.view);
+          if(v.hidden) return;
+          const hasPath=Boolean(v.querySelector('[data-origin="'+source+'"]'));
+          v.querySelectorAll('[data-origin]').forEach(g=>g.dataset.active=String(g.dataset.origin===source));
+          v.querySelectorAll('[data-node]').forEach(g=>{
+            const accepts=v.dataset.view!=='0' || source==='text' || g.dataset.id==='own';
+            g.dataset.active=String(g.dataset.node==='input' ? g.dataset.id===source : hasPath && accepts);
+          });
+          const caption=v.querySelector('[data-caption]');
+          caption.textContent=JSON.parse(caption.dataset.routes)[source];
+        });
+        this.querySelector('p').textContent=pairButton.dataset.note;
       };
     }
   }
   if (!customElements.get('stream-reading')) customElements.define('stream-reading',StreamReading);
 </script>
 <style>
-  .sr-models {display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem; margin:1.2rem 0}
-  .sr-models [hidden] {display:none}
-  .sr-models svg {display:block; width:100%}
+  .sr-models {display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:1.5rem; margin:1.2rem 0}
+  .sr-models [hidden],.sr-picks [hidden],[data-origin][data-active="false"] {display:none}
+  .sr-picks {align-items:center;gap:.4rem;margin:.7rem 0;font-size:.88rem}
+  .sr-picks span {margin-inline-end:.25rem}
+  .sr-picks button {border-radius:2rem;padding:.23rem .85rem}
+  .sr-models svg {display:block; width:100%;margin:.4rem 0}
   .sr-models b {color:var(--pen-blue)}
   .sr-weights {font-size:.86rem}
+  svg text {font-family:var(--font-ui);text-anchor:middle;fill:var(--ink-2)}
+  .sr-hint {font-size:12px}
+  .sr-kv {color:var(--pen-blue)}
+  .sr-query {color:var(--pen-amber)}
+  [data-node] rect {fill:var(--paper-2)}
+  [data-active="true"][data-node="input"] rect {fill:var(--pen-blue)}
+  [data-active="true"][data-node="input"] text {fill:white}
+  [data-active="true"][data-node="output"] rect {fill:var(--highlight-blue)}
+  [data-active="true"][data-node="output"] text {fill:var(--pen-blue);font-weight:600}
   @media (max-width:620px) { .sr-models {grid-template-columns:1fr} }
 </style>
