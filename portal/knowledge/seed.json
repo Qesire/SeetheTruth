@@ -788,6 +788,22 @@
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md"
       ]
+    },
+    {
+      "id": "question:wan-cross-attention",
+      "type": "question",
+      "title": "提示词没变，为什么同一块背景读到了不同的文字？",
+      "summary": "第五讲 · 继续追踪位置 0 的通道 2。视频给出了新查询，文字保留了旧键和值。只缓存文字，能少做多少计算？",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "在相同专家与层中固定上下文，视频干预可改变读出，同时保持文本键值不变。",
+      "test": "在第一个 Block 配对修改视频与文本，复算 G17 并比较两种缓存的投影误差。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md"
+      ]
     }
   ],
   "relations": [
@@ -1169,6 +1185,26 @@
       "scope": "conceptual",
       "sources": [
         "https://arxiv.org/abs/2205.14135"
+      ]
+    },
+    {
+      "from": "question:wan-cross-attention",
+      "to": "question:wan-self-attention",
+      "type": "extends",
+      "reason": "第五讲接着第四讲的门控残差，追踪同一个视频位置如何改写文本分配。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md"
+      ]
+    },
+    {
+      "from": "question:wan-cross-attention",
+      "to": "question:cache-feature",
+      "type": "motivates",
+      "reason": "区分精确复用文本表与跨步保留旧响应，比较两类候选的写回误差。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md"
       ]
     }
   ]

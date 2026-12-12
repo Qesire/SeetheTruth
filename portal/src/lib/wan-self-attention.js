@@ -22,7 +22,7 @@ export function baseline(core) {
   return verify(core, core.openPreset(preset, {numeric: true}));
 }
 
-function parameter(node, values) {
+export function parameter(node, values) {
   const zero = () => [[values.map(row => row.map(() => 0))]];
   node.kind = 'nd_parameter';
   node.params = { values: [[values]], optimizer: { t: 0, m: zero(), v: zero() } };
@@ -63,10 +63,10 @@ export function intervene(core, original, j, mode, amount) {
 
 // The studio normally arranges the preset when it loads it. A handoff
 // preserves coordinates, so apply that same layout before sealing the graph.
-export function editableSnapshot(core, snapshots, graphLayout, accepted) {
+export function editableSnapshot(core, snapshots, graphLayout, accepted, title = 'Wan 自注意力单点干预') {
   const graph = graphLayout.layout(accepted.graph);
   const laidOut = verify(core, core.inspectGraph(graph, {numeric: true, id: accepted.id}));
-  return snapshots.create(core, laidOut, 'Wan 自注意力单点干预');
+  return snapshots.create(core, laidOut, title);
 }
 
 export function compare(before, after, i, channel) {

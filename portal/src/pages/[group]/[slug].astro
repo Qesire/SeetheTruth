@@ -1,5 +1,6 @@
 ---
 import Portal from '../../layouts/Portal.astro';
+import WanCrossAttention from '../../notes/wan-cross-attention.mdx';
 import WanSelfAttention from '../../notes/wan-self-attention.mdx';
 import WanInformationFlow from '../../notes/wan-information-flow.mdx';
 import FlashAttention from '../../notes/flash-attention.mdx';
@@ -20,6 +21,7 @@ const edges = related(item.id);
 const notes = {
   'question:wan-information-flow': WanInformationFlow,
   'question:wan-self-attention': WanSelfAttention,
+  'question:wan-cross-attention': WanCrossAttention,
   'paper:flash-attention': FlashAttention,
   'paper:lora': LoRA,
   'paper:paged-attention': PagedAttention,
@@ -28,7 +30,7 @@ const notes = {
 };
 const Note = notes[item.id];
 const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
-const isWanTopic = item.id === 'question:wan-information-flow' || item.id === 'question:wan-self-attention';
+const isWanTopic = item.id === 'question:wan-information-flow' || item.id === 'question:wan-self-attention' || item.id === 'question:wan-cross-attention';
 const groupLink = isMultimodalTopic || isWanTopic ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>

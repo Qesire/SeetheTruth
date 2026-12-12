@@ -12,6 +12,10 @@ gradle -p android :full:assembleDebug
 
 安装 `android/full/build/outputs/apk/debug/full-debug.apk`。应用名为 SeetheTruth，包名为 `io.github.qesire.seethetruth`。最低系统为 Android 8，建议使用已更新的 Android System WebView。Debug APK 适合内部测试。不同密钥签名的 APK 无法互相覆盖，卸载会清除本机记录，请先导出。
 
+1.1.0 提供并排安装方式，运行 `gradle -p android -PparallelInstall :full:assembleDebug`。应用显示为 SeetheTruth 1.1，使用独立包名 `io.github.qesire.seethetruth.preview11`。保留旧版即可继续访问原记录。需要迁移的工作台工程与论文记录可在旧版导出后到新版导入。阅读状态仍按各应用单独保存。
+
+打开底栏的「全部工具」，搜索 Wan，点「Wan 第五讲 · 文本交叉注意力」。这里可接着第四讲的同一输入修改视频或文本，点开权重矩阵，并把整张图送到工作台复算。
+
 - 默认打开研究门户。底栏可直接进入教学中心、积木工作台或「全部工具」。目录支持按中文名、英文名和路径搜索。
 - `portal/scripts/android-full.mjs` 在独立目录构建完整门户，并取用共享发布清单中全部网页资源。应用沿用网页路径，在同一 HTTPS 来源内处理目录索引、公式字体、计算图交接和本地论文记录。没有申请联网权限或整盘存储权限。外部链接由系统浏览器打开。
 - 打开「模型全息图与源码解析」，选择本机 Python 源文件或仓库 ZIP。应用在独立 Web Worker 中用 Pyodide 执行仓库原有的 `atlas_parser.py`，仅读取所选代码的语法树。压缩包限 32 MiB，解压的 Python 文件合计限 32 MiB，最多 800 个文件，每个不超过 2 MB。手机上采用系统文件选择器，电脑本地路径与直接克隆远程仓库仍需桌面服务。

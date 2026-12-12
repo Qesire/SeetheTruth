@@ -26,10 +26,16 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 
 主图沿用单头六通道的 51 节点预设。关闭 RoPE 会把两处旋转换成恒等缩放，门控对照则调整 e2 输入。两侧前向保持相同设置。读出分解的顺序只改变解释。末尾可以逐点复核 51 个节点，或把带有当前干预和对照的计算图交给工作台。[独立 NumPy 复算](https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/check_portal_attention.py)从种子生成数值。
 
+在「视频与扩散生成」打开[提示词没变，为什么同一块背景读到了不同的文字？](http://127.0.0.1:8765/portal/dist/questions/wan-cross-attention/)。[第五讲](https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md)接续 G15 残差，沿 G16 文本交叉注意力算到 G17。默认算例中位置 0 的通道 2 差距缩小，整行距离却略微增加。点图 04 中的格子可追踪各项分数如何越过归一化的分界值。图 05 显示每个通道对距离平方的贡献。图 06 可分别检查缓存文本表和缓存输出的误差。
+
+前向来自 89 节点的单头合成图，可交给工作台编辑。图 08 的重复行和四步预算是独立对照，工作台保留实际的四行文本。[独立 NumPy 脚本](https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/check_cross_attention.py)验证 128 组输入干预及五种重数。完整版 Android 包的入口和验收命令见 [Android 说明](../android/README.md)。
+
 在仓库根目录运行以下测试。最后一项需要 CPU 版 PyTorch 或等效环境。
 
 ```sh
 node --test portal/tests/wan-self-attention.test.js
+node --test portal/tests/wan-cross-attention.test.js
+node tests/wan_i2v_cross_attention_contracts.js
 node tests/wan_video_rope3d_contracts.js
 python tests/wan_self_attention_oracle.py
 ```
