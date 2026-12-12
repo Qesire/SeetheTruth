@@ -1,14 +1,18 @@
 plugins { id 'com.android.application' }
 
+def wanLessons = providers.gradleProperty('wanLessons').isPresent()
+def repoRoot = rootProject.projectDir.parentFile
+def wanDir = layout.buildDirectory.dir('generated/wan-pages')
+
 android {
     namespace 'io.github.qesire.seethetruth'
     compileSdk 35
     defaultConfig {
-        applicationId 'io.github.qesire.seethetruth.teaching'
+        applicationId = 'io.github.qesire.seethetruth.teaching' + (wanLessons ? '.wan' : '')
         minSdk 26
         targetSdk 35
         versionCode 1
-        versionName '0.1.0-teaching'
+        versionName = wanLessons ? '0.1.0-wan04' : '0.1.0-teaching'
     }
     buildTypes {
         release { minifyEnabled false }
@@ -18,6 +22,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     sourceSets {
+        if (wanLessons) {
+            main.res.srcDir('src/wan/res')
+            debug.manifest.srcFile 'src/wan/AndroidManifest.xml'
+            release.manifest.srcFile 'src/wan/AndroidManifest.xml'
+        }
         main.assets.srcDir(layout.buildDirectory.dir('generated/teaching-assets'))
     }
 }
@@ -29,9 +38,25 @@ dependencies {
 // An explicit, reviewed list stops new desktop resources silently entering the APK.
 def teachingFiles = rootProject.file('teaching-assets.txt').readLines()
     .collect { it.trim() }.findAll { it && !it.startsWith('#') }
+if (wanLessons) {
+    tasks.register('prepareWanLessons', Exec) {
+        workingDir repoRoot
+        environment 'ASTRO_TELEMETRY_DISABLED', '1'
+        commandLine 'node', 'portal/scripts/android-wan.mjs', wanDir.get().asFile.absolutePath
+    }
+}
 def stageTeachingAssets = tasks.register('stageTeachingAssets', Sync) {
-    from(rootProject.projectDir.parentFile) {
+    from(repoRoot) {
         teachingFiles.each { include it }
+        if (wanLessons) exclude 'teaching.html'
+    }
+    if (wanLessons) {
+        dependsOn 'prepareWanLessons'
+        def policy = new groovy.json.JsonSlurper().parse(new File(repoRoot, 'static_asset_policy.json'))
+        from(wanDir) {
+            include 'teaching.html'
+            policy.androidWanAssets.each { include it }
+        }
     }
     into(layout.buildDirectory.dir('generated/teaching-assets'))
 }

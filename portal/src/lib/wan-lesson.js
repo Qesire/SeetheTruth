@@ -153,7 +153,7 @@ export function mountLesson(root, runtime, signal) {
       const route=snapshots.route(core,snapshot);
       if (!snapshots.restore(core,snapshot).restored || route!=='learn.html') throw Error();
       sessionStorage.setItem(snapshots.HANDOFF_KEY, JSON.stringify(snapshot));
-      location.assign('/'+route+'?portal=edit-graph');
+      location.assign((root.dataset.workbench || '/')+route+'?portal=edit-graph');
     } catch {
       get('transfer').textContent='工作台交接失败，当前结果仍可查阅。';
     }

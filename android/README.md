@@ -25,6 +25,23 @@ GitHub Actions 工作流 [Android teaching APK](../.github/workflows/android-tea
 gradle -p android :app:assembleDebug
 ```
 
+## Wan 课堂 · 第四讲
+
+在仓库根目录使用 Node.js 22.12 或更新版本安装门户依赖，再启用 Wan 课堂构建。
+
+```bash
+npm ci --prefix portal
+gradle -p android -PwanLessons :app:assembleDebug
+```
+
+安装 `android/app/build/outputs/apk/debug/app-debug.apk`，打开「SeetheTruth · Wan 课堂」，点「进入第四讲」。这个调试包使用独立包名 `io.github.qesire.seethetruth.teaching.wan`，可与普通教学版共存。最低系统为 Android 8，请使用较新的 Android System WebView。
+
+试着将观察位置改为 2，再把输入切换为「整行平移」。此时权重不变，残差总变化为 +2。恢复示例后可逐节点查看张量，或将改动后的图交给积木工作台重算。
+
+构建脚本从门户源码生成两讲，提取计算引擎和带公式字体的样式，按 `static_asset_policy.json` 中的 `androidWanAssets` 增加四个资源。网页构建目录独立。普通构建无需 Node.js，继续使用原始教学中心和默认资产清单。两种构建共用 APK 输出路径。
+
+安装 Python Playwright 和 Chromium 后可运行 `python portal/tests/browser_android_wan.py`。测试直接读取打包后的资源，检查窄屏阅读、计算结果和工作台交接。设置 `WAN_APK` 可指定其他 APK 路径。系统栏、手势返回和 WebView 版本兼容性仍需在 Android 设备上验证。
+
 **离线设计**：WebViewAssetLoader 从 APK 加载 HTTPS 同源离线静态资源；应用 Manifest 不声明 INTERNET 权限，不运行服务器。外部论文链接仅在用户点击后交给系统浏览器。WebView 禁止文件访问、上传与下载，不暴露 JavaScriptInterface。课程页通过 `android_teaching_mode.js` 隐藏桌面的导出/导入控件并优化移动端布局。
 
 **资产策略**：由 [显式审核清单](teaching-assets.txt) 精确选择离线 HTML/JS/CSS 资源；`node tests/android_asset_manifest_contracts.js` 检查直接网页依赖，APK CI 校验真实 APK assets 与清单完全一致，不允许根目录通配收集。Python 服务、模型权重等不进入 APK。

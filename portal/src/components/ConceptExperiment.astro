@@ -87,7 +87,7 @@ const courses = scenario?.courses.map(id => catalog.courses.find(course => cours
           const route = snapshots.route(core, snapshot);
           if (!restored.restored || route !== 'learn.html') throw Error('不可编辑的实验');
           sessionStorage.setItem(snapshots.HANDOFF_KEY, JSON.stringify(snapshot));
-          location.assign('/' + route + '?portal=edit-graph');
+          location.assign((this.dataset.workbench || '/') + route + '?portal=edit-graph');
         } catch {
           status.textContent = '未能打开工作台。当前结果仍显示在上方。';
         }
