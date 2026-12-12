@@ -22,7 +22,9 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 
 研究依据为 [FFNDS 学习树 d35f764](https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。
 
-从上篇的调制输出进入[改一个位置，为什么整行权重都变了？](http://127.0.0.1:8765/portal/dist/questions/wan-self-attention/)。[第四讲推导](https://github.com/Qesire/FFNDS/blob/e0fe187462d3e4600a1934cd1b1aeb7ba9c968b0/research/learning_tree/04_SELF_ATTENTION.md)对应 G13–G15。实验只替换 51 节点预设的输入，保留门控与残差旁路。改动后的图可在工作台复跑。三维 RoPE 面板用 128 维头配置逐轴展示频率，合成前向图用单头六通道。下一处从 G16/G17 的 LN3 与文本交叉注意力继续。
+从上篇的调制输出进入[改一个位置，为什么整行权重都变了？](http://127.0.0.1:8765/portal/dist/questions/wan-self-attention/)。[第四讲推导](https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md)对应 G13–G15。选择观察位置、改动位置和通道后，图 01–08 将同一次输入干预从 LN1 跟到门控写回。图 03 独立比较两头共用与分头计算的分母。图 04 的扩展说明另用 128 维头展示真实频率。图 08 既可运行三位置反例，也可合并当前查询下的两个相邻键。
+
+主图沿用单头六通道的 51 节点预设。关闭 RoPE 会把两处旋转换成恒等缩放，门控对照则调整 e2 输入。两侧前向保持相同设置。读出分解的顺序只改变解释。末尾可以逐点复核 51 个节点，或把带有当前干预和对照的计算图交给工作台。[独立 NumPy 复算](https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/check_portal_attention.py)从种子生成数值。
 
 在仓库根目录运行以下测试。最后一项需要 CPU 版 PyTorch 或等效环境。
 

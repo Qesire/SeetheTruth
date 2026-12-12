@@ -1,236 +1,93 @@
 ---
 import { portalPath } from '../lib/catalog.js';
+import '../styles/wan-attention.css';
 const indices = Array.from({length: 8}, (_, i) => i);
 ---
 <wan-attention data-runtime={portalPath('runtime/micro-graph.js')}>
-  <p data-state role="status">正在复跑自注意力计算图…</p>
-  <div data-ready hidden>
-    <div class="tools">
-      <label>观察位置 i
-        <select data-query>{indices.map(i => <option value={i}>{i}</option>)}</select>
-      </label>
-      <label>改动范围
-        <select data-mode>
-          <option value="channel">通道 0</option>
-          <option value="row">整行平移</option>
-        </select>
-      </label>
-      <label>加上
-        <select data-offset>
-          <option value="2">+2</option><option value="1">+1</option>
-          <option value="0">0</option><option value="-2">−2</option>
-        </select>
-      </label>
-      <button type="button" data-reset>恢复示例</button>
+  <p data-state role="status">正在复跑首层自注意力…</p>
+  <div class="wa-tools" data-ready hidden>
+    <label>观察 i<select data-query>{indices.map(i => <option value={i}>{i}</option>)}</select></label>
+    <label>改动 j<select data-source>{indices.map(i => <option value={i} selected={i===2}>{i}</option>)}</select></label>
+    <label>输入<select data-mode>
+      <option value="channel">通道 0</option><option value="row">整行平移</option>
+    </select></label>
+    <label>加上<select data-offset>
+      <option value="2">+2</option><option value="1">+1</option>
+      <option value="0">0</option><option value="-2">−2</option>
+    </select></label>
+    <label>读出 d<select data-channel>{indices.slice(0,6).map(i => <option value={i} selected={i===2}>{i}</option>)}</select></label>
+    <button type="button" data-reset>恢复示例</button>
+    <small data-conditions hidden></small>
+  </div>
+  <div class="wa-overview wa-pane">
+    <div class="wa-legend">
+      <span>点格子选择改动位置</span><span><b>蓝线</b> 原权重　<em>红线</em> 新权重</span>
     </div>
-    <div class="legend">
-      <span>点格子改位置 j</span>
-      <span><b>蓝线</b> 原权重　<em>红线</em> 新权重</span>
-    </div>
-    <div class="frames">
+    <div class="wa-frames">
       {[0,1].map(f => (
         <section>
           <h3>潜视频帧 f = {f}</h3>
-          <div class="grid">
+          <div class="wa-grid">
             {indices.slice(4*f,4*f+4).map(j => (
               <button data-key={j} type="button">
                 <span><b>{j}</b> <small data-role></small></span>
-                <span class="bars" aria-hidden="true"><i></i><i></i></span>
-                <span class="pair"><small data-old></small><strong data-new></strong></span>
+                <span class="wa-bars" aria-hidden="true"><i></i><i></i></span>
+                <span class="wa-pair"><small data-old></small><strong data-new></strong></span>
               </button>
             ))}
           </div>
         </section>
       ))}
     </div>
-    <div class="report" aria-live="polite">
-      <strong data-count></strong>
-      <p data-note></p>
+    <div class="wa-report" aria-live="polite"><strong data-count></strong><p data-note></p></div>
+    <nav aria-label="实验段落">
+      <a href="#input">输入</a><a href="#projection">投影</a><a href="#heads">拆头</a>
+      <a href="#rotation">旋转</a><a href="#softmax">权重</a><a href="#readout">读出</a>
+      <a href="#write">写回</a><a href="#research">合并</a>
+    </nav>
+  </div>
+  <div class="wa-overview wa-pane">
+    <h3>变化从哪一步传到其他位置？</h3>
+    <p class="wa-caption">每列是一个位置，竖框标出观察位置 i。数字表示该位置有几项发生变化，圆点表示没有。分数与权重按查询行统计，其余各行按通道统计。点左侧名称跳到推导。</p>
+    <div data-spread></div>
+  </div>
+  <slot />
+  <details class="course" data-inspect>
+    <summary>复查 51 个节点中的任一张量</summary>
+    <div class="wa-pane">
+      <div class="wa-options">
+        <label>计算节点<select data-node-id></select></label>
+        <label>显示<select data-tensor-mode>
+          <option value="delta">新值减原值</option><option value="before">原值</option><option value="after">新值</option>
+        </select></label>
+      </div>
+      <div data-tensor></div>
+      <p class="wa-caption">蓝色为正，朱色为负。所选坐标由原引擎复跑核对。target 与 loss 仅用于教学图的误差检查，视频残差输出为 after_self。</p>
     </div>
-    <div class="reading">
-      <span data-index></span>
-      <label>读出通道
-        <select data-channel>{indices.slice(0,6).map(i => <option value={i} selected={i === 2}>{i}</option>)}</select>
-      </label>
-    </div>
-    <table>
-      <thead><tr><th>当前边 i → j</th><th>原值</th><th>新值</th></tr></thead>
-      <tbody>
-        {['分数 sᵢⱼ', '权重 pᵢⱼ', '内容 Vⱼ'].map(name =>
-          <tr><th scope="row">{name}</th><td></td><td></td></tr>)}
-      </tbody>
-    </table>
-    <div class="terms">
-      {['重分配旧内容', '读入内容变化', '读出总变化'].map((name, idx) => (
-        <div><span>{name}</span><strong data-term={idx}></strong></div>
-      ))}
-    </div>
-    <p data-write></p>
-    <details class="course">
-      <summary>查看全部位置的分数与权重</summary>
-      <table class="all">
-        <thead><tr><th>位置</th><th>原分数</th><th>新分数</th><th>原权重</th><th>新权重</th></tr></thead>
-        <tbody>{indices.map(j => <tr><th scope="row">{j}</th><td></td><td></td><td></td><td></td></tr>)}</tbody>
-      </table>
-    </details>
-    <p class="foot">合成计算图 · 8 个位置，单头 6 通道。计数阈值为绝对差大于 10⁻¹⁰，分解使用舍入前的值。</p>
+  </details>
+  <div class="wa-end">
     <button type="button" data-edit>在工作台打开改动后的图</button>
+    <span data-transfer role="status"></span>
   </div>
 </wan-attention>
-
 <script>
-  import { baseline, intervene, compare, editableSnapshot } from '../lib/wan-self-attention.js';
-  const fixed = (x, digits = 4) => (Math.abs(x) < .5 * 10 ** -digits ? 0 : x).toFixed(digits);
-  const signed = x => (x >= .000005 ? '+' : '') + fixed(x, 5);
-  const pct = p => fixed(100 * p, 2) + '%';
-
+  import { mountLesson } from '../lib/wan-lesson.js';
   class WanAttention extends HTMLElement {
     async connectedCallback() {
       this.events?.abort();
       this.events = new AbortController();
       const { signal } = this.events;
-      const find = name => this.querySelector('[data-' + name + ']');
-      const state = find('state');
-      const panel = find('ready');
-      panel.hidden = true;
       try {
-        const {core, snapshots, graphLayout} = await import(/* @vite-ignore */ this.dataset.runtime);
-        if (signal.aborted) return;
-        const original = baseline(core);
-        const cells = [...this.querySelectorAll('button[data-key]')];
-        const rows = [...this.querySelectorAll('tbody tr')];
-        let j = 2, accepted;
-        const draw = (rerun = false) => {
-          const i = Number(find('query').value), d = Number(find('channel').value);
-          const amount = Number(find('offset').value), mode = find('mode').value;
-          state.hidden = true;
-          try {
-            if (rerun) accepted = intervene(core, original, j, mode, amount);
-            const result = compare(original, accepted, i, d);
-            const {a, b, scoresChanged, weightsChanged} = result;
-            const scale = Math.max(...a.prob, ...b.prob);
-            cells.forEach((cell, n) => {
-              const role = n === i && n === j ? 'i = j' : n === i ? '观察 i' : n === j ? '改动 j' : '';
-              cell.dataset.observer = String(i === n);
-              cell.setAttribute('aria-pressed', String(j === n));
-              cell.setAttribute('aria-label', '位置 ' + n + '，' + role + '，权重从 ' + pct(a.prob[n]) + ' 到 ' + pct(b.prob[n]));
-              cell.querySelector('[data-role]').textContent = role;
-              cell.querySelector('[data-old]').textContent = pct(a.prob[n]);
-              cell.querySelector('[data-new]').textContent = pct(b.prob[n]);
-              cell.querySelectorAll('i').forEach((bar, side) => {
-                bar.style.width = 100 * (side ? b : a).prob[n] / scale + '%';
-              });
-              const detail = [fixed(a.logits[n],3), fixed(b.logits[n],3), pct(a.prob[n]), pct(b.prob[n])];
-              detail.forEach((v, col) => rows[n+3].cells[col+1].textContent = v);
-            });
-            find('count').textContent = '第 ' + i + ' 行有 ' + scoresChanged + ' 个分数、' + weightsChanged + ' 个权重发生变化。';
-            const Z = 1 + a.prob[j] * Math.expm1(b.logits[j] - a.logits[j]);
-            find('note').textContent = !amount ? '偏移为零，两次使用相同的输入值。'
-              : mode === 'row' ? 'LayerNorm 消去了共同偏移。选 i = j 可看到原始偏移沿残差旁路写回。'
-              : i === j ? '现在查询也变了。它会和所有键重新计算点积。'
-              : '查询保持原值。位置 ' + j + ' 的分数使 Softmax 分母变为原来的 ' +
-                fixed(Z, 5) + ' 倍，其余七个权重都变为原来的 ' + fixed(1 / Z, 5) + ' 倍。';
-            find('index').textContent = '位置 ' + i + ' 读取位置 ' + j;
-            for (const [n, key] of ['logits','prob','value'].entries()) {
-              rows[n].cells[1].textContent = fixed(a[key][j]);
-              rows[n].cells[2].textContent = fixed(b[key][j]);
-            }
-            [result.weightTerm, result.valueTerm, result.contextDelta].forEach((x,n) => {
-              find('term="' + n + '"').textContent = signed(x);
-            });
-            find('write').textContent = '输出投影混合 6 个通道后，通道 ' + d + ' 的门控分支变化为 ' +
-              signed(result.write) + '，加上旁路变化 ' + signed(b.input - a.input) +
-              '，残差总变化为 ' + signed(result.residualDelta) + '。';
-            panel.hidden = false;
-          } catch {
-            accepted = undefined;
-            panel.hidden = true;
-            state.hidden = false;
-            state.textContent = '本次计算未通过差分校验，请重新加载。';
-          }
-        };
-        cells.forEach((btn, n) => btn.addEventListener('click', () => { j = n; draw(true); }, {signal}));
-        this.addEventListener('change', event => {
-          draw(event.target === find('mode') || event.target === find('offset'));
-        }, {signal});
-        find('reset').addEventListener('click', () => {
-          j = 2;
-          for (const [name, value] of Object.entries({query:'0',mode:'channel',offset:'2',channel:'2'})) find(name).value = value;
-          draw(true);
-        }, {signal});
-        find('edit').addEventListener('click', () => {
-          if (!accepted) return;
-          try {
-            const snapshot = editableSnapshot(core, snapshots, graphLayout, accepted);
-            const route = snapshots.route(core, snapshot);
-            if (!snapshots.restore(core, snapshot).restored || route !== 'learn.html') throw Error();
-            sessionStorage.setItem(snapshots.HANDOFF_KEY, JSON.stringify(snapshot));
-            location.assign('/' + route + '?portal=edit-graph');
-          } catch {
-            state.hidden = false;
-            state.textContent = '工作台交接失败，当前结果仍可查阅。';
-          }
-        }, {signal});
-        draw(true);
-      } catch {
-        if (!signal.aborted) state.textContent = '计算图加载失败，请重新加载页面。';
+        const runtime = await import(/* @vite-ignore */ this.dataset.runtime);
+        if (!signal.aborted) mountLesson(this, runtime, signal);
+      } catch (error) {
+        if (!signal.aborted) {
+          this.querySelector('[data-state]').textContent = '实验载入失败，请重新加载。推导仍可阅读。';
+          console.error(error);
+        }
       }
     }
     disconnectedCallback() { this.events?.abort(); }
   }
   customElements.define('wan-attention', WanAttention);
 </script>
-<style>
-  wan-attention { display: block; font: .91rem/1.65 var(--font-ui); font-variant-numeric: tabular-nums; }
-  .tools,.reading,.legend { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .95rem; }
-  .tools label { display: grid; gap: .18rem; font-weight: 600; font-size: .8rem; }
-  .tools { align-items: end; border-block: 1px dashed var(--rule); padding: .75rem 0; }
-  .tools button { margin-left: auto; }
-  .tools select,.tools button,.reading select { border-radius: 5px; min-height: 40px; }
-  .legend,.reading { justify-content: space-between; margin: .8rem 0 .5rem; font-size: .85rem; }
-  .legend b { color: var(--pen-blue); }
-  .legend em { color: var(--pen-red); }
-  .frames,.grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.15rem; }
-  h3 { font: 600 .83rem var(--font-ui); color: var(--ink-2); margin-bottom: .5rem; }
-  .grid { gap: .38rem; }
-  .grid button { font-size: .9rem; background: var(--paper-sheet); padding: .48rem .6rem; border: 1px solid var(--rule); border-radius: 6px; text-align: left; font-variant-numeric: tabular-nums; }
-  .grid button:hover { border-color: var(--ink); }
-  .grid [data-observer="true"] { background: var(--highlight-blue); }
-  .grid [aria-pressed="true"] { background: var(--highlight-red); box-shadow: inset 0 0 0 1px var(--pen-red); border-color:var(--pen-red); }
-  .grid button > span:not(.bars) { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
-  .bars { display: grid; gap: 3px; margin: .45rem 0; }
-  .bars i { height: 5px; border-radius: 2px; background:var(--pen-blue); }
-  .bars i:last-child { background:var(--pen-red); }
-  .grid small { font-size: .78rem; }
-  .pair small { color:var(--pen-blue); }
-  .pair strong { color:var(--pen-red); }
-  .report { border-left: 3px solid var(--pen-red); margin: 1rem 0; padding-left: .8rem; }
-  .report p { margin: .2rem 0; color: var(--ink-2); }
-  th,td { padding: .38rem .5rem; font-size: .87rem; }
-  th:not(:first-child),td { text-align: right; }
-  .terms { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); margin-top: .95rem; }
-  .terms div { padding: .55rem .65rem; background: var(--paper-2); border-right: 2px solid var(--paper-sheet); }
-  .terms div:last-child { background: var(--highlight-green); border: none; }
-  .terms span,.foot { font-size: .8rem; color:var(--ink-2); }
-  .terms strong { display: block; font-size: 1.07rem; }
-  @media(max-width:650px) {
-    .tools { gap: .4rem .55rem; }
-    .tools select,.tools button { font-size: .77rem; padding-left: .45rem; }
-    .grid { gap: .26rem; }
-    .frames { gap: .6rem; }
-    .grid button { padding: .32rem .38rem; }
-    .pair { flex-direction: column; }
-    .pair strong,.grid button { font-size: .79rem; }
-    .grid small { font-size: .72rem; }
-    .terms div { padding: .35rem .3rem; }
-    .terms span { font-size: .72rem; }
-    .terms strong { font-size: .86rem; }
-    .all td,.all th { padding: .28rem .1rem; font-size: .74rem; }
-  }
-  @media(max-width:400px) {
-    .frames { grid-template-columns: minmax(0,1fr); }
-    .pair { flex-direction: row; }
-    .tools button { margin-left: 0; }
-    .terms strong { font-size: .79rem; }
-  }
-</style>

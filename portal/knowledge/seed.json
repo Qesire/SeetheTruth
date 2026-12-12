@@ -777,7 +777,7 @@
       "id": "question:wan-self-attention",
       "type": "question",
       "title": "改一个位置，为什么整行权重都变了？",
-      "summary": "沿 Wan 首层自注意力跟踪一次局部改动，把读出变化分成权重重分配与内容更新，再查它怎样写回残差。",
+      "summary": "给一个位置的一个通道加 2，沿 Wan 首层追踪这次改动。为什么注意力读出增加，写回的残差却减少了？",
       "tracks": [
         "video",
         "efficient"
@@ -786,7 +786,7 @@
       "prediction": "只改变一个位置时，其他查询行中未改键的权重保持相对比例。被改位置的查询也可能变化。",
       "test": "在相同权重与网格下分别修改单通道和整行，核对分数、归一化权重、读出和门控写回。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/e0fe187462d3e4600a1934cd1b1aeb7ba9c968b0/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     }
   ],
@@ -1148,7 +1148,7 @@
       "reason": "从时间调制后的首层输入开始，沿 QKV 继续追踪跨位置读取。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/e0fe187462d3e4600a1934cd1b1aeb7ba9c968b0/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
