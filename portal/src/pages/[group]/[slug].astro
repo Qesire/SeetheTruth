@@ -1,5 +1,7 @@
 ---
 import Portal from '../../layouts/Portal.astro';
+import H3Input from '../../notes/h3-input-loop.mdx';
+import H3Stream from '../../notes/h3-single-stream.mdx';
 import WanCrossAttention from '../../notes/wan-cross-attention.mdx';
 import WanSelfAttention from '../../notes/wan-self-attention.mdx';
 import WanInformationFlow from '../../notes/wan-information-flow.mdx';
@@ -19,6 +21,8 @@ export function getStaticPaths() {
 const { item } = Astro.props;
 const edges = related(item.id);
 const notes = {
+  'question:h3-input-loop': H3Input,
+  'question:h3-single-stream': H3Stream,
   'question:wan-information-flow': WanInformationFlow,
   'question:wan-self-attention': WanSelfAttention,
   'question:wan-cross-attention': WanCrossAttention,
@@ -30,11 +34,11 @@ const notes = {
 };
 const Note = notes[item.id];
 const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
-const isWanTopic = item.id === 'question:wan-information-flow' || item.id === 'question:wan-self-attention' || item.id === 'question:wan-cross-attention';
-const groupLink = isMultimodalTopic || isWanTopic ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
+const isVideoLesson = ['wan-information-flow', 'wan-self-attention', 'wan-cross-attention', 'h3-input-loop', 'h3-single-stream'].includes(item.slug);
+const groupLink = isMultimodalTopic || isVideoLesson ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>
-  <article class:list={['reader', { 'wan-note': isWanTopic }]}>
+  <article class:list={['reader', { 'wan-note': isVideoLesson }]}>
     <header class="intro">
       <a class="kicker" href={portalPath(groupLink)}>{groups[item.group]}</a>
       {item.type === 'paper' && <span class="kicker"> / {item.stage === 'seed' ? '计划 ' : ''}{item.targetLevel}</span>}

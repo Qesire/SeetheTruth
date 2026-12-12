@@ -776,8 +776,8 @@
     {
       "id": "question:wan-self-attention",
       "type": "question",
-      "title": "改一个位置，为什么整行权重都变了？",
-      "summary": "给一个位置的一个通道加 2，沿 Wan 首层追踪这次改动。为什么注意力读出增加，写回的残差却减少了？",
+      "title": "车向右开，前后两帧怎样交换信息？",
+      "summary": "第四讲 · 把前后两帧叠在一起，沿同一坐标看和跟着车身看，会找到两种不同的联系。自注意力怎样把它们写进视频？",
       "tracks": [
         "video",
         "efficient"
@@ -786,14 +786,14 @@
       "prediction": "只改变一个位置时，其他查询行中未改键的权重保持相对比例。被改位置的查询也可能变化。",
       "test": "在相同权重与网格下分别修改单通道和整行，核对分数、归一化权重、读出和门控写回。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
       "id": "question:wan-cross-attention",
       "type": "question",
-      "title": "提示词没变，为什么同一块背景读到了不同的文字？",
-      "summary": "第五讲 · 继续追踪位置 0 的通道 2。视频给出了新查询，文字保留了旧键和值。只缓存文字，能少做多少计算？",
+      "title": "同一张首帧，固定镜头和跟拍从哪里分开？",
+      "summary": "第五讲 · 固定相机时，红车向右，路灯留在原地。镜头跟着车移动时，路灯反而向左。拍摄要求在何处进入视频？",
       "tracks": [
         "video",
         "efficient"
@@ -802,7 +802,39 @@
       "prediction": "在相同专家与层中固定上下文，视频干预可改变读出，同时保持文本键值不变。",
       "test": "在第一个 Block 配对修改视频与文本，复算 G17 并比较两种缓存的投影误差。",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05_CROSS_ATTENTION.md"
+      ]
+    },
+    {
+      "id": "question:h3-input-loop",
+      "type": "question",
+      "title": "MiniMax H3 · 给一张首帧，画面和声音怎样一起生成？",
+      "summary": "H3 输入与采样 · 车头经过路灯时要响一声喇叭。输入只有一张照片和一句话，画面和声音怎样在生成中保持联系？",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "改变本步音频预测，画面最早可在下一步经音频状态受到影响。",
+      "test": "固定本步视频预测和初始状态，仅替换音频写回，核对下一次视频速度。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+      ]
+    },
+    {
+      "id": "question:h3-single-stream",
+      "type": "question",
+      "title": "MiniMax H3 · 一声喇叭怎样与画面中的动作对上？",
+      "summary": "H3 单流主干 · 画面和声音读同一组候选，文字行也在更新。沿着一次鸣笛，区分直接读取、跨层传递与采样后的影响。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "对同一联合查询，移除有正权重的视频候选并重新归一化，保留的音频候选将分到更多权重。",
+      "test": "保留全部音频连接，比较视频候选裁剪前后的分配，再隔离经文字行传递的影响。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
       ]
     }
   ],
@@ -1164,7 +1196,7 @@
       "reason": "从时间调制后的首层输入开始，沿 QKV 继续追踪跨位置读取。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
@@ -1174,7 +1206,7 @@
       "reason": "同一二维旋转的相对角关系，在视频中沿三个坐标轴分别使用。",
       "scope": "conceptual",
       "sources": [
-        "https://arxiv.org/abs/2104.09864"
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
@@ -1184,7 +1216,7 @@
       "reason": "相同的 Softmax 加权和可以按键分块归约，保留当前最大值与归一化统计量。",
       "scope": "conceptual",
       "sources": [
-        "https://arxiv.org/abs/2205.14135"
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/04_SELF_ATTENTION.md"
       ]
     },
     {
@@ -1194,7 +1226,7 @@
       "reason": "第五讲接着第四讲的门控残差，追踪同一个视频位置如何改写文本分配。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05_CROSS_ATTENTION.md"
       ]
     },
     {
@@ -1204,7 +1236,57 @@
       "reason": "区分精确复用文本表与跨步保留旧响应，比较两类候选的写回误差。",
       "scope": "conceptual",
       "sources": [
-        "https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md"
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05_CROSS_ATTENTION.md"
+      ]
+    },
+    {
+      "from": "question:h3-input-loop",
+      "to": "question:wan-information-flow",
+      "type": "extends",
+      "reason": "Wan 只更新视频。H3 在同一次前向读两份目标状态，分别写回画面和声音。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+      ]
+    },
+    {
+      "from": "question:h3-input-loop",
+      "to": "question:wan-cross-attention",
+      "type": "extends",
+      "reason": "从同一张首帧开始，比较两种模型怎样把文字和画面送进主干。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+      ]
+    },
+    {
+      "from": "question:h3-single-stream",
+      "to": "question:h3-input-loop",
+      "type": "extends",
+      "reason": "先分清哪些行是条件，哪些行会由采样器写回，再跟踪一次联合读取。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+      ]
+    },
+    {
+      "from": "question:h3-single-stream",
+      "to": "question:wan-cross-attention",
+      "type": "extends",
+      "reason": "Wan 的文本表只供读取。H3 的文字隐藏行还能接收当前视频的信息。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+      ]
+    },
+    {
+      "from": "question:h3-single-stream",
+      "to": "question:multimodal-diffusion-blocks",
+      "type": "extends",
+      "reason": "把联合读取对应到时空坐标、候选范围与实际执行。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree/05B_H3_SINGLE_STREAM.md"
       ]
     }
   ]

@@ -1,0 +1,125 @@
+---
+import { sources, moments, compareReach, states, explanations } from '../lib/wan-h3-compare.js';
+
+const models = [
+  { id: 'wan', name: 'Wan 2.2', rows: ['video', 'text'] },
+  { id: 'h3', name: 'MiniMax-H3', rows: ['video', 'text', 'audio'] },
+];
+const labels = { video: '视频', text: '文字', audio: '音频' };
+const initial = compareReach('video');
+const h3 = 'https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/';
+---
+<wan-h3-compare>
+  <figure>
+    <figcaption>只改一行，影响能传到哪里？</figcaption>
+    <p>在本步主干入口改动一行特征，观察其他位置。下一步恢复原条件，保留采样结果。</p>
+    <div class="choices" role="group" aria-label="选择改动的隐藏行">
+      {sources.map(s =>
+        <button type="button" data-edit-row={s.id} aria-pressed={s.id==='video'}>改{s.label}</button>
+      )}
+    </div>
+    <div class="paths" role="region" aria-label="按模型比较可达路径" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th colspan="2" scope="colgroup">观察其他行</th>
+            {moments.map(m =>
+              <th scope="col">
+                <button type="button" data-moment={m.id} aria-pressed={m.id==='layer'}>{m.label}</button>
+              </th>
+            )}
+          </tr>
+        </thead>
+        {models.map(model =>
+          <tbody data-model={model.id}>
+            {model.rows.map((row, index) =>
+              <tr data-observe-row={row}>
+                {index===0 && <th scope="rowgroup" rowspan={model.rows.length}>{model.name}</th>}
+                <th scope="row">{labels[row]}</th>
+                {moments.map(({id}, m) =>
+                  <td data-location={id} data-current={id==='layer' ? 'yes' : 'no'}
+                    data-reach={initial[model.id][row][m]}>
+                    <span>{states[initial[model.id][row][m]]}</span>
+                  </td>
+                )}
+              </tr>
+            )}
+          </tbody>
+        )}
+      </table>
+    </div>
+    <small>点列标题查看原因。蓝色标出主干首次自注意力能直接读到的变化，绿色标出后续可达的位置。</small>
+    <p class="answer" role="status" data-reading>{explanations.video.layer}</p>
+    <details>
+      <summary>这张图能说明什么？</summary>
+      <p>图中沿源码追踪信息能走的路径。一次读取究竟影响多大，还取决于权重、内容和门控。这里比较
+        <a href="https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L235-L256">Wan2.2 I2V A14B</a>
+        与 <a href={h3+'models/transformers/transformer_minimax_h3.py#L161-L212'}>H3 单请求、无掩码的联合注意力</a>。</p>
+      <p>视频与音频选待生成位置。文字行取条件映射完成后的纯文字位置。H3 的文字隐藏行可在层间更新，下一步会用原提示词表示重新打包。<a href={h3+'modular_pipelines/minimax_h3/denoise.py#L223-L241'}>采样器只更新目标音视频行</a>。</p>
+    </details>
+  </figure>
+</wan-h3-compare>
+
+<script>
+  import { compareReach, states, explanations } from '../lib/wan-h3-compare.js';
+
+  class WanH3Compare extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const pick = kind => this.querySelector('['+kind+'][aria-pressed="true"]').getAttribute(kind);
+      this.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const kind = button.hasAttribute('data-edit-row') ? 'data-edit-row' : 'data-moment';
+        for (const item of this.querySelectorAll('['+kind+']')) {
+          item.setAttribute('aria-pressed', String(item===button));
+        }
+        const source = pick('data-edit-row');
+        const moment = pick('data-moment');
+        const reach = compareReach(source);
+        for (const row of this.querySelectorAll('[data-observe-row]')) {
+          const model = row.closest('tbody').dataset.model;
+          const line = reach[model][row.dataset.observeRow];
+          row.querySelectorAll('td').forEach((cell, i) => {
+            cell.dataset.current = cell.dataset.location===moment ? 'yes' : 'no';
+            cell.dataset.reach = line[i];
+            cell.querySelector('span').textContent = states[line[i]];
+          });
+        }
+        this.querySelector('[data-reading]').textContent = explanations[source][moment];
+      }, {signal:this.events.signal});
+    }
+
+    disconnectedCallback() { this.events?.abort(); }
+  }
+  customElements.define('wan-h3-compare', WanH3Compare);
+</script>
+
+<style>
+  wan-h3-compare { display:block; font: .93rem/1.65 var(--font-ui); }
+  figure { padding: 1.1rem 0; margin: 1.5rem 0; border-block: 1px solid var(--rule); }
+  figcaption { font-weight: 700; font-size: 1.03rem; }
+  p { margin: .45rem 0; }
+  .choices { display: flex; flex-wrap: wrap; gap: .5rem; margin: .9rem 0; }
+  button { min-height: 2.45rem; padding: .32rem .87rem; }
+  .choices [aria-pressed="true"] { background: var(--pen-blue); border-color: var(--pen-blue); color: white; }
+  .paths { overflow-x: auto; }
+  table { min-width: 35rem; table-layout: fixed; font: inherit; font-size: .85rem; }
+  th, td { text-align:center; padding: .32rem .15rem; vertical-align: middle; background: transparent; }
+  th[scope="rowgroup"] { width: 14%; text-align: left; font-weight: 700; }
+  th[scope="row"] { width: 10%; }
+  th[scope="colgroup"] { width: 28%; text-align: left; }
+  th button { width: 100%; border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--pen-blue); }
+  th button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -3px var(--pen-amber); background: var(--paper-2); }
+  td[data-current="yes"] { background:var(--paper-2); }
+  td span { display:block; padding:.28rem .1rem; color:var(--ink-2); }
+  td[data-reach="direct"] span { color: var(--pen-blue); background: var(--highlight-blue); font-weight:700; }
+  td:is([data-reach="history"], [data-reach="residual"], [data-reach="cross"]) span {
+    color: #275337; background: var(--highlight-green); font-weight:600;
+  }
+  small { display: block; margin-top: .65rem; line-height: 1.6; }
+  .answer { padding: .3rem 0 .3rem .8rem; border-left: 3px solid var(--pen-amber); margin: 1rem 0; }
+  details { font-size:.85rem; color:var(--ink-2); }
+  summary { cursor:pointer; color:var(--pen-blue); }
+</style>

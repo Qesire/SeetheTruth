@@ -1,0 +1,75 @@
+---
+import '../styles/wan-story.css';
+
+// Hold global modulation fixed. Group only valid rows within the same request.
+// In H3 these are groups by source, not its projector's numeric modality labels.
+const views = [
+  { label: 'Wan · 交叉注意力', keys: ['外部文字'], reads: ['视频'], kind: 'cross',
+    caption: '视频带着自己的查询来读文字。文字提供键和值，这次读取只把结果交给视频。' },
+  { label: '混元 · 双流', keys: ['视频','文字'], kind: 'dual',
+    caption: '两组行各用一套投影。视频和文字的键值放在一起，两边的查询都能读取。' },
+  { label: '混元 · 单流', keys: ['视频','文字'], kind: 'single',
+    caption: '现在两边使用同一套投影。每个查询仍能读到视频和文字。' },
+  { label: 'H3 · 单流', keys: ['图文','首帧','音频','视频'], kind: 'single',
+    caption: '四组来源进入共享主干。文字、首帧也能接收本层读出。走到采样器时，只有目标音频和视频继续更新。' },
+];
+const pairs = [
+  ['混元的双流和单流',1,2,'试着沿“视频”找到对面的“文字”。这条路在双流阶段就已接通。'],
+  ['Wan 和混元双流',0,1,'同样把文字和视频分开投影，混元还让文字来读视频。Wan 这一次交叉注意力中只有视频发出查询。'],
+  ['混元单流和 H3',2,3,'两边主干都使用共享投影。H3 的声音可以直接读取视频，还能读到首帧和图文条件。'],
+];
+const level = (i,n) => 90 + (i-(n-1)/2)*39;
+---
+<stream-reading class="ws-figure">
+  <strong>文字从哪一层开始读到视频？</strong>
+  <div class="ws-picks" role="group" aria-label="选择并排查看的结构">
+    {pairs.map(([title,left,right,note],i)=>
+      <button type="button" data-pair={left+','+right} data-note={note} aria-pressed={String(i===0)}>{title}</button>)}
+  </div>
+  <small>从左往右读。左边列出提供键和值的来源，右边是接收本次读出的行。连线表示可读取。</small>
+  <div class="sr-models">
+    {views.map(({label,keys,reads=keys,kind,caption},m)=>
+      <div data-view={m} hidden={m===0 || m===3}>
+        <b>{label}</b>
+        <div class="sr-weights">{kind==='single'?'共用一套 Q、K、V 投影':kind==='dual'?'两套 Q、K、V 投影':'视频投影出 Q，文字投影出 K、V'}</div>
+        <svg viewBox="0 0 302 180" aria-hidden="true">
+          {keys.map((_,i)=>reads.map((_,j)=>
+            <path d={`M79 ${level(i,keys.length)} C147 ${level(i,keys.length)} 155 ${level(j,reads.length)} 223 ${level(j,reads.length)}`}
+              stroke={i===0?'#2e6091':'#aa8d62'} stroke-width="1.7" fill="none" opacity=".87" />))}
+          {[keys,reads].map((items,side)=>items.map((item,j)=>
+            <g transform={`translate(${side?223:3} ${level(j,items.length)})`}>
+              <rect x="0" y="-14.5" width="76" height="29" rx="5" fill="var(--paper-2)"/>
+              <text x="38" y="5" font-size="14" text-anchor="middle" fill="var(--ink)">{item}</text>
+              {side===1 && <path d="M-7 -4L0 0L-7 4Z" fill="var(--ink-2)"/>}
+            </g>))}
+        </svg>
+        <small>{caption}</small>
+      </div>
+    )}
+  </div>
+  <p aria-live="polite">{pairs[0][3]}</p>
+  <small>图中只画注意力读取，省略原有残差和全局调制。混元采用原版 HunyuanVideo 13B 的有效图文行，H3 采用单请求全注意力，按输入来源分组。</small>
+</stream-reading>
+<script>
+  class StreamReading extends HTMLElement {
+    connectedCallback() {
+      this.onclick = e => {
+        const pick=e.target.closest('button[data-pair]');
+        if(!pick) return;
+        const pair=pick.dataset.pair.split(',');
+        this.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===pick)));
+        this.querySelectorAll('[data-view]').forEach(v=>v.hidden=!pair.includes(v.dataset.view));
+        this.querySelector('p').textContent=pick.dataset.note;
+      };
+    }
+  }
+  if (!customElements.get('stream-reading')) customElements.define('stream-reading',StreamReading);
+</script>
+<style>
+  .sr-models {display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem; margin:1.2rem 0}
+  .sr-models [hidden] {display:none}
+  .sr-models svg {display:block; width:100%}
+  .sr-models b {color:var(--pen-blue)}
+  .sr-weights {font-size:.86rem}
+  @media (max-width:620px) { .sr-models {grid-template-columns:1fr} }
+</style>

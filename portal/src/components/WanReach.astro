@@ -1,0 +1,64 @@
+---
+import {portalPath} from '../lib/catalog.js';
+import {choices} from '../lib/wan-reach.js';
+import '../styles/wan-story.css';
+const {lesson}=Astro.props;
+const self=lesson==='self';
+---
+<wan-reach class="ws-figure" data-lesson={lesson} data-runtime={portalPath('runtime/micro-graph.js')}>
+  <strong>{self?'一次变化，能走到哪一帧？':'同一处变化，放在哪一步？'}</strong>
+  <div class="ws-picks" role="group" aria-label="选择干预位置">
+    {Object.entries(choices[lesson]).map(([key,[title]])=>
+      <button type="button" data-action={key} aria-pressed="false" disabled>{title}</button>)}
+  </div>
+  <small>每行是一个视频位置。A–D 属于前一潜帧，E–H 属于后一潜帧。{self?'改动 C，按行看它读谁，按列看谁读它。':'视频改动在 C，文本改动在第二行。'}</small>
+  <div data-figure></div>
+  <div class="ws-key"><i class="is-changed"></i>有变化<i></i>保持原值</div>
+  <p aria-live="polite">正在比较两次前向…</p>
+  <small>合成张量实验 · 色块表示是否改变，颜色不表示影响大小。字母标记网格位置，与上方画面中的物体没有指定对应关系。</small>
+</wan-reach>
+<script>
+  import {reader,choices} from '../lib/wan-reach.js';
+  const rowNames='ABCDEFGH';
+  const cell=x=>`<i class="${x?'is-changed':''}"></i>`;
+  const col=(name,flags,key)=>`<div class="ws-one" data-track="${key}"><small>${name}</small>${flags.map(cell).join('')}</div>`;
+  const block=(name,matrix,key)=>`<div class="ws-block" data-track="${key}" style="--n:${matrix[0].length}">
+    <small>${name}</small>${matrix.flat().map(cell).join('')}</div>`;
+  function picture(self,m) {
+    const labels=rowNames.split('').map(l=>`<b>${l}</b>`).join('');
+    const start=self ? block('匹配分数',m.s,'s')+block('读取权重',m.p,'p')
+      :col('查询',m.q,'q')+block('各文本行的权重',m.p,'p');
+    const side=self ? '<small>两幅方阵的列从左到右均为视频 A–H，第三列对应 C。</small>'
+      :`<div class="ws-table">共用的文本表 <span>键 ${m.k.map(cell).join('')}</span><span>值 ${m.v.map(cell).join('')}</span></div>`;
+    return `<div class="ws-masks" aria-hidden="true"><div class="ws-one"><small>位置</small>${labels}</div>${start}${col('读出',m.out,'out')}${col('写回后',m.end,'end')}</div>${side}`;
+  }
+  class WanReach extends HTMLElement {
+    async connectedCallback() {
+      const result=this.querySelector('p');
+      const lab=this.dataset.lesson;
+      const buttons=[...this.querySelectorAll('button')];
+      const panel=this.querySelector('[data-figure]');
+      const failed=e=>{
+        result.textContent='实验未能加载，可继续阅读下方推导。';
+        panel.replaceChildren();
+        console.error(e);
+      };
+      try {
+        const runtime=await import(/* @vite-ignore */ this.dataset.runtime);
+        const run=reader(runtime.core);
+        const show=button=>{
+          try {
+            const action=button.dataset.action;
+            panel.innerHTML=picture(lab==='self',run(lab,action));
+            buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+            result.textContent=choices[lab][action][1];
+            this.dataset.active=action;
+          } catch(e) { failed(e); }
+        };
+        buttons.forEach(b=>{b.disabled=false;b.onclick=()=>show(b);});
+        show(buttons[0]);
+      }catch(e) {failed(e);}
+    }
+  }
+  if(!customElements.get('wan-reach')) customElements.define('wan-reach',WanReach);
+</script>

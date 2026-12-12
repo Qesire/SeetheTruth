@@ -1,7 +1,7 @@
 wan-cross {display:block;--wa-rule:1px dashed var(--rule);--blue:var(--pen-blue);--red:var(--pen-red)}
 wan-cross [hidden],wan-cross:not([data-loaded]) .xc-plot {display:none}
 wan-cross [data-status] {color:var(--red)}
-wan-cross :is(button,input,select,a,h2[id]) {scroll-margin-top:12rem}
+wan-cross :is(button,input,select,a,h3[id]) {scroll-margin-top:12rem}
 wan-cross :is(.xc-controls,.xc-live,.xc-plot) {font:.9rem/1.6 var(--font-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .xc-controls {position:sticky;top:52px;z-index:8;display:grid;grid-template-columns:2fr repeat(6,1fr);gap:6px;align-items:end;background:var(--paper-sheet);padding:8px 0;border-block:var(--wa-rule)}
 .xc-controls label {font-size:.78rem;font-weight:600;min-width:0}

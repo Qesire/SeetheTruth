@@ -22,19 +22,20 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 
 研究依据为 [FFNDS 学习树 d35f764](https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。
 
-从上篇的调制输出进入[改一个位置，为什么整行权重都变了？](http://127.0.0.1:8765/portal/dist/questions/wan-self-attention/)。[第四讲推导](https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md)对应 G13–G15。选择观察位置、改动位置和通道后，图 01–08 将同一次输入干预从 LN1 跟到门控写回。图 03 独立比较两头共用与分头计算的分母。图 04 的扩展说明另用 128 维头展示真实频率。图 08 既可运行三位置反例，也可合并当前查询下的两个相邻键。
+## 从同一辆车看 Wan 和 MiniMax H3
 
-主图沿用单头六通道的 51 节点预设。关闭 RoPE 会把两处旋转换成恒等缩放，门控对照则调整 e2 输入。两侧前向保持相同设置。读出分解的顺序只改变解释。末尾可以逐点复核 51 个节点，或把带有当前干预和对照的计算图交给工作台。[独立 NumPy 复算](https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/check_portal_attention.py)从种子生成数值。
+[第四讲](http://127.0.0.1:8765/portal/dist/questions/wan-self-attention/)里，先选择看原来的位置还是跟着车走，再观察一处改动如何传到另一帧。关掉门控，比较读出和写回。[第五讲](http://127.0.0.1:8765/portal/dist/questions/wan-cross-attention/)切换固定镜头与跟拍，把同一次改动分别放在自注意力前后，最后只换文本。两讲末尾可展开完整计算实验，逐项核对原有前向和干预。
 
-在「视频与扩散生成」打开[提示词没变，为什么同一块背景读到了不同的文字？](http://127.0.0.1:8765/portal/dist/questions/wan-cross-attention/)。[第五讲](https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/05_CROSS_ATTENTION.md)接续 G15 残差，沿 G16 文本交叉注意力算到 G17。默认算例中位置 0 的通道 2 差距缩小，整行距离却略微增加。点图 04 中的格子可追踪各项分数如何越过归一化的分界值。图 05 显示每个通道对距离平方的贡献。图 06 可分别检查缓存文本表和缓存输出的误差。
+让车头经过路灯时响一声喇叭。[H3 的输入和生成循环](http://127.0.0.1:8765/portal/dist/questions/h3-input-loop/)把片中的事件时刻与去噪进度分开。[单流联合读取](http://127.0.0.1:8765/portal/dist/questions/h3-single-stream/)从文字、首帧、音频和视频的共同分配讲起。改动一行，比较 Wan 和 H3 在首次读取、下一层和下一步各能看到什么。
 
-前向来自 89 节点的单头合成图，可交给工作台编辑。图 08 的重复行和四步预算是独立对照，工作台保留实际的四行文本。[独立 NumPy 脚本](https://github.com/Qesire/FFNDS/blob/7ec3ee431b7bea74d8c98877fa660fd20e1fcdd4/research/learning_tree/check_cross_attention.py)验证 128 组输入干预及五种重数。完整版 Android 包的入口和验收命令见 [Android 说明](../android/README.md)。
+[对应讲义、推导与源码位置](https://github.com/Qesire/FFNDS/tree/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/learning_tree)涵盖 04、05、02B、05B。画面示意用于说明动作，合成实验给出特定输入上的结果，路径图按公开实现标出可能的依赖。
 
 在仓库根目录运行以下测试。最后一项需要 CPU 版 PyTorch 或等效环境。
 
 ```sh
 node --test portal/tests/wan-self-attention.test.js
 node --test portal/tests/wan-cross-attention.test.js
+node --test portal/tests/wan-behavior.test.js portal/tests/wan-h3-compare.test.js
 node tests/wan_i2v_cross_attention_contracts.js
 node tests/wan_video_rope3d_contracts.js
 python tests/wan_self_attention_oracle.py

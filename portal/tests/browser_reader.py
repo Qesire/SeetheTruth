@@ -146,6 +146,8 @@ class Reader(unittest.TestCase):
                 self.check_dashboard_and_handoff(page, base)
             self.check_wan_review(page, base, width)
             self.check_wan_self_attention(page, width)
+            if width == 1440:
+                self.check_paired_reading(page, base)
             self.check_multimodal_topic(page, base, width)
             self.assertEqual(errors, [])
         finally:
@@ -205,6 +207,18 @@ class Reader(unittest.TestCase):
     def check_wan_self_attention(self, page, width):
         page.get_by_role("link", name="下一讲的首层自注意力实验").click()
         page.wait_for_url("**/questions/wan-self-attention/")
+        shot = page.locator("wan-shot")
+        shot.get_by_role("button", name="找同一辆车").click()
+        expect(shot).to_have_attribute("data-alternate", "true")
+        reach = page.locator("wan-reach")
+        expect(reach.locator('[data-track="end"] .is-changed')).to_have_count(8)
+        reach.get_by_role("button", name="同时关掉门控").click()
+        expect(reach.locator('[data-track="out"] .is-changed')).to_have_count(8)
+        expect(reach.locator('[data-track="end"] .is-changed')).to_have_count(1)
+        reach.get_by_role("button", name="整行一起平移").click()
+        expect(reach.locator('[data-track="out"] .is-changed')).to_have_count(0)
+        expect(page.locator("wan-attention")).to_be_hidden()
+        page.locator("#lab > summary").click()
         lab = page.locator("wan-attention")
         expect(lab.locator("[data-count]")).to_contain_text("1 个分数、8 个权重")
         expect(lab.locator('[data-key="2"] [data-new]')).to_have_text("14.36%")
@@ -293,7 +307,7 @@ class Reader(unittest.TestCase):
         page.locator("article details").evaluate_all("(items) => items.forEach(item => item.open = true)")
         expect(page.locator(".katex-error")).to_have_count(0)
         self.assertTrue(page.locator(".katex-display").evaluate_all(
-            "(items) => items.length === 10 && items.every(el => el.scrollWidth <= el.clientWidth)"
+            "(items) => items.length === 12 && items.every(el => el.scrollWidth <= el.clientWidth)"
         ))
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
         if width == 1440:
@@ -314,6 +328,48 @@ class Reader(unittest.TestCase):
             page.locator("#studyMode").select_option("numeric")
             page.locator("#run").click()
             self.assertTrue(page.evaluate("SeetheTruthUnifiedWorkbench.inspectAccepted().numericOk"))
+
+    def check_paired_reading(self, page, base):
+        page.goto(base + "/portal/dist/questions/wan-cross-attention/")
+        shot = page.locator("wan-shot")
+        shot.get_by_role("button", name="向右跟拍").click()
+        expect(shot.locator("p")).to_contain_text("路面标线一起向左")
+        reach = page.locator("wan-reach")
+        queries = reach.locator('[data-track="q"] .is-changed')
+        expect(queries).to_have_count(1)
+        reach.locator('[data-action="video"]').click()
+        expect(queries).to_have_count(8)
+        reach.locator('[data-action="text"]').click()
+        expect(queries).to_have_count(0)
+        expect(reach.locator('[data-track="end"] .is-changed')).to_have_count(8)
+        page.get_by_role("link", name="H3 的音视频生成", exact=True).click()
+        clocks = page.locator("h3-clocks")
+        clocks.get_by_role("button", name="较晚经过").click()
+        moment = clocks.locator(".h3-film i").first
+        position = moment.evaluate("el => getComputedStyle(el).left")
+        clocks.get_by_role("slider").press("End")
+        expect(clocks.locator("p")).to_contain_text("到达终点")
+        self.assertEqual(position, moment.evaluate("el => getComputedStyle(el).left"))
+        page.get_by_role("link", name="进入 H3 的单流主干").click()
+        shares = page.locator("h3-shares")
+        band = shares.locator(".h3-dist").last.locator(".band-2")
+        shares.locator('[data-test="original"]').click()
+        before = band.bounding_box()["width"]
+        shares.locator('[data-test="prune"]').click()
+        self.assertGreater(band.bounding_box()["width"], before)
+        compare = page.locator("wan-h3-compare")
+        compare.locator('[data-edit-row="text"]').click()
+        compare.locator('[data-moment="read"]').click()
+        expect(compare.locator('[data-reading]')).to_contain_text("首轮联合注意力")
+        expect(compare.locator('[data-model="wan"] [data-current="yes"]').first).to_have_text("尚未接入")
+        expect(compare.locator('[data-model="h3"] [data-current="yes"]').first).to_have_text("直接读取")
+        expect(page.locator(".research-comparison table")).to_have_count(2)
+        group = page.locator("stream-reading")
+        for pair in ["0,1","2,3","1,2"]:
+            group.locator(f'[data-pair="{pair}"]').click()
+            self.assertEqual(group.locator("[data-view]:visible").evaluate_all(
+                "items => items.map(el => el.dataset.view)"
+            ), pair.split(","))
 
     def check_multimodal_topic(self, page, base, width):
         page.goto(base + "/portal/dist/tracks/video/")

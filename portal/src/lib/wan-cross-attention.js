@@ -31,7 +31,7 @@ function index(i,n) {
 }
 export function paired(core, base, {mode,j,token,amount}) {
   index(j,8); index(token,4);
-  if (!['video','row','text','both'].includes(mode) || ![2,1,0,-2].includes(amount))
+  if (!['video','row','text','both','local'].includes(mode) || ![2,1,0,-2].includes(amount))
     throw RangeError('未知干预');
   const graph = structuredClone(base.graph);
   const a = rows(base);
@@ -40,7 +40,12 @@ export function paired(core, base, {mode,j,token,amount}) {
     values[row] = values[row].map((x,c)=>x+(shift||c===0 ? amount : 0));
     parameter(graph.nodes.find(n=>n.id===id),values);
   }
-  if (mode!=='text') edit('attention_input',j,mode==='row');
+  if (mode==='local') {
+    // Intervene at the actual post-self residual. Its old parents must no
+    // longer feed the replacement input. All later nodes execute as usual.
+    graph.edges=graph.edges.filter(edge=>edge.to!=='after_self');
+    edit('after_self',j,false);
+  } else if (mode!=='text') edit('attention_input',j,mode==='row');
   if (mode==='text' || mode==='both') edit('text_context',token,false);
   const after = verified(core,core.inspectGraph(graph,{numeric:true,id:'portal_wan-cross-attention'}));
   const b = rows(after);

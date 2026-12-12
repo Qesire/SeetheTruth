@@ -4,7 +4,7 @@ import H3Geometry from '../components/H3Geometry.astro';
 
 务必先认出各模态自己的邻接关系。文本有词序，声音沿采样时间演进，视频还要保留画面内的位置。把素材摊在一张剪辑工作表上时，表格行号用于找条目，时间码用于对齐声音和画面。把两条声音轨依次写进表里，同一时刻的左右声道会隔着整条声道的长度。这一差距来自存储顺序。
 
-下表以 MiniMax-H3 为准。$\tau$ 是 RoPE 的位置坐标。文本的 $\tau$ 保留词序，媒体位置换算后可以比较时间差。$\tau$ 与采样器的去噪步是两套量。[H3 打包实现](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L263-L342) · [三轴 RoPE](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L66-L88)
+下表以 MiniMax-H3 为准。$\tau$ 是 RoPE 的位置坐标。文本的 $\tau$ 保留词序，媒体位置换算后可以比较时间差。$\tau$ 与采样器的去噪步是两套量。[H3 打包实现](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L270-L373) · [三轴 RoPE](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L60-L101)
 
 <div class="research-comparison" role="region" aria-label="H3 的模态坐标" tabindex="0">
   <table>
@@ -18,11 +18,11 @@ import H3Geometry from '../components/H3Geometry.astro';
   </table>
 </div>
 
-[视频潜帧和音频率](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/modular_pipeline.py#L102-L130) · [参考段坐标写入](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L589-L674)
+[视频潜帧和音频率](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/modular_pipeline.py#L102-L147) · [参考段坐标写入](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L582-L728)
 
 ## 对齐一个视频 token 与两路音频
 
-图中使用 1344 × 768、243 帧的目标几何。H3 把它变成 $72\times24\times42$ 个视频 token，双声道各有 405 个音频 latent。为了使打包地址可复算，示例固定 8 行纯文本且省去参考段，序列依次为文本、左声道、右声道和目标视频。所有索引从 0 开始。这是依据源码计算的布局，输入没有经过模型推理。[H3 打包顺序](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L284-L342) · [StripeAttn 的目标张量形状](https://arxiv.org/html/2612.12344v1#A2.SS1)
+图中使用 1344 × 768、243 帧的目标几何。H3 把它变成 $72\times24\times42$ 个视频 token，双声道各有 405 个音频 latent。为了使打包地址可复算，示例固定 8 行纯文本且省去参考段，序列依次为文本、左声道、右声道和目标视频。所有索引从 0 开始。这是依据源码计算的布局，输入没有经过模型推理。[H3 打包顺序](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L270-L373) · [StripeAttn 的目标张量形状](https://arxiv.org/html/2612.12344v1#A2.SS1)
 
 <H3Geometry />
 

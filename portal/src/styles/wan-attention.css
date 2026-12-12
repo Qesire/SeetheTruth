@@ -2,7 +2,7 @@
 wan-attention { display:block; --wa-rule:1px dashed var(--rule); }
 /* Keep subsection anchors below the masthead plus the shared controls,
    including the extra line for a non-default paired intervention. */
-.reader.wan-note wan-attention h2[id], wan-attention :is(select,button,input,a) { scroll-margin-top: 11rem; }
+.reader.wan-note wan-attention h3[id], wan-attention :is(select,button,input,a) { scroll-margin-top: 11rem; }
 wan-attention [hidden],wan-attention:not([data-loaded="true"]) :is(.wa-pane,.wa-end) { display:none }
 wan-attention [data-state] { position:sticky; top:4rem; z-index:10; background:var(--paper-sheet); color:var(--pen-red) }
 .wa-tools, .wa-pane, .wa-end { font:.89rem/1.65 var(--font-ui); font-variant-numeric:tabular-nums; }

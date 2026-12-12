@@ -51,6 +51,8 @@
         "question:wan-information-flow",
         "question:wan-self-attention",
         "question:wan-cross-attention",
+        "question:h3-input-loop",
+        "question:h3-single-stream",
         "question:multimodal-diffusion-blocks",
         "instrument:diffusion-explainer",
         "mechanism:online-reduction",
@@ -109,6 +111,7 @@
         "concept:rope": "比较相对位置如何改变 Q/K 内积。",
         "paper:roformer": "从通道对的旋转推导相对位置如何进入点积。",
         "question:multimodal-diffusion-blocks": "在同一条序列中追踪音频、画面和文本各自可以读到哪些 token。",
+        "question:h3-single-stream": "观察同一个视频查询怎样把权重分给画面和声音。",
         "question:wan-cross-attention": "对比同一张文本键值表如何响应两份视频查询。",
         "question:wan-self-attention": "固定一个视频查询，只修改另一个位置，观察其余键的权重怎样联动。"
       }
