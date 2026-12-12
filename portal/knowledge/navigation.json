@@ -48,6 +48,7 @@
       "title": "视频与扩散生成",
       "prompt": "每次去噪会读取上一步留下的什么？",
       "items": [
+        "question:wan-information-flow",
         "question:multimodal-diffusion-blocks",
         "instrument:diffusion-explainer",
         "mechanism:online-reduction",
@@ -124,7 +125,8 @@
         "concept:kv-cache": "逐 Token 观察缓存如何增长。",
         "instrument:diffusion-explainer": "看文本条件在哪一步参与去噪。",
         "question:cache-feature": "检验视频中间特征能否按状态身份被复用。",
-        "paper:omniforcing": "让不同帧率的音频和视频按物理秒共用块边界。"
+        "paper:omniforcing": "让不同帧率的音频和视频按物理秒共用块边界。",
+        "question:wan-information-flow": "选择去噪步，沿上一次写回追踪文本怎样影响当前的首层输入。"
       }
     },
     "scheduling-cache": {

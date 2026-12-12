@@ -740,6 +740,38 @@
       "status": "hypothesis",
       "prediction": "固定保留边数时，裁剪音视频连接可能比仅裁剪视频到视频造成更大的同步误差。",
       "test": "对同一批带事件时刻的输入比较稠密注意力和两种等预算掩码。对齐随机种子和采样步数，检查同步误差与延迟。"
+    },
+    {
+      "id": "concept:wan-layernorm",
+      "type": "concept",
+      "title": "LayerNorm 的共享分母",
+      "summary": "整行共用均值和方差，一个通道的更新可以改变另一个通道的归一化结果。",
+      "tracks": [
+        "video"
+      ],
+      "definition": "对同一位置的 d 个特征减去行均值，再除以行方差加 ε 的平方根。这里取 Wan 首层无仿射的情形。",
+      "principle": "静态条件与当前状态相加后共同决定每一行的缩放。",
+      "focus": "第三个通道保持 −1。只改变前两个通道，观察第三个通道经过归一化后怎样变化。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/03_INFORMATION_DEPENDENCY.md",
+        "https://arxiv.org/abs/1607.06450"
+      ]
+    },
+    {
+      "id": "question:wan-information-flow",
+      "type": "question",
+      "title": "首帧固定，Wan 每一步还要重算什么？",
+      "summary": "跟随一个视频位置走过四步去噪。追到第一层 QKV 入口，看看固定条件怎样参与动态计算。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "若紧凑表示能在多层保持有效，减少实际执行的位置数或投影宽度才可能带来可观的整片收益。",
+      "test": "固定图文条件、种子和调度，核对恢复后的逐位置变化，再比较包含恢复成本的整片时间与运动纹理。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md"
+      ]
     }
   ],
   "relations": [
@@ -1072,6 +1104,26 @@
         "https://arxiv.org/html/2612.12344v1#S3"
       ],
       "scope": "conceptual"
+    },
+    {
+      "from": "question:wan-information-flow",
+      "to": "concept:wan-layernorm",
+      "type": "requires",
+      "reason": "首层时间调制读取归一化的结果，先检查行内共享的统计量。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/03_INFORMATION_DEPENDENCY.md"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:wan-information-flow",
+      "to": "question:cache-feature",
+      "type": "motivates",
+      "reason": "专家切换时需要重新核对缓存中每一行的身份。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md"
+      ],
+      "scope": "hypothesis"
     }
   ]
 }

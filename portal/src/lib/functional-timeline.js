@@ -40,13 +40,13 @@ export const cuts = {
 
 export const initialCut = 'videoNext';
 
-export function requiredNodes(ids) {
+export function requiredNodes(ids, graph = byId) {
   const required = new Set();
   const pending = [...ids];
   while (pending.length) {
     const id = pending.pop();
     if (required.has(id)) continue;
-    const node = byId.get(id);
+    const node = graph.get(id);
     if (!node) throw new RangeError('Unknown dependency: ' + id);
     required.add(id);
     pending.push(...node.reads);

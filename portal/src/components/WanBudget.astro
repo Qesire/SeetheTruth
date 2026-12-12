@@ -1,0 +1,101 @@
+---
+import { steps, terms, onePass } from '../lib/wan-information-flow.js';
+const pct = value => (value * 100).toFixed(2) + '%';
+---
+<wan-budget>
+  <div class="controls">
+    <label>视频位置保留比例 ρ <output data-ratio>50%</output>
+      <input type="range" min="25" max="100" step="5" value="50" aria-label="视频位置保留比例" />
+    </label>
+    <fieldset>
+      <legend>在哪几步缩减位置</legend>
+      {steps.map(({ k, expert }) => <label>
+        <input type="checkbox" checked value={k} />{k} · {expert}
+      </label>)}
+    </fieldset>
+  </div>
+  <div class="comparison" role="group" aria-label="各项占四步原始主 MAC 的比例">
+    {['完整四步', '所选方案'].map((name, i) => (
+      <div>
+        <div class="caption"><span>{name}</span><span data-sum={i}></span></div>
+        <div class="bar" aria-hidden="true">
+          {terms.map(({mac}, j) => <i data-series={j} style={'width:' + mac / onePass * 100 + '%'}></i>)}
+        </div>
+      </div>
+    ))}
+  </div>
+  <div class="breakdown">
+    {terms.map(({label, mac, degree}, j) => (
+      <div>
+        <span><i data-series={j}></i>{label}</span>
+        <small>{['常数', '一次项', '二次项'][degree]}</small>
+        <span>{pct(mac / onePass)} → <b data-share={j}></b></span>
+      </div>
+    ))}
+  </div>
+  <p role="status"><span data-summary></span><strong data-saved></strong></p>
+  <small>斜线表示省下的主 MAC。固定项占比约 0.135%，在图中可能窄于一个像素。四步各按一次完整前向计，恢复与选点另计。</small>
+</wan-budget>
+
+<script>
+  import { terms, tokenBudget } from '../lib/wan-information-flow.js';
+  class WanBudget extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const find = selector => this.querySelector(selector);
+      const range = find('input[type=range]');
+      const pct = value => (value * 100).toFixed(2) + '%';
+      const mac = value => (value / 1e12).toFixed(3) + ' T MAC';
+      const draw = () => {
+        const rho = Number(range.value) / 100;
+        const covered = this.querySelectorAll('input:checked').length;
+        const { baseline, remaining, total, saved } = tokenBudget(rho, covered);
+        find('[data-ratio]').textContent = range.value + '%';
+        range.setAttribute('aria-valuetext', range.value + '%');
+        find('[data-sum="0"]').textContent = mac(baseline);
+        find('[data-sum="1"]').textContent = mac(total);
+        const pieces = this.querySelectorAll('.bar')[1].children;
+        terms.forEach((_, i) => {
+          const share = remaining[i] / baseline;
+          pieces[i].style.width = (100 * share) + '%';
+          find('[data-share="' + i + '"]').textContent = pct(share);
+        });
+        find('[data-summary]').textContent = '覆盖 ' + covered + ' / 4 步，四步主 MAC 合计减少 ';
+        find('[data-saved]').textContent = pct(saved);
+      };
+      this.addEventListener('input', draw, { signal: this.events.signal });
+      draw();
+    }
+    disconnectedCallback() { this.events?.abort(); }
+  }
+  customElements.define('wan-budget', WanBudget);
+</script>
+<style>
+  wan-budget { display: block; padding: 1.2rem 0; border-block: 1px dashed var(--ink-3); font: .9rem/1.65 var(--font-ui); font-variant-numeric: tabular-nums; }
+  .controls { display: flex; justify-content: space-between; align-items: center; gap: .7rem 1.5rem; flex-wrap: wrap; }
+  .controls > label { min-width: 38%; flex: 1; }
+  output { color: var(--pen-blue); font-weight: 700; float: right; }
+  input { accent-color: var(--pen-blue); cursor: pointer; vertical-align: middle; }
+  input[type="range"] { display: block; width: 100%; margin: 8px 0; }
+  fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
+  fieldset label { display: inline-flex; align-items: center; gap: .2rem; font-size: .84rem; margin-right: .6rem; min-height: 32px; cursor: pointer; }
+  fieldset input { margin: 0; }
+  .comparison { margin: 1rem 0 .7rem; }
+  .caption { display: flex; justify-content: space-between; margin: .65rem 0 .2rem; }
+  .bar { display: flex; background: repeating-linear-gradient(135deg,transparent 0 4px,var(--rule) 4px 5px); height: 1.8rem; outline: 1px solid var(--rule); }
+  [data-series="0"] { background: var(--pen-blue); }
+  [data-series="1"] { background: var(--pen-green); }
+  [data-series="2"] { background: var(--pen-red); }
+  .breakdown > div { display: grid; grid-template-columns: 1.4fr 1fr auto; border-bottom: 1px solid var(--rule-soft); padding: .35rem 0; align-items: baseline; }
+  .breakdown i { display: inline-block; width: .7rem; height: .7rem; margin-right: .45rem; }
+  strong { color: var(--pen-red); font: bold 1.35rem var(--font-book); }
+  p { margin: .95rem 0 .35rem; }
+  @media (max-width: 560px) {
+    .controls { display: grid; grid-template-columns: minmax(0,1fr); }
+    .breakdown > div { grid-template-columns: 1fr auto; font-size: .79rem; }
+    .breakdown small { display: none; }
+    fieldset label { margin-right: .25rem; }
+    strong { font-size: 1.15rem; }
+  }
+</style>

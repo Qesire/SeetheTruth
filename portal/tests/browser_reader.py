@@ -144,6 +144,7 @@ class Reader(unittest.TestCase):
             expect(select).to_have_value("2")
             if width == 1440:
                 self.check_dashboard_and_handoff(page, base)
+            self.check_wan_review(page, base, width)
             self.check_multimodal_topic(page, base, width)
             self.assertEqual(errors, [])
         finally:
@@ -157,6 +158,48 @@ class Reader(unittest.TestCase):
         self.assertTrue(outline.evaluate(
             "node => [...node.querySelectorAll('dd')].every(item => item.textContent.trim().length > 0)"
         ))
+
+    def check_wan_review(self, page, base, width):
+        page.goto(base + "/portal/dist/tracks/video/")
+        page.get_by_role("link", name="首帧固定，Wan 每一步还要重算什么？").click()
+        trace = page.locator("wan-trace")
+        cell = trace.locator('[data-row="qkv"] td').nth(2)
+        expect(cell).to_have_attribute("data-kind", "none")
+        trace.locator('[data-step="1"]').press("Enter")
+        expect(cell).to_have_attribute("data-kind", "history")
+        expect(trace.locator("[data-path]")).to_contain_text("第 0 步写回")
+        trace.locator('[data-step="2"]').click()
+        expect(trace.locator("[data-reads]")).to_contain_text("L 专家参数")
+        trace.locator('[data-target="kv"]').click()
+        expect(trace.locator("[data-path]")).to_contain_text("首层文本 K/V")
+        trace.locator('[data-origin="0"]').click()
+        expect(trace.locator("[data-path]")).to_contain_text("没有计算路径")
+        trace.locator('[data-target="norm"]').click()
+        trace.locator("[data-branch]").click()
+        expect(page.locator("#denominator")).to_be_in_viewport()
+
+        lab = page.locator("concept-experiment")
+        lab.get_by_role("button", name="运行微实验").click()
+        expect(lab.locator("[data-metrics]")).to_contain_text("-1.414212 → -0.8164963")
+        expect(lab.locator("[data-edit]")).to_be_enabled()
+        lab.locator("select").select_option("0")
+        expect(lab.locator("[data-edit]")).to_be_disabled()
+        lab.get_by_role("button", name="运行微实验").click()
+        expect(lab.locator("[data-metrics]")).to_contain_text("-1.414212 → -1.414212")
+
+        budget = page.locator("wan-budget")
+        expect(budget.locator("[data-saved]")).to_have_text("62.82%")
+        for index in (0, 2):
+            budget.get_by_role("checkbox").nth(index).uncheck()
+        expect(budget.locator("[data-saved]")).to_have_text("31.41%")
+        budget.get_by_role("slider").press("End")
+        expect(budget.locator("[data-saved]")).to_have_text("0.00%")
+        page.locator("article details").evaluate_all("(items) => items.forEach(item => item.open = true)")
+        expect(page.locator(".katex-error")).to_have_count(0)
+        self.assertTrue(page.locator(".katex-display").evaluate_all(
+            "(items) => items.length === 6 && items.every(el => el.scrollWidth <= el.clientWidth)"
+        ))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 
     def check_multimodal_topic(self, page, base, width):
         page.goto(base + "/portal/dist/tracks/video/")

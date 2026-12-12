@@ -24,6 +24,30 @@ function probabilityGraph(title, operator, shift) {
 }
 
 export const conceptExperiments = {
+  'concept:wan-layernorm': {
+    operators: ['add', 'layernorm'],
+    courses: ['building'],
+    label: '动态幅度 a',
+    options: [2, 1, 0, -1],
+    prompt: '把 a = 1 的基准行与所选行放在同一张图里。两行分别归一化，ε = 10⁻⁶。',
+    make: a => graph('固定条件与逐行归一化', [
+      parameter('dynamic', [[1, -1, 0, 0], [a, -a, 0, 0]], 30, 25),
+      parameter('condition', [[0, 1, -1, 0], [0, 1, -1, 0]], 30, 270),
+      node('residual', 'add', 310, 130),
+      node('normalized', 'layernorm', 580, 130, { epsilon: 1e-6 }),
+    ], [
+      edge('dynamic', 'residual', 'a'), edge('condition', 'residual', 'b'), edge('residual', 'normalized'),
+    ]),
+    metrics: record => {
+      const [base, changed] = valueOf(record, 'normalized');
+      const rows = valueOf(record, 'residual');
+      return [
+        ['相加后的两行', rows.map(row => '[' + row.join(', ') + ']').join(' → ')],
+        ['归一化前 · 第三通道', rows.map(row => format(row[2])).join(' → ')],
+        ['归一化后 · 第三通道', [base, changed].map(row => format(row[2])).join(' → ')],
+      ];
+    },
+  },
   'concept:log-sum-exp': {
     operators: ['row_logsumexp', 'log_softmax', 'matmul'],
     courses: ['building', 'papers'],

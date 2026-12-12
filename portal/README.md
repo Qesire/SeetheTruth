@@ -16,6 +16,12 @@ python -m http.server 8765 --bind 127.0.0.1
 
 FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAttention 与 RoFormer 可作为 L1 精读。Log-Sum-Exp、Softmax、RoPE 与 SVD 的背景抽屉可运行 3–5 个节点的原生计算图。已复跑的图可以带着当前参数打开 Learning Studio。SVD 实验使用给定分解，读者可改变截断项数来观察重构误差。
 
+## Wan 四步去噪专题
+
+从「视频与扩散生成」或「时间步与状态转移」进入[首帧固定，Wan 每一步还要重算什么？](http://127.0.0.1:8765/portal/dist/questions/wan-information-flow/)。读者可选目标与来源，在第 0、1 步间比较文本的跨步路径。LayerNorm 示例沿用原生计算图和工作台快照。四步预算按选中的整次调用估算主 MAC，比较位置恢复方案时另查时间与画面。
+
+研究依据为 [FFNDS 学习树 d35f764](https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。下一处学习位置为首层调制输出到 QKV 线性投影。
+
 ## 关联本地实验
 
 从论文标题下进入「本地记录」。导入的 JSON 关联到当前论文，由浏览器保存。「导出论文记录」保留这层关联，可在另一浏览器恢复。需要把文件交回采集工具时，使用「导出原始 JSON」。
@@ -44,7 +50,7 @@ python -m scripts.capture_attention_profile --fused cudnn --out-dir sdpa-profile
 
 ```sh
 node portal/scripts/build.cjs --check
-node --test portal/tests/online-attention.test.js portal/tests/concept-experiments.test.js portal/tests/paper-evidence.test.js
+node --test portal/tests/*.test.js
 python -m pip install playwright==1.55.0
 python -m playwright install chromium
 python portal/tests/browser_reader.py

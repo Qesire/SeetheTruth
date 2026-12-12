@@ -68,3 +68,18 @@ test('truncating the known SVD contributes exactly the discarded singular value 
   assert.deepEqual(one.metrics.at(-1), ['Frobenius 误差', '2']);
   assert.deepEqual(two.metrics.at(-1), ['Frobenius 误差', '0']);
 });
+
+test('a fixed channel responds to the row variance, including an equal-variance control', () => {
+  for (const a of [2, 1, 0, -1]) {
+    const { record } = runConcept(core, 'concept:wan-layernorm', a);
+    const residual = output(record, 'residual');
+    assert.deepEqual(residual, [[1, 0, -1, 0], [a, 1 - a, -1, 0]]);
+    const [base, changed] = output(record, 'normalized');
+    approx(base[2], -1 / Math.sqrt(.5 + 1e-6));
+    approx(changed[2], -1 / Math.sqrt((a * a - a + 1) / 2 + 1e-6));
+    if (a === 0) {
+      assert.notDeepEqual(base, changed);
+      assert.equal(base[2], changed[2]);
+    }
+  }
+});

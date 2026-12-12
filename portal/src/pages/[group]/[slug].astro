@@ -1,5 +1,6 @@
 ---
 import Portal from '../../layouts/Portal.astro';
+import WanInformationFlow from '../../notes/wan-information-flow.mdx';
 import FlashAttention from '../../notes/flash-attention.mdx';
 import LoRA from '../../notes/lora.mdx';
 import PagedAttention from '../../notes/paged-attention.mdx';
@@ -16,6 +17,7 @@ export function getStaticPaths() {
 const { item } = Astro.props;
 const edges = related(item.id);
 const notes = {
+  'question:wan-information-flow': WanInformationFlow,
   'paper:flash-attention': FlashAttention,
   'paper:lora': LoRA,
   'paper:paged-attention': PagedAttention,
@@ -24,10 +26,10 @@ const notes = {
 };
 const Note = notes[item.id];
 const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
-const groupLink = isMultimodalTopic ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
+const groupLink = isMultimodalTopic || item.id === 'question:wan-information-flow' ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>
-  <article class="reader">
+  <article class:list={["reader", { "wan-note": item.id === "question:wan-information-flow" }]}>
     <header class="intro">
       <a class="kicker" href={portalPath(groupLink)}>{groups[item.group]}</a>
       {item.type === 'paper' && <span class="kicker"> / {item.stage === 'seed' ? '计划 ' : ''}{item.targetLevel}</span>}
@@ -98,3 +100,11 @@ const groupLink = isMultimodalTopic ? 'tracks/video/' : item.type === 'instrumen
     )}
   </article>
 </Portal>
+
+<style>
+  .wan-note h1 { font-size: clamp(1.7rem, 3vw, 2.3rem); text-wrap: balance; }
+  .wan-note :global(h2) { scroll-margin-top: 5rem; }
+  @media (max-width: 370px) {
+    .wan-note :global(.katex-display .katex) { font-size: .96rem; }
+  }
+</style>

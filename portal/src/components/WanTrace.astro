@@ -1,0 +1,162 @@
+---
+import { steps, traceStep, legend, origins } from '../lib/wan-information-flow.js';
+const initial = 0;
+const rows = traceStep(initial);
+---
+<wan-trace>
+  <div class="steps" role="group" aria-label="选择去噪步">
+    {steps.map(({ k, expert, h }) => (
+      <button type="button" data-step={k} aria-pressed={k === initial} data-expert={expert}>
+        <span>第 {k} 步</span><b>{expert}</b>
+        <i aria-hidden="true" style={'--length:' + (100 * h / .625) + '%'}></i>
+        <small>h {Number(h.toFixed(4))}</small>
+      </button>
+    ))}
+  </div>
+  <p class="step-note" data-state role="status"></p>
+  <div class="key">
+    {Object.entries(legend).map(([key, [mark, label]]) => <span><b data-kind={key}>{mark}</b> {label}</span>)}
+  </div>
+  <table aria-label="各目标对输入的依赖">
+    <thead><tr><th scope="col">目标 ↓　来源 →</th>
+      {origins.map((name, i) => <th scope="col"><button type="button" data-origin={i} aria-pressed={i === 2}>{name}</button></th>)}</tr></thead>
+    <tbody>
+      {rows.map(row => <tr data-row={row.id} data-selected={row.id === 'qkv' ? 'yes' : 'no'}>
+        <th scope="row"><button type="button" data-target={row.id} aria-pressed={row.id === 'qkv'}>
+          <small>{row.site}</small>{row.name}
+        </button></th>
+        {row.reach.map(kind => <td data-kind={kind} aria-label={legend[kind][1]}>{legend[kind][0]}</td>)}
+      </tr>)}
+    </tbody>
+  </table>
+  <aside aria-live="polite">
+    <strong data-title></strong>
+    <span data-reads></span>
+    <div data-path></div>
+    <p data-explain></p>
+    <a data-branch></a>
+  </aside>
+</wan-trace>
+
+<script>
+  import { steps, traceStep, legend, origins, witness } from '../lib/wan-information-flow.js';
+  class WanTrace extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const find = selector => this.querySelector(selector);
+      let column = 2;
+      let k = 0;
+      let target = 'qkv';
+      const render = () => {
+        const { sigma, next, expert } = steps[k];
+        const state = [
+          '从噪声开始。首帧和掩码进入块投影，文本稍后汇入。',
+          '沿用高噪声专家。文本已通过第 0 步的速度写进当前状态。',
+          '切到低噪声专家。状态接续，图像投影和文本键值要按新权重计算。',
+          '沿用低噪声专家。写回的潜变量将送入解码器。',
+        ][k];
+        const format = n => Number(n.toFixed(6));
+        find('[data-state]').textContent = 'σ ' + format(sigma) + ' → ' + format(next) + '　' + state;
+        this.querySelectorAll('[data-step]').forEach(btn =>
+          btn.setAttribute('aria-pressed', String(Number(btn.dataset.step) === k)));
+        this.querySelectorAll('[data-origin]').forEach(btn =>
+          btn.setAttribute('aria-pressed', String(Number(btn.dataset.origin) === column)));
+        const path = witness(k, target, column);
+        const route = find('[data-path]');
+        route.replaceChildren();
+        if (!path.length) {
+          route.textContent = origins[column] + '到该目标没有计算路径。';
+        } else {
+          path.forEach(({ name }, i) => {
+            const label = document.createElement('span');
+            label.textContent = name;
+            if (i) route.append(' → ');
+            route.append(label);
+          });
+        }
+        for (const row of traceStep(k)) {
+          const tr = find('[data-row="' + row.id + '"]');
+          tr.dataset.selected = row.id === target ? 'yes' : 'no';
+          tr.querySelector('button').setAttribute('aria-pressed', String(row.id === target));
+          tr.querySelectorAll('td').forEach((cell, i) => {
+            const kind = row.reach[i];
+            const [mark, title] = legend[kind];
+            cell.dataset.focus = column === i && row.id === target ? 'yes' : 'no';
+            cell.dataset.kind = kind;
+            cell.textContent = mark;
+            cell.setAttribute('aria-label', title);
+            cell.title = title;
+          });
+          if (target !== row.id) continue;
+          find('[data-title]').textContent = row.site + ' · ' + row.name + '　' + expert + ' / k = ' + k;
+          find('[data-reads]').textContent = '直接读取 ' + row.reads.join('、');
+          const history = row.reach[2] === 'history' ? ' 这一步的文本影响只能沿上一步写回追到。' : '';
+          find('[data-explain]').textContent = row.note + history;
+          const link = find('[data-branch]');
+          link.href = '#' + row.anchor;
+          link.textContent = '查看 ' + row.branch + ' 的推导与边界 ↓';
+        }
+      };
+      this.addEventListener('click', event => {
+        const btn = event.target.closest('button');
+        if (!btn) return;
+        if (btn.hasAttribute('data-step')) k = Number(btn.dataset.step);
+        if (btn.dataset.target) target = btn.dataset.target;
+        if (btn.hasAttribute('data-origin')) column = Number(btn.dataset.origin);
+        render();
+      }, { signal: this.events.signal });
+      render();
+    }
+    disconnectedCallback() { this.events?.abort(); }
+  }
+  customElements.define('wan-trace', WanTrace);
+</script>
+
+<style>
+  wan-trace { display: block; font: .92rem/1.65 var(--font-ui); color: var(--ink); }
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .5rem; }
+  .steps button { padding: .55rem .7rem; border: 1px solid var(--rule); text-align: left; border-radius: 4px; }
+  [data-expert="H"] { --pen: var(--pen-red); --wash: var(--highlight-red); }
+  [data-expert="L"] { --pen: var(--pen-green); --wash: var(--highlight-green); }
+  .steps button[aria-pressed="true"] { background: var(--wash); border-color: var(--pen); box-shadow: inset 0 -2px var(--pen); }
+  .steps b { float: right; color: var(--pen); }
+  .steps i { display: block; margin: .42rem 0 .2rem; height: 5px; border-radius: 2px;
+    background: linear-gradient(to right,var(--pen) var(--length),var(--paper-3) var(--length)); }
+  .steps small { font: .8rem var(--font-mono); }
+  .step-note { margin: .7rem 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .key { display: flex; gap: .35rem 1.35rem; flex-wrap: wrap; font-size: .8rem; color: var(--ink-2); }
+  .key b { font-size: 1.12rem; }
+  [data-kind="here"] { color: var(--pen-blue); }
+  [data-kind="history"] { color: var(--pen-red); }
+  [data-kind="none"] { color: var(--ink-3); }
+  table { width: 100%; border-collapse: collapse; margin-top: .4rem; table-layout: fixed; }
+  th, td { text-align: center; border-block: 1px solid var(--rule-soft); padding: 0; }
+  thead th { background: var(--paper-2); padding: .25rem 0; font-size: .82rem; }
+  th:first-child { width: 36%; text-align: left; padding-inline-start: .6rem; }
+  th, td { vertical-align: middle; }
+  tbody th { background: transparent; }
+  thead th button { text-align: center; font-size: inherit; }
+  thead th button[aria-pressed="true"] { background: var(--highlight-blue); box-shadow: inset 0 -2px var(--pen-blue); }
+  td[data-focus="yes"] { box-shadow: inset 0 0 0 1.5px var(--pen-blue); }
+  [data-path] { margin: .6rem 0; font-size: .86rem; color: var(--pen-blue); line-height: 2.1; }
+  [data-path] :global(span) { display: inline-block; line-height: 1.6; padding: 0 .25rem; background: var(--highlight-blue); border-radius: 3px; }
+  td { font-size: 1.15rem; font-weight: 700; }
+  tr[data-selected="yes"] { background: var(--highlight-blue); box-shadow: inset 3px 0 var(--pen-blue); }
+  th button { display: block; width: 100%; background: transparent; text-align: left; border: none; padding: .25rem 0; border-radius: 0; }
+  th button[aria-pressed="true"] { color: var(--pen-blue); }
+  th button small { display: inline-block; min-width: 3rem; font: .77rem var(--font-mono); }
+  aside { margin-top: .8rem; padding: .4rem 0 .4rem 1rem; border-inline-start: 3px solid var(--pen-blue); }
+  aside span { display: block; font-size: .85rem; color: var(--ink-2); margin-top: .2rem; }
+  aside p { margin: .35rem 0; }
+  @media (max-width: 600px) {
+    .steps { gap: .25rem; }
+    .steps button { font-size: .75rem; padding: .38rem .25rem; }
+    .steps small { font-size: .65rem; }
+    th:first-child { width: 39%; padding-inline-start: .25rem; }
+    th button, thead th { font-size: .75rem; }
+    th button small { display: none; }
+    .key { gap: .15rem .7rem; font-size: .72rem; }
+  }
+  @media (max-width: 365px) { .steps small { font-size: .58rem; } .steps span { letter-spacing: -.025em; } }
+</style>
