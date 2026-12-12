@@ -242,7 +242,8 @@ function inspect(raw,options={}){
    add("x",other,odd?"+sinθ partner":"−sinθ partner",
     odd?m.sin:-m.sin,"pair");
    stages.push({stage:"wan_video_3d_rope",axis:m.axis,frame:m.frame,
-    height:m.height,width:m.width,frequencyPair:m.pair,angle:m.angle,
+    height:m.height,width:m.width,frequencyPair:m.pair,localPair:m.localPair,axisPairs:m.axisPairs,
+    frequency:m.frequency,angle:m.angle,
     cos:m.cos,sin:m.sin,temporalPairs:m.temporalPairs,
     heightPairs:m.heightPairs,widthPairs:m.widthPairs,
     output:v===null||paired===null?null:v*m.cos+(odd?1:-1)*paired*m.sin});

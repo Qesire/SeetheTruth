@@ -1,7 +1,7 @@
 'use strict';
 // Independent Wan2.2 video RoPE oracle; original source revision:
 // Wan-Video/Wan2.2@1ea34ff48f87168174e12956e200b1d908b1c5ff
-// wan/modules/model.py lines 27-66, 126-154.
+// wan/modules/model.py lines 27-66, 126-154, 399-405.
 // This oracle does not call the implementation's metadata helper.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const ND=require('../nd_tensor.js'),L=require('../learning_lab.js'),
@@ -16,9 +16,8 @@ const independent=(x,F,H,W,base)=>{
   const [batch,head,t,d]=idx,pair=Math.floor(d/2);
   const f=Math.floor(t/(H*W)),h=Math.floor(t/W)%H,w=t%W;
   const coord=pair<split[0]?f:pair<split[0]+split[1]?h:w;
-  // Equivalent to complex multiplication in rope_apply: global-frequency
-  // channel offset is NOT reset at the F/H/W boundary.
-  const angle=coord*Math.pow(base,-2*pair/shape[3]);
+  const table=split.flatMap(n=>Array.from({length:n},(_,j)=>1/Math.pow(base,j/n)));
+  const angle=coord*table[pair];
   const a=ND.at(x,[batch,head,t,2*pair]),b=ND.at(x,[batch,head,t,2*pair+1]);
   return d%2===0?a*Math.cos(angle)-b*Math.sin(angle):
    a*Math.sin(angle)+b*Math.cos(angle);
@@ -58,10 +57,23 @@ for(const [d,axis,pos] of [[0,'F',1],[2,'H',1],[4,'W',1]]){
  const t=d===0?4:d===2?2:1,m=ND.wanVideoRoPE3DCoordinate(
   [1,2,8,6],[0,0,t,d],2,2,2,10000);
  assert.equal(m.axis,axis);assert.equal(m.position,pos);
- near(m.angle,Math.pow(10000,-d/6),1e-12,'global complex-pair exponent');
+ near(m.angle,1,1e-12,'first frequency on each axis');
+ assert.equal(m.localPair,0);
+ if(d!==0)assert.ok(Math.abs(m.angle-Math.pow(10000,-d/6))>.9);
 }
-// A wrong reset-per-axis frequency and a one-dimensional token index give
-// different answers at a frame/height/width decision boundary.
+// A second temporal frequency distinguishes one local table from three
+// constant unit frequencies. Check the A14B split without allocating a big tensor.
+const eight=ND.seedTensor([1,2,8,8],9);
+assert.deepEqual(ND.wanVideoRoPE3D4(eight,2,2,2),independent(eight,2,2,2,10000));
+for(const [p,axis,j,m] of [[0,'F',0,22],[21,'F',21,22],[22,'H',0,21],
+ [42,'H',20,21],[43,'W',0,21],[63,'W',20,21]]){
+ const f=ND.wanVideoRoPE3DFrequency(128,p);
+ assert.deepEqual([f.axis,f.localPair,f.axisPairs],[axis,j,m]);
+ near(f.frequency,Math.exp(-Math.log(10000)*j/m),1e-14,'A14B');
+}
+for(const args of [[128,64],[128,-1],[128,1.5],[5,1],[8,1,NaN]])
+ assert.throws(()=>ND.wanVideoRoPE3DFrequency(...args),/frequency/);
+// One-dimensional token offsets correspond to a different geometry.
 const wrong=ND.rope4(srcTensor,0,6,10000);
 assert.notDeepEqual(wrong,ND.wanVideoRoPE3D4(srcTensor,2,2,2,10000));
 const graph=L.preset('nd_wan_video_rope_attention');
@@ -128,4 +140,4 @@ const html=fs.readFileSync(path.join(__dirname,'../learn.html'),'utf8');
 assert.ok(html.includes('data-preset="nd_wan_video_rope_attention"'));
 assert.ok(html.includes('"nd_wan_video_rope_attention"'));
 assert.ok(html.includes('"nd_wan_qkv_fullwidth_attention"'));
-console.log('WAN_VIDEO_ROPE3D_PASS: source-pinned F/H/W complex-phase, 3 head sizes, independent finite differences, full video attention scalar Jacobians and negative tests');
+console.log('WAN_VIDEO_ROPE3D_PASS: source-pinned F/H/W complex-phase, three grids and 6/8-channel tensors, 128-channel frequency boundaries, independent finite differences, full video attention scalar Jacobians and negative tests');

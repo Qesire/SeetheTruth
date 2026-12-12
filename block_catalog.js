@@ -144,7 +144,7 @@
   nd_wan_rope3d:block("Wan 视频三维 RoPE","Wan2.2 Video 3D RoPE","position",["x"],
     {frames:2,height:2,width:2,base:10000},
     "Wan2.2 rope_apply: [B,T,N,D] → 显式 Permute 至 [B,N,T,D]；complex pair 按 F/H/W 三段分别使用帧、行、列位置",
-    "固定 Wan-Video/Wan2.2@1ea34ff 的 rope_params / rope_apply 数学；按复数通道全局索引分割时间/高度/宽度频率。此积木要求 T=F·H·W，不隐藏 padding。",
+    "固定 Wan-Video/Wan2.2@1ea34ff 的 rope_params / rope_apply 数学；时间、高度、宽度分别从第 0 对生成频率，再按轴拼接。此积木要求 T=F·H·W，使用无填充网格。",
     "以 F=2,H=2,W=2 构建视频 Token；在不同空间位置保持帧索引不变时，观察同一头的 Q/K 旋转相位；独立验证相邻通道正交性。",
     "输入是显式重排后的 [B,N,T,D] 小型合成张量，不是 Wan checkpoint 的 Q/K；本算子不包含 QK Norm、线性投影或 FlashAttention 内核。"),
   nd_cache_read:block("四轴 KV Cache 切片","4D KV Cache Read","memory",["x"],
