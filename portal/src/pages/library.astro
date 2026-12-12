@@ -1,0 +1,52 @@
+---
+import Portal from '../layouts/Portal.astro';
+import { catalog, byId, itemPath, portalPath } from '../lib/catalog.js';
+const levels = { L1: '结构化精读', L2: '机理实验', L3: '深度研究' };
+---
+<Portal title="知识库">
+  <header class="intro"><h1>知识库</h1></header>
+  <section class="related">
+    <h2>论文</h2>
+    <ul>{catalog.papers.map(paper => <li>
+      <div class="entry-head">
+        <a href={itemPath(byId.get(paper.id))}>{paper.title}</a>
+        <span class="dots" aria-hidden="true"></span>
+        <small>{paper.stage === 'seed' ? '计划 ' : ''}{paper.targetLevel} · {levels[paper.targetLevel]}</small>
+      </div>
+      <p>{paper.summary}</p>
+    </li>)}</ul>
+  </section>
+  <section class="listing">
+    <h2>前置概念</h2>
+    <ul>{catalog.concepts.map(concept => <li><a href={itemPath(byId.get(concept.id))}>{concept.title}</a><p>{concept.summary}</p></li>)}</ul>
+  </section>
+  <section>
+    <h2>原生算子</h2>
+    <label for="operator-search">搜索 {catalog.operators.length} 个算子</label>
+    <input id="operator-search" type="search" />
+    <p id="operator-empty" hidden>没有匹配的算子。</p>
+    {catalog.operators.map(operator => (
+      <details class="course" data-operator={operator.kind + ' ' + operator.title + ' ' + operator.formula}>
+        <summary>{operator.title} <small>{operator.kind}</small></summary>
+        <p>{operator.formula}</p>
+        <p>{operator.knowledge.flow}</p>
+        <p>{operator.knowledge.exercise}</p>
+      </details>
+    ))}
+  </section>
+  <footer><a href={portalPath('catalog.json')}>知识与原生资产索引（JSON）</a></footer>
+</Portal>
+
+<script>
+  const search = document.querySelector('#operator-search');
+  const rows = Array.from(document.querySelectorAll('[data-operator]'));
+  if (search instanceof HTMLInputElement) search.addEventListener('input', () => {
+    const value = search.value.trim().toLowerCase();
+    let matches = 0;
+    for (const row of rows) {
+      row.hidden = !row.dataset.operator.toLowerCase().includes(value);
+      if (!row.hidden) matches++;
+    }
+    document.querySelector('#operator-empty').hidden = matches > 0;
+  });
+</script>

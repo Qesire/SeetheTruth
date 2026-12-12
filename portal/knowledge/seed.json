@@ -11,12 +11,12 @@
       "id": "paper:flash-attention",
       "type": "paper",
       "title": "FlashAttention",
-      "summary": "通过分块和 IO-aware 调度实现数学上的精确注意力。",
+      "summary": "按块计算精确注意力，让分数在片上用完后即可释放。",
       "tracks": [
         "efficient",
         "video"
       ],
-      "stage": "seed",
+      "stage": "drafted",
       "targetLevel": "L2",
       "sources": [
         "https://arxiv.org/abs/2205.14135",
@@ -24,30 +24,40 @@
       ],
       "note": {
         "question": "如何在硬件存储层级约束下组织精确注意力计算？",
-        "method": "维护逐行最大值、归一化和与 Value 加权累加器，并按块更新。",
-        "evidence": "PAPER_REPORTED：原文 IO 分析与实验；教学数值与硬件测量分层展示。",
-        "focus": "推导在线归约，区分数值等价、数据搬运与实际 GPU 性能。"
+        "method": "维护逐行最大值以便把旧记录换算成新单位。合并后的分子和分母给出该行的输出。",
+        "evidence": "原论文分析 IO 并报告 GPU 测量（PAPER_REPORTED）。本页教学实验用固定小矩阵验证前向结果。",
+        "focus": "核对合并公式能否得到整行 Softmax 的加权和。"
+      },
+      "outline": {
+        "idea": "可合并的归约",
+        "principle": "把已经读过的 Key 汇总成一份逐行记录。算出下一个块的记录后，两份就能合并，无须保留旧块的分数。",
+        "basis": "对固定且至少有一个有效 Key 的行，各块只需换用同一个指数参考点，就可把分母与向量分子分别相加。由此得到实数算术下与分块无关的结果。"
       }
     },
     {
       "id": "paper:paged-attention",
       "type": "paper",
       "title": "PagedAttention",
-      "summary": "将 KV Cache 的逻辑序列位置映射到物理块，实现动态管理和共享。",
+      "summary": "块表让增长中的序列按需使用物理 KV 块。",
       "tracks": [
         "efficient",
         "agent"
       ],
-      "stage": "seed",
+      "stage": "drafted",
       "targetLevel": "L1",
       "sources": [
         "https://arxiv.org/abs/2309.06180"
       ],
       "note": {
         "question": "如何组织动态增长的序列与有限缓存？",
-        "method": "块表、分页分配、共享与按需回收。",
+        "method": "用块表维护逻辑顺序，序列增长时再分配物理块。已有前缀可以共享。",
         "evidence": "PAPER_REPORTED：原论文 vLLM 的服务实验。",
-        "focus": "区分物理内存管理、注意力算术和调度条件。"
+        "focus": "沿一次缓存读取找到物理块。吞吐的端到端结果还取决于计算内核和请求调度。"
+      },
+      "outline": {
+        "idea": "间接寻址分离逻辑位置与物理地址",
+        "principle": "每条序列沿用自己的 Token 顺序，由块表指定 K/V 存放的位置。写某个共享块时，写入方改用副本。",
+        "basis": "按块表读取的每个 K/V 必须仍属于原来的逻辑位置。写时复制使另一个分支读到的前缀不受此次写入影响。"
       }
     },
     {
@@ -59,16 +69,47 @@
         "posttraining",
         "efficient"
       ],
-      "stage": "seed",
+      "stage": "drafted",
       "targetLevel": "L1",
       "sources": [
         "https://arxiv.org/abs/2106.09685"
       ],
       "note": {
         "question": "如何以较少的可训练参数表达模型适配？",
-        "method": "冻结基矩阵 W0，训练 A、B，以缩放后的 AB 构造权重更新。",
+        "method": "冻结 W0，由可训练因子 B 和 A 的乘积 BA 给出更新，再乘上缩放系数。",
         "evidence": "PAPER_REPORTED：原文任务性能和训练参数对比。",
-        "focus": "理解秩约束、梯度路径和推理权重合并。"
+        "focus": "从因子形状推出秩上界，再看训练后的增量如何并回原权重。"
+      },
+      "outline": {
+        "idea": "用矩阵因子化约束更新的秩",
+        "principle": "冻结预训练权重，把可训练增量写成两个小矩阵的乘积。缩小二者的公共维度会限制可用的更新方向。",
+        "basis": "若内维为 r，增量的秩至多为 r。因子是否更省参数取决于 r 和层的形状，适配效果还要由任务结果检验。"
+      }
+    },
+    {
+      "id": "paper:roformer",
+      "type": "paper",
+      "title": "RoFormer",
+      "summary": "在 Query 和 Key 上施加分组旋转，使点积分数显式依赖相对位移。",
+      "tracks": [
+        "efficient",
+        "video"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "sources": [
+        "https://arxiv.org/html/2104.09864v5"
+      ],
+      "note": {
+        "question": "怎样在点积中表达相对位置？",
+        "method": "在 Q 和 K 的通道对上分别旋转。",
+        "evidence": "原文报告模型评测（PAPER_REPORTED）。本页微实验验证合成向量的正交性质。",
+        "focus": "从通道配对找到所用频率，代入公式核对哪一个位置差控制相对转角。"
+      },
+      "outline": {
+        "idea": "平移的正交表示与内积不变性",
+        "principle": "用旋转编码位置。Query 和 Key 若因共同平移而多转同一个角度，内积就保持不变。",
+        "basis": "这一推导固定内容向量，并对对应通道使用相同频率。正交性使点积里的两个位置旋转合成为一个相对旋转。"
       }
     },
     {
@@ -85,7 +126,9 @@
         "https://arxiv.org/abs/1706.03762"
       ],
       "definition": "p_i = exp(x_i)/sum_j exp(x_j)",
-      "focus": "数值尺度、归一化、注意力加权聚合。"
+      "focus": "固定分数差并整体平移，各项概率应保持相同。",
+      "analogy": "把一个单位的总量按票重分给各项，每份票重是分数取指数后的值。若各分数都加上同一个数，票重就乘上同一个倍率，最后分得的比例不变。",
+      "principle": "指数把分数差变成权重比。归一化除以总权重，抵消所有项共有的倍率。"
     },
     {
       "id": "concept:log-sum-exp",
@@ -101,7 +144,9 @@
         "https://arxiv.org/abs/2307.08691"
       ],
       "definition": "LSE(x)=m+log(sum_i exp(x_i-m)), m=max_i x_i",
-      "focus": "观察分数偏移对指数值与归一化概率的作用。"
+      "focus": "整体移动分数时，LSE 跟着移动同样的量。这一变化会在 LogSoftmax 中被减去。",
+      "analogy": "把分数当作重量的对数，用最重一项当单位。把各项的相对重量加起来，得到总重量等于多少个单位。对这一数值取对数后，还要加回单位重量原来的对数。",
+      "principle": "提取最大的指数项后，各项归一化后的指数值都不超过 1。乘回该公因子在对数域只需做一次加法。"
     },
     {
       "id": "concept:matrix-tiling",
@@ -116,7 +161,9 @@
         "https://arxiv.org/abs/2205.14135"
       ],
       "definition": "按索引区间划分矩阵，逐块计算并合并贡献。",
-      "focus": "区分块尺寸、算术量、数据复用与中间存储。"
+      "focus": "改变求和顺序可能带来浮点舍入差异。实际块大小还取决于片上有多少空间可供复用。",
+      "analogy": "把大表切成小格，一次只算一个输出格。若一个格子的和也太长，可分段计算后把部分和填回原格。求和项仍属于同一个输出位置。",
+      "principle": "切分求和下标会得到几个部分和。它们可在同一输出位置累加。"
     },
     {
       "id": "concept:gpu-memory-hierarchy",
@@ -130,7 +177,9 @@
         "https://arxiv.org/abs/2205.14135"
       ],
       "definition": "算法的数据布局与调度影响各存储层级的访问量。",
-      "focus": "理论 IO、Profiler 时间和硬件计数器各自对应的观测。"
+      "focus": "估算算法搬运的数据量可用 IO 分析。Profiler 时间和硬件读写计数提供不同的实测量。",
+      "analogy": "从柜子取一叠材料放到容量较小的工作台上。若每次取来的材料可以连续用几次，访问柜子的次数就会减少。工作台能放下多少材料决定一次能保留的量。",
+      "principle": "数据只要留在片上，就能参与下一次计算而无需从 HBM 重新载入。"
     },
     {
       "id": "concept:low-rank",
@@ -145,7 +194,9 @@
         "https://arxiv.org/abs/2106.09685"
       ],
       "definition": "rank(AB) ≤ r，A∈R^(d×r)，B∈R^(r×k)。",
-      "focus": "秩、参数量、表达空间和梯度。"
+      "focus": "从两个因子共享的内维算秩上界。把因子的元素数与原矩阵比较，可以判断参数是否减少。",
+      "analogy": "给定几张透明模板，每次输出是它们按比例叠加的图案。改变输入只能改变各层用量，叠出的图案仍在这些模板张成的空间内。",
+      "principle": "限制线性映射像空间的维数。内层产生少量系数，由外层把它们组合成输出。"
     },
     {
       "id": "concept:kv-cache",
@@ -160,7 +211,9 @@
         "https://arxiv.org/abs/2309.06180"
       ],
       "definition": "按序列位置保存历史 K/V，供后续 Query 读取。",
-      "focus": "逻辑位置、物理地址、容量与共享。"
+      "focus": "序列位置决定查哪个 K/V。采用分页缓存时还要查块表才能知道实际地址。",
+      "analogy": "把旧 Token 的投影存成按位置索引的档案。新 Query 用档案里的 Key 算权重，随后按这些权重汇总 Value。",
+      "principle": "在因果注意力中，只要模型参数和位置规则固定，追加 Token 就不会改动旧位置的 K/V。后续计算可以再次读取已存的结果。"
     },
     {
       "id": "mechanism:online-reduction",
@@ -175,8 +228,8 @@
         "https://arxiv.org/abs/2205.14135",
         "https://arxiv.org/abs/2307.08691"
       ],
-      "property": "稳定归一化统计量可逐块组合。",
-      "transformation": "分块更新 m、l 和 Value 加权和。"
+      "property": "几个块换用共同的最大分数后，归一化状态便可以相加。",
+      "transformation": "每读入一块，只更新行最大值 m、权重和 l 以及向量分子。"
     },
     {
       "id": "mechanism:memory-remapping",
@@ -190,8 +243,8 @@
       "sources": [
         "https://arxiv.org/abs/2309.06180"
       ],
-      "property": "注意力可按块表定位历史 K/V。",
-      "transformation": "逻辑块映射、物理块分配、引用与回收。"
+      "property": "只要块表保持逻辑位置的对应关系，物理位置可改变。",
+      "transformation": "块表指到实际分配的块。没有序列继续引用的块可回收。"
     },
     {
       "id": "mechanism:low-rank-parameterization",
@@ -206,13 +259,13 @@
         "https://arxiv.org/abs/2106.09685"
       ],
       "property": "因子乘积的秩由中间维度约束。",
-      "transformation": "以 A、B 替代直接训练的完整增量矩阵。"
+      "transformation": "把可训练增量拆成连续的两次线性变换，分别由 A 和 B 执行。"
     },
     {
       "id": "experiment:online-attention",
       "type": "experiment",
       "title": "分块精确注意力",
-      "summary": "原生小矩阵分块注意力，观察输出、行统计与分块调度。",
+      "summary": "计算小矩阵的分块注意力，并给出逐行归约结果。",
       "tracks": [
         "efficient",
         "video"
@@ -222,7 +275,7 @@
         "action": "online_attention",
         "source": "paper_patches.js"
       },
-      "task": "改变 chunk，比较同一 Q/K/V 的输出与统计量。",
+      "task": "固定 Q/K/V，只改 Key 块长。比较不同分块的输出，并查看归约状态如何变化。",
       "evidence": "DECLARED_OR_SYNTHETIC"
     },
     {
@@ -239,7 +292,7 @@
         "action": "lora",
         "source": "paper_patches.js"
       },
-      "task": "改变 A、B 和 alpha，检查基矩阵输出与更新量。",
+      "task": "改动 A 或 B 后，查看冻结基座的输出是否保持。用 alpha 检查增量如何缩放。",
       "evidence": "DECLARED_OR_SYNTHETIC"
     },
     {
@@ -256,7 +309,7 @@
         "action": "replay_steps",
         "source": "kv_cache_lab.js"
       },
-      "task": "观察缓存状态、历史位置与后续查询。",
+      "task": "回放序列增长过程。查明后续查询需要的 K/V 此时落在哪个物理块。",
       "evidence": "SYNTHETIC_NUMERIC"
     },
     {
@@ -271,10 +324,11 @@
       ],
       "launch": {
         "kind": "external-link",
-        "url": "https://github.com/poloclub/transformer-explainer"
+        "url": "https://poloclub.github.io/transformer-explainer/"
       },
       "tasks": [
-        "阅读 Token、注意力与输出概率的计算路径。"
+        "选中一个预测位置，找到权重应用于 Value 的那一步。",
+        "固定提示词和 Top-k 后调节 Temperature。查看概率是否更集中于排名靠前的候选 Token。"
       ]
     },
     {
@@ -289,10 +343,11 @@
       ],
       "launch": {
         "kind": "external-link",
-        "url": "https://github.com/bbycroft/llm-viz"
+        "url": "https://bbycroft.net/llm"
       },
       "tasks": [
-        "沿一个 Token 的计算路径观察模型层级。"
+        "沿同一 Token 的残差流找到 Attention 与 MLP 的张量，核对它们分别使用哪些轴。",
+        "挑两个 Transformer Block，比一比 MLP 路径上的张量形状和依赖。"
       ]
     },
     {
@@ -308,7 +363,7 @@
         "url": "https://github.com/poloclub/diffusion-explainer"
       },
       "tasks": [
-        "观察生成过程与文本条件。"
+        "固定提示词，沿去噪步骤查看输出如何变化。用界面中的文本路径找到条件参与计算的位置。"
       ]
     },
     {
@@ -325,7 +380,8 @@
         "url": "https://github.com/jessevig/bertviz"
       },
       "tasks": [
-        "选择不同层和注意力头，比较 Token 关系。"
+        "固定一句话和其中一个 Token。切换层或注意力头，查看它最强的连接指向哪里。",
+        "比较多个头时保留当前输入和模型设置，结论只适用于这些条件。"
       ]
     },
     {
@@ -344,7 +400,7 @@
         "url": "https://github.com/lutzroeder/netron"
       },
       "tasks": [
-        "加载受支持的模型文件，定位算子与张量连接。"
+        "加载受支持的模型文件。沿目标算子的输入找到给它提供张量的上游节点。"
       ]
     },
     {
@@ -363,7 +419,8 @@
         "url": "https://github.com/marimo-team/marimo"
       },
       "tasks": [
-        "编写可重复的数学实验，改变参数并观察结果。"
+        "把模型修订、输入和随机种子作为笔记本参数，重新运行时可复用同一配置。",
+        "将采集设置与原始 Trace 一起保存，方便核对相同输入是否到达同一模块。"
       ]
     },
     {
@@ -377,7 +434,7 @@
       ],
       "status": "hypothesis",
       "prediction": "具有可组合归约状态的计算阶段可能支持分块执行和中间量复用。",
-      "test": "分解 FFN 算子、定位跨通道耦合与累加状态，构造精确参考及分块实现，比较数值和访存。"
+      "test": "先在 FFN 中找出跨通道的依赖。若有可独立累加的项，实现分块版本，并与完整参考比较数值及访存开销。"
     },
     {
       "id": "question:cache-feature",
@@ -390,7 +447,347 @@
       ],
       "status": "hypothesis",
       "prediction": "当中间特征具备稳定逻辑身份与可验证重用条件时，块级管理可能改善动态分配。",
-      "test": "确定特征生命周期与引用关系，测量分配浪费、读写成本及质量。"
+      "test": "先跟踪中间特征在各步之间的引用，得到能重用的条件。再比较分块前后的空间浪费和搬运开销，并核查生成质量是否变化。"
+    },
+    {
+      "id": "concept:rope",
+      "type": "concept",
+      "title": "RoPE 旋转矩阵",
+      "summary": "在 Q、K 的成对通道上按位置施加正交旋转。",
+      "tracks": [
+        "efficient",
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2104.09864v5"
+      ],
+      "definition": "对相同频率的通道对，R(p)ᵀR(q)=R(q−p)。",
+      "focus": "固定两根指针的位置差，测量共同平移前后是否得到同一个内积。",
+      "analogy": "把一对通道画成一根指针。每向后移动一个位置，就转过该通道对的固定角度。指针长度不变，两根一起后移时，它们之间的角度也不变。",
+      "principle": "用正交旋转表达位置。共同位置偏移在点积中对应相同的旋转，因此可以相消。"
+    },
+    {
+      "id": "concept:svd",
+      "type": "concept",
+      "title": "SVD 奇异值分解",
+      "summary": "用正交方向和非负奇异值表达矩阵。",
+      "tracks": [
+        "efficient",
+        "posttraining"
+      ],
+      "sources": [
+        "https://netlib.org/lapack/lug/node53.html"
+      ],
+      "definition": "A=UΣVᵀ，U 和 V 的列正交，Σ 的奇异值按非增序排列。",
+      "focus": "从 SVD 中舍弃一项后，重构结果与原矩阵的 Frobenius 误差由舍弃的奇异值确定。",
+      "analogy": "把单位圆上的向量送入一个满秩二维矩阵，输出组成一个椭圆。每条半轴的方向由左奇异向量给出，长度就是该方向的奇异值。右奇异向量指出单位圆上哪条直径被送到该轴。保留第一项时，第二条半轴缩到零，椭圆变为线段。",
+      "principle": "为输入和输出各选一组正交基，线性映射就可写成沿对应方向的缩放。"
+    },
+    {
+      "id": "instrument:torchlens",
+      "type": "instrument",
+      "title": "TorchLens",
+      "summary": "在本地捕获模型操作和激活，定位实际模块与调用。",
+      "tracks": [
+        "efficient",
+        "posttraining",
+        "video"
+      ],
+      "launch": {
+        "kind": "external-link",
+        "url": "https://github.com/johnmarktaylor91/torchlens"
+      },
+      "tasks": [
+        "在固定模型修订和输入的条件下捕获某层激活。",
+        "把原始产物和运行配置放在一起。关联到论文前，用门户支持的 JSON 格式记录来源。"
+      ]
+    },
+    {
+      "id": "paper:davinci-magihuman",
+      "type": "paper",
+      "title": "daVinci-MagiHuman",
+      "summary": "把条件和待去噪音视频放进同一条自注意力序列。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2",
+        "https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L899-L957",
+        "https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/common/sequence_schema.py"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "序列拼接使异质 token 共享注意力",
+        "principle": "把各模态映射到等宽向量，音频与画面就可以在同一次自注意力中直接交换信息。",
+        "basis": "首尾各 4 层有模态专用投影和归一化，中间 32 层共享主要参数。条件文本和参考图参与注意力，生成目标是音视频。"
+      },
+      "note": {
+        "question": "单流骨干能否直接用文本和参考图约束同步音视频生成？",
+        "method": "基础模型在每步联合去噪音频和视频。模型没有独立的时间步嵌入路径。",
+        "evidence": "PAPER_REPORTED。作者报告的人物生成结果基于其训练和推理设置。延迟还受蒸馏、超分辨率与解码器影响。",
+        "focus": "从作者实现的 ModalityDispatcher 跟踪 VIDEO、AUDIO 和 TEXT 的入栈映射，核对输出按哪些行拆分。"
+      }
+    },
+    {
+      "id": "paper:uniform-av",
+      "type": "paper",
+      "title": "UniForm",
+      "summary": "用任务 token 和部分去噪，在同一个音视频模型里切换生成目标。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2502.03897v2#S3.SS2"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "用噪声与损失定义条件和目标",
+        "principle": "将音频和视频 latent 重排后拼接，通过任务 ID 指定这次生成哪一侧。",
+        "basis": "音频来自频谱 VAE，视频来自 3D VAE。文本进入 STDiT3 的 cross-attention。"
+      },
+      "note": {
+        "question": "音频生成、视频生成和联合生成能否共用一个去噪器？",
+        "method": "任务 ID 经嵌入成为额外 token。联合表示送入时空块，损失掩码只作用于当前任务的目标模态。",
+        "evidence": "PAPER_REPORTED。论文在其视听数据集上报告三种任务的结果。",
+        "focus": "对照 §3.2.2 与三条损失公式，记录任务 token、干净条件和受监督的目标行各是什么。"
+      }
+    },
+    {
+      "id": "paper:ominicontrol",
+      "type": "paper",
+      "title": "OminiControl",
+      "summary": "观察参考图 patch 怎样进入 DiT，以及如何赋予它们坐标。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2411.15098v2#S3",
+        "https://github.com/Yuanshi9815/OminiControl"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "条件 patch 的坐标参与注意力打分",
+        "principle": "复用预训练图像 DiT 来处理条件图，将条件序列纳入原有多模态注意力。",
+        "basis": "空间对齐条件需要保持在目标图上的对应关系。参考主体等非对齐条件可采用不同位置偏移。"
+      },
+      "note": {
+        "question": "怎样在现有 DiT 里接入图像条件，而让每个条件 patch 对应到预期的位置？",
+        "method": "条件图和生成图复用视觉处理路径。条件图的坐标由任务决定，并随 token 一起进入位置编码。",
+        "evidence": "PAPER_REPORTED。论文评估图像控制与主体生成，应用范围为图像。",
+        "focus": "画出条件 patch 与目标 patch 的坐标。比较边缘图的同位控制与参考主体图的位置设置。"
+      }
+    },
+    {
+      "id": "paper:monl-avdit",
+      "type": "paper",
+      "title": "MoNL · AVDiT",
+      "summary": "按模态与时间段给每一块分配自己的扩散步。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2405.13762v1#S3",
+        "https://research.google/pubs/a-versatile-diffusion-transformer-with-mixture-of-noise-levels-for-audiovisual-generation-2/"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "联合噪声预测中的分块时间步",
+        "principle": "把全局扩散步改写为 t[m,b]。把已知块放在干净边界，才能在同一个训练目标下定义不同的条件任务。",
+        "basis": "切换任务时要让推理的噪声配置落在训练覆盖的范围。时间段映射必须保留音视频的对齐关系。"
+      },
+      "note": {
+        "question": "给定音频或少量已知时间段时，能否使用同一个去噪器生成其余部分？",
+        "method": "前向扩散在每个模态时间块分别加噪。训练共同的噪声预测网络，根据任务安排各块的时间步。",
+        "evidence": "PAPER_REPORTED。作者比较不同噪声策略对音视频生成及插值任务的影响。",
+        "focus": "读 §3 的 Eq. (5)。分别写出已知音频和两端已知视频时的时间步配置。"
+      }
+    },
+    {
+      "id": "paper:ltx-2",
+      "type": "paper",
+      "title": "LTX-2",
+      "summary": "音频与视频维护不同的隐状态，通过双向 cross-attention 交互。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2601.03233v1#S3",
+        "https://github.com/Lightricks/LTX-2"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "在两条保留独立表示的流之间传递信息",
+        "principle": "用不对称的音频和视频骨干分别处理两种 latent，通过层内的跨模态注意力交换信息。",
+        "basis": "音频和视频由各自的 VAE 编码。跨模态交互依赖时序位置编码，条件文本还有独立的编码路径。"
+      },
+      "note": {
+        "question": "联合生成能否在保留视频骨干容量的同时，为声音使用较小的独立表示？",
+        "method": "视频和音频流各自计算，双向 cross-attention 将另一侧的状态带入每条流。",
+        "evidence": "PAPER_REPORTED。作者的质量与同步结果包含其模型规模、训练和推理设置。",
+        "focus": "画一层的视频 Query 到音频 Key 的路径。与单流自注意力的同名分块比较投影和 Softmax 范围。"
+      }
+    },
+    {
+      "id": "paper:stripeattn",
+      "type": "paper",
+      "title": "StripeAttn",
+      "summary": "对 H3 只稀疏视频到视频的注意力，其余模态连接保持稠密。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2612.12344v1#S3",
+        "https://arxiv.org/html/2612.12344v1#S4"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "按模态选择稀疏子矩阵",
+        "principle": "远帧读取与查询对应的空间条带，近帧保留局部全帧上下文。可再用文本和音频等信息检索视频块。",
+        "basis": "观察来自 MiniMax-H3 的模型与输入设置。音画同步还依赖音频到视频及视频到音频的连接。"
+      },
+      "note": {
+        "question": "视频 token 占据主要注意力成本时，剪哪些边最少伤害音画同步？",
+        "method": "在同一条打包序列内，只改动视频到视频掩码。实际内核按页索引读取选中的 Key。",
+        "evidence": "PAPER_REPORTED。原文用 H3 的延迟、质量与消融结果评估，未在门户复跑。",
+        "focus": "对照 §4.3 的双向跨模态消融与同预算远端块对照。将可见性造成的误差与内核执行成本分开检查。"
+      }
+    },
+    {
+      "id": "paper:omniforcing",
+      "type": "paper",
+      "title": "OmniForcing",
+      "summary": "用相同物理时长的块对齐异速音视频序列。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2603.11647v1#S3.SS2",
+        "https://github.com/OmniForcing/OmniForcing"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "在共同物理时间上定义块因果性",
+        "principle": "让当前音视频块只读取同块和较早的块，并保留全局前缀。",
+        "basis": "论文配置下每秒有 3 个视频 latent 帧和 25 个音频 latent 帧。视频帧还包含多个空间 token。"
+      },
+      "note": {
+        "question": "原本离线双向的视听模型，怎样改成逐块生成而避免时间错配？",
+        "method": "由双流 LTX-2 蒸馏得到块因果模型。第一组 VAE latent 作全局前缀，音频与视频按物理秒对齐可见范围。",
+        "evidence": "PAPER_REPORTED。论文在其蒸馏和缓存配置下衡量首块延迟及同步。",
+        "focus": "看 Fig. 3。固定同一个视频 Query，用秒数找可见音频块，再与等 token 数切分的结果比较。"
+      }
+    },
+    {
+      "id": "paper:sparkstreamer",
+      "type": "paper",
+      "title": "SparkStreamer",
+      "summary": "将单流 H3 改成按时间块生成，并防止音频编码前视泄漏。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2612.04263v1#S3.SS1",
+        "https://arxiv.org/html/2612.04263v1#S4"
+      ],
+      "stage": "drafted",
+      "targetLevel": "L1",
+      "outline": {
+        "idea": "块因果性必须覆盖编码器的输入范围",
+        "principle": "查询只读当前块和有限历史。切音频历史时还要扣除编码器已经看过的未来，否则掩码仍会漏掉因果约束。",
+        "basis": "论文用 5 个视频 latent 划一块，按该音频 VAE 的前视范围提前结束音频历史。最终音频仍用原时码拼接。"
+      },
+      "note": {
+        "question": "从单流 H3 迁移到流式音视频时，只改 DiT 掩码够不够？",
+        "method": "冻结 H3 基座，通过适配器迁移到块因果推理。读写缓存时区分当前带噪块和历史干净块。",
+        "evidence": "PAPER_REPORTED。延迟涉及稀疏计算、蒸馏、量化和部署配置。",
+        "focus": "先读 Fig. 4–5，画出下个视频块开始时历史音频的可见区间，再检查其中的 latent 是否读取过未来采样。"
+      }
+    },
+    {
+      "id": "concept:modality-token-role",
+      "type": "concept",
+      "title": "模态身份、条件角色与时间坐标",
+      "summary": "在共享序列中保留每行的来源，并单独记录扩散时是否更新它。",
+      "tracks": [
+        "video"
+      ],
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2",
+        "https://arxiv.org/html/2502.03897v2#S3.SS2",
+        "https://arxiv.org/html/2405.13762v1#S3",
+        "https://arxiv.org/html/2603.11647v1#S3.SS2"
+      ],
+      "definition": "模态标识来源；角色决定该行提供条件还是由采样器更新；时间坐标表示音视频在信号里的位置。文本可作为全局条件。",
+      "principle": "同一模态可以同时出现条件行与目标行。两行是否对应同一时刻，要看编码后的物理时间。",
+      "analogy": "把录音与视频剪辑放进同一张工作表，用来源标签决定回导到哪条轨道。已有参考与需要补齐的片段可以来自同一条轨道，时码还要单独对齐。",
+      "focus": "测试换序前后的可逆性。只移动行而遗漏索引时，即使模型能计算，回写和注意力位置也可能错位。"
+    },
+    {
+      "id": "question:multimodal-diffusion-blocks",
+      "type": "question",
+      "title": "单流扩散 Transformer 的条件 token 与模态切块",
+      "summary": "条件和目标可以在一条序列中共享注意力。为每行保留模态身份与条件角色后，仍可依据物理时码划分生成块。",
+      "tracks": [
+        "video"
+      ],
+      "status": "hypothesis",
+      "prediction": "固定保留边数时，裁剪音视频连接可能比仅裁剪视频到视频造成更大的同步误差。",
+      "test": "对同一批带事件时刻的输入比较稠密注意力和两种等预算掩码。对齐随机种子和采样步数，检查同步误差与延迟。"
+    },
+    {
+      "id": "concept:wan-layernorm",
+      "type": "concept",
+      "title": "LayerNorm 的共享分母",
+      "summary": "整行共用均值和方差，一个通道的更新可以改变另一个通道的归一化结果。",
+      "tracks": [
+        "video"
+      ],
+      "definition": "对同一位置的 d 个特征减去行均值，再除以行方差加 ε 的平方根。这里取 Wan 首层无仿射的情形。",
+      "principle": "静态条件与当前状态相加后共同决定每一行的缩放。",
+      "focus": "第三个通道保持 −1。只改变前两个通道，观察第三个通道经过归一化后怎样变化。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/03_INFORMATION_DEPENDENCY.md",
+        "https://arxiv.org/abs/1607.06450"
+      ]
+    },
+    {
+      "id": "question:wan-information-flow",
+      "type": "question",
+      "title": "首帧固定，Wan 每一步还要重算什么？",
+      "summary": "跟随一个视频位置走过四步去噪。追到第一层 QKV 入口，看看固定条件怎样参与动态计算。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "若紧凑表示能在多层保持有效，减少实际执行的位置数或投影宽度才可能带来可观的整片收益。",
+      "test": "固定图文条件、种子和调度，核对恢复后的逐位置变化，再比较包含恢复成本的整片时间与运动纹理。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/PORTAL_REVIEW.md"
+      ]
+    },
+    {
+      "id": "question:wan-self-attention",
+      "type": "question",
+      "title": "改一个位置，为什么整行权重都变了？",
+      "summary": "给一个位置的一个通道加 2，沿 Wan 首层追踪这次改动。为什么注意力读出增加，写回的残差却减少了？",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "只改变一个位置时，其他查询行中未改键的权重保持相对比例。被改位置的查询也可能变化。",
+      "test": "在相同权重与网格下分别修改单通道和整行，核对分数、归一化权重、读出和门控写回。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md"
+      ]
     }
   ],
   "relations": [
@@ -440,7 +837,7 @@
       "from": "concept:log-sum-exp",
       "to": "concept:softmax",
       "type": "requires",
-      "reason": "归一化分母与概率计算直接相关。",
+      "reason": "Softmax 每项的对数权重都减去同一行的 LSE。",
       "sources": [
         "https://arxiv.org/abs/2205.14135",
         "https://arxiv.org/abs/1706.03762"
@@ -521,7 +918,7 @@
       "from": "paper:flash-attention",
       "to": "paper:paged-attention",
       "type": "contrasts_with",
-      "reason": "前者围绕注意力中间量 IO，后者围绕 KV Cache 动态分配；比较各自的作用位置。",
+      "reason": "FlashAttention 处理一次前向中的中间矩阵。PagedAttention 管理跨生成步保留的 K/V。",
       "sources": [
         "https://arxiv.org/abs/2205.14135",
         "https://arxiv.org/abs/2309.06180"
@@ -553,6 +950,226 @@
       "reason": "从逻辑身份与物理块组织出发探索视频特征缓存。",
       "sources": [],
       "scope": "hypothesis"
+    },
+    {
+      "to": "concept:svd",
+      "type": "requires",
+      "reason": "用固定矩阵的截断理解低秩约束，再比较 LoRA 的训练目标。",
+      "sources": [
+        "https://arxiv.org/html/2106.09685v2#S7"
+      ],
+      "scope": "conceptual",
+      "from": "paper:lora"
+    },
+    {
+      "to": "concept:low-rank",
+      "type": "requires",
+      "reason": "因子内维直接决定权重增量的秩上界。",
+      "sources": [
+        "https://arxiv.org/html/2106.09685v2#S4"
+      ],
+      "scope": "conceptual",
+      "from": "paper:lora"
+    },
+    {
+      "from": "paper:roformer",
+      "to": "concept:rope",
+      "type": "requires",
+      "reason": "从二维正交矩阵得到相对位置旋转。",
+      "sources": [
+        "https://arxiv.org/html/2104.09864v5#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:davinci-magihuman",
+      "type": "shares_structure",
+      "reason": "参考图和带噪音视频在同一个自注意力序列中相遇。",
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:uniform-av",
+      "type": "contrasts_with",
+      "reason": "UniForm 把音视频联合表示和外部文本 cross-attention 分开，提供任务 token 的对照。",
+      "sources": [
+        "https://arxiv.org/html/2502.03897v2#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:ominicontrol",
+      "type": "shares_structure",
+      "reason": "图像条件也能作为额外的 patch 进入原有注意力，需要为它们确定坐标。",
+      "sources": [
+        "https://arxiv.org/html/2411.15098v2#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:monl-avdit",
+      "type": "shares_structure",
+      "reason": "按模态和时间段改变噪声配置，使给定块与待生成块共用去噪器。",
+      "sources": [
+        "https://arxiv.org/html/2405.13762v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:ltx-2",
+      "type": "contrasts_with",
+      "reason": "LTX-2 通过两个独立流之间的 cross-attention 实现交互。",
+      "sources": [
+        "https://arxiv.org/html/2601.03233v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:stripeattn",
+      "type": "motivates",
+      "reason": "在 H3 上保留音频和文本连接，只裁剪视频到视频，可作为等预算消融基线。",
+      "sources": [
+        "https://arxiv.org/html/2612.12344v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:omniforcing",
+      "type": "shares_structure",
+      "reason": "不同帧率的两种 latent 用相同物理时长划定块的可见范围。",
+      "sources": [
+        "https://arxiv.org/html/2603.11647v1#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "paper:sparkstreamer",
+      "type": "shares_structure",
+      "reason": "H3 改成流式生成时，编码器前视也进入因果边界。",
+      "sources": [
+        "https://arxiv.org/html/2612.04263v1#S3.SS1"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:multimodal-diffusion-blocks",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "识别当前行的来源后，仍须查明确认角色和时码才能确定生成目标。",
+      "sources": [
+        "https://arxiv.org/html/2603.21986v1#S2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:davinci-magihuman",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "共享自注意力仍要保留模态分派和每行的输出身份。",
+      "sources": [
+        "https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L899-L957"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:uniform-av",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "任务 ID 决定本次生成哪类输出，音视频编码器同时保留各自的来源。",
+      "sources": [
+        "https://arxiv.org/html/2502.03897v2#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:monl-avdit",
+      "to": "concept:modality-token-role",
+      "type": "requires",
+      "reason": "块的条件角色对应推理时给定的噪声状态。",
+      "sources": [
+        "https://arxiv.org/html/2405.13762v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:omniforcing",
+      "to": "paper:ltx-2",
+      "type": "extends",
+      "reason": "由 LTX-2 的双向双流教师蒸馏得到块因果音视频模型。",
+      "sources": [
+        "https://arxiv.org/html/2603.11647v1#S3.SS2"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "paper:stripeattn",
+      "to": "paper:flash-attention",
+      "type": "shares_structure",
+      "reason": "保留边上的注意力用分块归约处理，论文的稀疏变化发生在可见边集合上。",
+      "sources": [
+        "https://arxiv.org/html/2612.12344v1#S3"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:wan-information-flow",
+      "to": "concept:wan-layernorm",
+      "type": "requires",
+      "reason": "首层时间调制读取归一化的结果，先检查行内共享的统计量。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/03_INFORMATION_DEPENDENCY.md"
+      ],
+      "scope": "conceptual"
+    },
+    {
+      "from": "question:wan-information-flow",
+      "to": "question:cache-feature",
+      "type": "motivates",
+      "reason": "专家切换时需要重新核对缓存中每一行的身份。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d35f764276099e80cc3e64e6e102fee72bb97a85/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md"
+      ],
+      "scope": "hypothesis"
+    },
+    {
+      "from": "question:wan-self-attention",
+      "to": "question:wan-information-flow",
+      "type": "extends",
+      "reason": "从时间调制后的首层输入开始，沿 QKV 继续追踪跨位置读取。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/e9b885266d05d3e18ac9899a7020a7e8843410df/research/learning_tree/04_SELF_ATTENTION.md"
+      ]
+    },
+    {
+      "from": "question:wan-self-attention",
+      "to": "paper:roformer",
+      "type": "requires",
+      "reason": "同一二维旋转的相对角关系，在视频中沿三个坐标轴分别使用。",
+      "scope": "conceptual",
+      "sources": [
+        "https://arxiv.org/abs/2104.09864"
+      ]
+    },
+    {
+      "from": "question:wan-self-attention",
+      "to": "paper:flash-attention",
+      "type": "shares_structure",
+      "reason": "相同的 Softmax 加权和可以按键分块归约，保留当前最大值与归一化统计量。",
+      "scope": "conceptual",
+      "sources": [
+        "https://arxiv.org/abs/2205.14135"
+      ]
     }
   ]
 }

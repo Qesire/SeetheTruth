@@ -1,0 +1,127 @@
+import WanTrace from '../components/WanTrace.astro';
+import WanBudget from '../components/WanBudget.astro';
+import ConceptExperiment from '../components/ConceptExperiment.astro';
+import { byId, itemPath } from '../lib/catalog.js';
+
+export const research = new URL('./', byId.get('question:wan-information-flow').sources[0]).href;
+export const native = 'https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/';
+
+<h2 id="trace">提示词何时抵达第一层？</h2>
+
+在 Wan2.2 I2V A14B 的四步蒸馏配置中，前两步用高噪声专家 H，后两步用低噪声专家 L。**先盯住自注意力 QKV 一行，把第 0 步切到第 1 步。** 选表头和行名，可以在表下追踪一条从来源到目标的路径。
+
+<WanTrace />
+
+第 0 步，首层自注意力读入的是噪声、首帧条件和时间调制产生的特征。稍后的交叉注意力才把文本写入视频残差。整网从残差读出速度，采样器再把速度写进下一步的潜变量。第 1 步的首层现在有了一条来自提示词的路径。
+
+这里的“本步路径”包含经过本步其他算子的传递。固定本步状态 $x_k$ 单独更换当前文本，与从同一噪声开始换词重跑，检验的是两个不同的问题。图中固定网格与执行配置。首帧列含掩码，时间列指当前步的调度信息。文字路径给出一条可达路线，表中的各行按首次使用的位置排列。图标表示结构依赖，实际变化幅度取决于输入和权重。
+
+<h2 id="loop">四次写回如何连接</h2>
+
+一次前向处理视频的全部潜时间位置。81 帧、464 × 832 的视频经 VAE 映射到 $16\times21\times58\times104$。其中的 21 表示视频时间，四次去噪沿另一条轴推进。
+
+按噪声端 $\sigma=1$ 的约定，训练配对路径为 $x_\sigma=(1-\sigma)z+\sigma\epsilon$。模型根据它看到的状态和条件预测速度。上图每段色条的长度与该步的 $h_k$ 成正比，最长一段对应 0.625。
+
+$$
+\begin{aligned}
+h_k&=\sigma_k-\sigma_{k+1},\\
+x_{k+1}&=x_k-h_kv_k.
+\end{aligned}
+$$
+
+固定输入时，同样的速度偏差在末步写回的直接作用是首步的 10 倍。早期状态偏差还会改变后续的速度预测，比较终局要沿两条轨迹继续积分。<a href={native + 'schedulers/wan/step_distill/scheduler.py#L42-L53'}>调度器源码</a>先减后加再转换精度。<a href={research + '02_FLOW_MATCHING_AND_SAMPLING.md'}>查看原始时间网格与误差分解</a>。
+
+<h2 id="conditions">能保留哪一部分首帧信息？</h2>
+
+把一个 $1\times2\times2$ 的块展平。动态潜变量 $x$ 和图像条件 $z_I$ 各有 64 个数，掩码 $M$ 有 16 个。投影到 5,120 维时，固定专家就可以把图像、掩码和偏置合并为一项。
+
+$$
+\begin{aligned}
+c&=W_Iz_I+W_MM+b,\\
+r&=W_xx+c.
+\end{aligned}
+$$
+
+在第 0、1 步之间，$\Delta r=W_x\Delta x$。从第 1 步进入第 2 步时权重改变，静态项也要按低噪声专家重新确定。文本 K/V 同样要核对专家、层、文本以及精度与布局。即使键值保持不变，当前视频产生的查询仍会改变交叉注意力输出。<a href={native + 'networks/wan/infer/pre_infer.py'}>核对入口投影</a>。
+
+<h2 id="denominator">为什么第三个通道也会变？</h2>
+
+在四通道例子中，把动态项 $(a,-a,0,0)$ 与固定项 $(0,1,-1,0)$ 相加。整行均值恰好是零，第三个通道保持 $-1$。第一层 LayerNorm 没有可学习仿射参数，它用整行方差缩放这一项。取 $\varepsilon=10^{-6}$。
+
+$$
+n_3=\frac{-1}{\sqrt{(a^2-a+1)/2+\varepsilon}}.
+$$
+
+<ConceptExperiment id="concept:wan-layernorm" />
+
+先用 $a=2$ 运行，再试 $a=0$。第二次得到的第三通道和基准行相同，因为 $a=0$ 与 $a=1$ 产生了相同的方差。由此也能看到，仅凭某次输出相同，很难判断一个输入是否参与计算。
+
+<h2 id="modulation">时间表提前知道，能提前算多少？</h2>
+
+令 $n$ 为归一化结果。首层 AdaLN 产生 $u=(1+s)\odot n+b_t$。固定专家，把相邻两次调用的变化按旧状态展开。
+
+$$
+\begin{aligned}
+\Delta u={}&(1+s_0)\odot\Delta n\\
+ &+\Delta s\odot n_0+\Delta b_t\\
+ &+\Delta s\odot\Delta n.
+\end{aligned}
+$$
+
+旧行 $n_0$ 和时间表足以给出中间一行。最后一行是时间与状态共同变化产生的交互项，必须知道当前的 $\Delta n$ 才能确定。沿 $u$ 进入<a href={itemPath(byId.get('question:wan-self-attention'))}>下一讲的首层自注意力实验</a>。<a href={native + 'networks/wan/infer/transformer_infer.py#L171-L264'}>对照六组调制参数及首层投影</a>。
+
+<h2 id="width">缩短每行，还是减少行数？</h2>
+
+单首帧的掩码在块内重复 16 次，保留一个值就够了。再加上表示偏置的常数，$\xi=[x;z_I;m;1]$ 共有 130 维。一般掩码需要 145 维。这两种表示都保留 $21\times29\times52=31{,}668$ 个位置。
+
+<details class="course">
+<summary>R10 · 130 个坐标怎样穿过 LayerNorm？</summary>
+
+写成 $r=B\xi$，令 $H$ 为去均值投影，$d=5120$。每行的归一化分母是一个标量，可以在紧凑坐标上求出。
+
+$$
+\begin{aligned}
+G&=(HB)^\top(HB)/d,\\
+n&=HB\xi/\sqrt{\xi^\top G\xi+\varepsilon}.
+\end{aligned}
+$$
+
+固定专家和时间类，可预乘 $W_L\,\mathrm{diag}(1+s)HB$，偏置为 $W_Lb_t+b_L$，其中 $L$ 取 Q、K、V 任一投影。残差旁路仍需原来的 $r$。<a href={research + 'MECHANISM_REVIEW.md'}>合成 FP64 复核</a>支持这一代数变换，真实权重下的 BF16 舍入、量化边界与耗时仍待验证。
+
+</details>
+
+把首层 QKV 的投影输入从 5,120 缩到 130，局部主乘加量缩小约 **39.38 倍**。原来这三次投影只占 40 层主要乘加量的 **0.3125%**。要扩大收益，需要说明紧凑表示在哪些后续层仍然成立。
+
+另一条路是 R05。若一次前向只处理比例 $\rho$ 的位置，视频两两交互数量按 $\rho^2$ 变化，逐行投影和视频对文本的交互按 $\rho$ 变化。试着只勾选第 1、3 步，观察覆盖范围如何改变四步总量。
+
+<WanBudget />
+
+<details class="course">
+<summary>复算分母 · 每次前向 797.039 T MAC</summary>
+
+记 $N=31{,}668$，$d=5120$，前馈宽度 $m=13{,}824$，文本长度 $L=512$。一个专家有 40 层，采用完整自注意力。以下分别为每层的二次项、一次项和固定项，单位为乘加。
+
+$$
+\begin{aligned}
+A&=2N^2d,\\
+B&=6Nd^2+2Ndm+2NLd,\\
+C&=2Ld^2.
+\end{aligned}
+$$
+
+选中的一步按 $40(A\rho^2+B\rho+C)$ 计，其他步仍用完整行数。这是连续比例下的条件估算，省略偏置、归一化、激活、Softmax、输入输出头、VAE、访存及调度。实际执行还要计入恢复位置与算子对齐的代价。
+
+</details>
+
+<h2 id="research">哪些问题值得先验证？</h2>
+
+研究排序看可影响的计算范围，再看同一位置已有工作能解决多少。下列论文用于定位已有机制，四步配置的效果需要单独核对。
+
+1. **R05 · 哪些位置可以暂时合并？** [DLFR-Gen](https://openaccess.thecvf.com/content/ICCV2025/papers/Yuan_DLFR-Gen_Diffusion-based_Video_Generation_with_Dynamic_Latent_Frame_Rate_ICCV_2025_paper.pdf) 已利用动态潜帧率减少后续计算。这里要检验恢复到原网格时，手指运动和局部纹理能否分别保留。
+2. **R04、R03c 与 R10 · 紧凑坐标能走多远？** [Chipmunk](https://arxiv.org/abs/2506.03275) 选择变化显著的列，[TeaCache](https://arxiv.org/abs/2411.19108) 借时间调制信号决定刷新。需要追踪入口子空间之外的新方向，并确认实际执行的矩阵是否随之缩小。
+3. **R07 与 R08 · 替代一次计算后，误差怎样传播？** [SenCache](https://arxiv.org/abs/2602.24208) 从速度对输入的敏感性研究复用。固定种子，对照“只替换一步后恢复原模型”和“持续替换”的最终输出，可区分一步扰动与连续反馈。
+4. **R06 · 少量观测会漏掉什么？** [ToCa](https://arxiv.org/abs/2410.05317) 研究不同位置对复用的敏感性。固定观测数和成本，对比所选位置与随机位置，检查未观测区域的邻边变化。
+
+R01 和 R02a 属于固定条件的工程复用，R02b 可用来研究给定键值时的查询响应。这里的四步配置关闭显式 CFG，R09 留给有条件和无条件两路前向的模型。<a href={research + 'RESEARCH_PRIORITY_QUEUE.md'}>完整顺序</a> · <a href={research + 'MECHANISM_LITERATURE_MATRIX.md'}>按作用位点查文献与效果</a>。
+
+**已有实测提供另一把尺。** 在 A100 上，已有的 wide8192 使用逐位置锚点和 64 个真实观测点。三个开发来源、每源两对，热进程从生成到存盘均值从 41.532 秒降到 39.440 秒，减少 5.04%。这组数据只验证该联合读出配置。上面的减行方案还需要配对计时与成片复核。<a href={new URL('../../reports/20261122/fourstep-wide8192-185220/timing.json', research).href}>六对原始记录</a> · <a href={research + 'PORTAL_REVIEW.md'}>回到 FFNDS 讲义</a>。

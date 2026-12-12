@@ -1,0 +1,55 @@
+import AttentionBitLab from '../components/AttentionBitLab.astro';
+
+## 1. 登记这一轮能看到的内容
+
+假设正在生成门合上的片段。你收到一段文字、当前版本的音频片段和一格尚待去噪的视频。先把它们写进同一张表。每行带着来源和位置，另外注明这一轮是否要更新它。如果某张图是给定的参考，它和视频同属视觉模态，但你应保留那张参考图的原值。打包时可以搬动行，只要它的标签和位置也跟着搬。
+
+在硬件上，这张表可放在显存里。布局使你能从行号找到需要搬来的字节，模态标签使实现能找到对应的投影或调制。只是换了存放顺序时，行与行的计算关系仍可保持。
+
+## 2. 把当前视频格变成一次查询
+
+选中那格视频，用学到的投影从它的当前状态算出 Query。对可能参与计算的每行，Key 用来与 Query 做点积，Value 是拿来加权的内容。相同的读法适用于音频和文本，因为输入投影把它们表示成了能共同计算的向量。它们在时间上是否接近，还可以由作用于 Q 和 K 的位置编码表达。[MagiHuman 的 QKV 路径](https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L619-L651)
+
+下面固定 $q=1$，把每个 Key 和 Value 缩成一个数字。此时点积就是 Key 本身，Value 表示要融合的那个特征分量。
+
+<table class="hardware-key-table">
+  <thead><tr><th scope="col">来源</th><th scope="col">分数</th><th scope="col">特征值</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">文字</th><td>0</td><td>0</td></tr>
+    <tr><th scope="row">音频</th><td>1</td><td>4</td></tr>
+    <tr><th scope="row">视频</th><td>0</td><td>2</td></tr>
+  </tbody>
+</table>
+
+## 3. 决定这一格能看哪些内容
+
+假设你允许这次查询看文字和视频，暂时拿走音频行。两条可见记录的分数都是 0，指数权重各为 1，合成特征就是 $(0+2)/2=1$。
+
+如果现在打开音频行，新增的指数权重是 $e$。你要把音频值 $4$ 乘上 $e$，也要把 $e$ 加进分母，结果变成 $(2+4e)/(2+e)\approx2.72835$。音频加入同一个分母后，原来两行的权重也随之降低。**允许谁参与**由可见集合决定。集合固定后，**参与者各占多少**才由分数决定。
+
+## 4. 显存里的表太大，就一片片读
+
+设你先处理文字和视频。处理完之后，手边只留三个量 $m=0$、$\ell=2$、$u=2$。$m$ 是已读分数的最大值，它确定指数权重使用的单位。$\ell$ 记录总权重，$u$ 是加权特征的和。
+
+接下来搬来音频块，发现新分数 1 比原最大值大。先把旧的 $\ell$ 与 $u$ 同乘 $e^{-1}$，就把旧账换到了新的单位。音频在新单位下的权重是 1，因此在分母上加 1，在分子上加 4。
+
+$$
+(m,\ell,u)=\bigl(1,\ 2e^{-1}+1,\ 2e^{-1}+4\bigr),\qquad o=\frac{u}{\ell}.
+$$
+
+这样可得到与整行计算相同的实数结果。在 GPU 上，线程可以用寄存器保留这份小账，当前搬来的 K/V 块可暂存于共享内存。片上工作区能放多少数据决定每次处理的块大小。处理过的分数不用写成一整张矩阵。这里的切块改变了计算的组织方式，保留了第 3 步决定的可见集合。[FlashAttention §3](https://arxiv.org/html/2205.14135v2#S3) · [FlashAttention-2 §3](https://arxiv.org/html/2307.08691v1#S3)
+
+## 5. 把算出的特征交回去噪过程
+
+把 $o$ 放回这个视频 Query 的输出行。它是供后续层使用的特征。完整去噪器给出本轮预测后，采样器才据此更新目标 latent，然后继续下一轮。固定的参考行可以提供信息，其原始 latent 由采样器保留。它在中间层的状态仍可能随其他行变化，所以还要检查该状态是否恒定，才知道能否跨步复用 K/V。[H3 采样器的写回切片](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L219-L242)
+
+## 用这套演算判断切块效果
+
+如果你只把同一批允许读取的行分成更小的块，第 4 步的汇总结果在实数算术中保持不变。如果你决定某块不可见，变化发生在第 3 步，分母也跟着改变。若希望节省显存流量，要在搬运之前就排除整个块。即使少发一次读取，有重叠的缓存扇区仍可能被其他行带进片上，因此实际收益要用显存读字节和时间核对。[StripeAttn 的块索引执行](https://arxiv.org/html/2612.12344v1#S3.SS4) · [CUDA 的访存合并](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#coalesced-access-to-global-memory)
+
+<details class="course">
+  <summary>展开核对实验</summary>
+  <p>先关闭音频读取，试算的输出应为 1。打开读取后，翻转音频 Key 的符号位会把音频分数改成 −1，输出约为 1.46609。</p>
+  <AttentionBitLab />
+  <p>浏览器复用原生在线归约。仓库里的 <code>scripts/<wbr />trace_av_attention_bits.py</code> 在 CUDA 上单独核对了同一行的数据位和读取许可。它覆盖一个 Query 的数值，整模型访存量仍需测量。</p>
+</details>

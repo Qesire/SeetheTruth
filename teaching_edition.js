@@ -1,4 +1,5 @@
 (function(){"use strict";
+if(document.querySelector('meta[name="seethetruth-edition"][content="full"]'))return;
 const u=new URL(location.href);
 if(u.searchParams.get("edition")!=="teaching"&&location.hostname!=="appassets.androidplatform.net")return;
 document.body.classList.add("teaching-edition");

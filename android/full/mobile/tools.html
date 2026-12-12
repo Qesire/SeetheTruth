@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全部工具 · SeetheTruth</title>
+<link rel="stylesheet" href="/seethetruth.css">
+<style>
+[hidden]{display:none!important}
+main{max-width:840px;margin:auto;padding:24px 16px 40px}
+h1{font:700 27px/1.35 var(--font-book);margin:5px 0 16px}
+small{color:var(--pen-red);font:700 12px var(--font-ui);letter-spacing:.12em}
+section{background:var(--paper-sheet);border:1px solid var(--rule);border-radius:10px;margin:14px 0;padding:0 16px 4px}
+h2{font:700 16px/1.6 var(--font-ui);margin:12px 0 6px;color:var(--pen-blue)}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));column-gap:22px}
+a{display:flex;align-items:center;justify-content:space-between;border-top:1px dashed var(--rule-soft);min-height:46px;color:var(--ink);text-decoration:none;font:500 15px/1.55 var(--font-ui)}
+a::after{content:'›';color:var(--pen-blue);font-size:22px;margin-left:4px}
+input{width:100%;min-height:44px;font-size:16px}
+p,footer a{font:13px/1.7 var(--font-ui);color:var(--ink-2)}
+footer{padding:0 10px}
+</style>
+</head>
+<body>
+<main>
+<small>SEETHETRUTH</small>
+<h1>全部工具</h1>
+<input type="search" aria-label="查找工具" placeholder="搜索工具，如 Wan、训练、KV">
+<p hidden role="status">没有找到匹配的工具。</p>
+<section><h2>研究门户</h2><nav>
+<a href="/portal/dist/">研究航道与横切机理</a>
+<a href="/portal/dist/library/">论文与概念知识库</a>
+<a href="/portal/dist/observatory/">仪器室与论文记录</a>
+<a href="/portal/dist/#reading">我的阅读</a>
+<a href="/portal/dist/questions/wan-information-flow/">Wan 四步去噪</a>
+<a href="/portal/dist/questions/wan-self-attention/">Wan 第四讲 · 自注意力</a>
+</nav></section>
+<section><h2>模型与观测</h2><nav>
+<a href="/index.html">模型全息图与源码解析</a>
+<a href="/real_model_lab.html">真实模型证据</a>
+<a href="/telemetry.html">性能与张量观测</a>
+<a href="/wan_ffn_lab.html">Wan FFN 源码实验</a>
+</nav></section>
+<section><h2>计算实验</h2><nav>
+<a href="/learn.html">积木工作台</a>
+<a href="/capabilities.html">积木能力矩阵</a>
+<a href="/paper_lab.html">论文 Patch 实验</a>
+<a href="/tradeoffs.html">架构成本与取舍</a>
+<a href="/semantic_state.html">张量轴与状态</a>
+<a href="/cache.html">KV Cache 时间线</a>
+</nav></section>
+<section><h2>课程与训练</h2><nav>
+<a href="/teaching.html">教学中心</a>
+<a href="/engineering_journey.html">工程入门</a>
+<a href="/engineering_pipeline.html">工程训练进阶</a>
+<a href="/training.html">训练状态与优化器</a>
+<a href="/micro_training.html">训练微流程</a>
+<a href="/android_teaching.html">模型课堂旧版入口</a>
+</nav></section>
+<section><h2>DeepInfer 推理系统</h2><nav>
+<a href="/deepinfer_prefill_lab.html">DeepInfer · Prefill</a>
+<a href="/deepinfer_scheduler_lab.html">DeepInfer · 调度器</a>
+<a href="/deepinfer_kv_lifecycle_lab.html">DeepInfer · KV 生命周期</a>
+<a href="/deepinfer_worker_lab.html">DeepInfer · Worker 时序</a>
+</nav></section>
+<footer>
+<p>研究记录保存在本机。卸载前请导出需要保留的记录。外部论文和演示通过系统浏览器打开。</p>
+<a href="/mobile/notices.txt">运行环境与开源许可</a>
+<a href="/mobile/katex.txt">KaTeX 许可</a>
+</footer>
+</main>
+<script>
+const input = document.querySelector('input');
+input.addEventListener('input', () => {
+  const query = input.value.toLowerCase().trim();
+  let total = 0;
+  for (const section of document.querySelectorAll('section')) {
+    let count = 0;
+    for (const link of section.querySelectorAll('a')) {
+      link.hidden = !(section.querySelector('h2').textContent + link.textContent + link.pathname).toLowerCase().includes(query);
+      if (!link.hidden) count++;
+    }
+    section.hidden = count === 0;
+    total += count;
+  }
+  document.querySelector('[role=status]').hidden = total !== 0;
+});
+</script>
+</body></html>

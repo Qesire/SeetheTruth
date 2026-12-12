@@ -1,0 +1,15 @@
+---
+import Portal from '../../../layouts/Portal.astro';
+import Geometry from '../../../notes/multimodal-token-geometry.mdx';
+import { portalPath } from '../../../lib/catalog.js';
+---
+<Portal title="文本、音频和视频的原生几何">
+  <article class="reader">
+    <header class="intro">
+      <a href={portalPath('questions/multimodal-diffusion-blocks/')}>返回单流扩散专题</a>
+      <h1>文本、音频和视频的原生几何</h1>
+      <p class="lede">打包行号告诉 GPU 从哪里读。要保留哪一片内容，得先看它在原模态里和谁相邻。</p>
+    </header>
+    <Geometry />
+  </article>
+</Portal>

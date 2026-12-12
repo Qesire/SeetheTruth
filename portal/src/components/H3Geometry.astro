@@ -1,0 +1,111 @@
+---
+import { example, geometryReadout, initialMode, initialToken } from '../lib/h3-token-geometry.js';
+
+const display = geometryReadout(initialToken, initialMode);
+---
+<h3-geometry>
+  <form>
+    <fieldset>
+      <legend>选一个视频 token</legend>
+      <label>潜帧 <input name="frame" type="number" min="0" max={example.videoFrames - 1} value={initialToken.frame} required /></label>
+      <label>行 <input name="y" type="number" min="0" max={example.height - 1} value={initialToken.y} required /></label>
+      <label>列 <input name="x" type="number" min="0" max={example.width - 1} value={initialToken.x} required /></label>
+    </fieldset>
+    <label class="mode">
+      <span>查看怎样分块</span>
+      <select name="mode">
+        <option value="cube">VSA · 4 × 4 × 4 时空块</option>
+        <option value="stripe">StripeAttn · 同位置横条</option>
+      </select>
+    </label>
+  </form>
+  <p data-validation role="alert" hidden>请输入有效索引。潜帧可选 0–71，行可选 0–23，列可选 0–41。</p>
+  <figure style={display.variables}>
+    <div class="signal">
+      <h3>文本序列</h3>
+      <div class="text-tokens" aria-hidden="true">
+        {Array.from({ length: example.text }, (_, index) => <span>{index}</span>)}
+      </div>
+      <p data-field="text">{display.text}</p>
+    </div>
+    <div class="signal">
+      <h3>两条音频时间轴</h3>
+      <p data-field="audio">{display.audio}</p>
+      <div class="audio-lane" aria-hidden="true"></div>
+      <p data-field="left">{display.left}</p>
+      <div class="audio-lane" aria-hidden="true"></div>
+      <p data-field="right">{display.right}</p>
+    </div>
+    <div class="video">
+      <h3>视频潜帧切面</h3>
+      <p>每格一个空间 token。轮廓标出所选块在这一帧的截面。</p>
+      <div class="grid" aria-hidden="true"><span class="region"></span><span class="point"></span></div>
+      <p>序列行号与 RoPE 坐标 <span data-field="video">{display.video}</span></p>
+    </div>
+    <figcaption role="status">
+      <strong data-field="blockName">{display.blockName}</strong>
+      <span data-field="block">{display.block}</span>
+      <span>所选潜帧的媒体时间为 <span data-field="time">{display.time}</span>。</span>
+    </figcaption>
+  </figure>
+  <p>同一视频 token 在 StripeAttn 的 64 行评分分块中属于第 <span data-field="route">{display.route}</span> 块。编号从 0 开始。</p>
+</h3-geometry>
+
+<script>
+  import { geometryReadout } from '../lib/h3-token-geometry.js';
+
+  class H3Geometry extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const form = this.querySelector('form');
+      const figure = this.querySelector('figure');
+      const fields = this.querySelectorAll('[data-field]');
+      const validation = this.querySelector('[data-validation]');
+      const update = () => {
+        validation.hidden = form.checkValidity();
+        if (!validation.hidden) return;
+        const data = new FormData(form);
+        const token = { frame: Number(data.get('frame')), y: Number(data.get('y')), x: Number(data.get('x')) };
+        const display = geometryReadout(token, data.get('mode'));
+        figure.setAttribute('style', display.variables);
+        for (const field of fields) field.textContent = display[field.dataset.field];
+      };
+      form.addEventListener('input', update, { signal: this.events.signal });
+      update();
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+  customElements.define('h3-geometry', H3Geometry);
+</script>
+
+<style>
+  h3-geometry { display: block; margin-block: 1rem 1.5rem; }
+  form { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem 1rem; }
+  fieldset { display: flex; flex-wrap: wrap; gap: .6rem; padding: .5rem .65rem; border: 1.5px dashed var(--ink-3); border-radius: var(--radius-soft); }
+  legend { font-weight: 700; }
+  label { display: inline-flex; align-items: center; gap: .4rem; }
+  .mode { align-items: start; flex-direction: column; max-width: 100%; }
+  input, select { padding: .25em .35em; min-height: 0; background-color: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-soft); color: var(--text); font: inherit; }
+  input { width: 5ch; box-sizing: content-box; }
+  select { max-width: 100%; }
+  figure { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin: 1rem 0 0; padding: .8rem; background: var(--paper-2); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-lg); box-shadow: var(--shadow-sheet); }
+  .video, figcaption { grid-column: 1 / -1; }
+  h3 { margin: 0; font-size: 1rem; }
+  .signal p, .video p { margin: .2rem 0 .6rem; }
+  .text-tokens { display: flex; flex-wrap: wrap; gap: .2rem; margin: .45rem 0; }
+  .text-tokens span { min-width: 1.4rem; text-align: center; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .audio-lane { position: relative; height: .38rem; margin-block: .36rem; background: var(--line); }
+  .audio-lane::after { content: ''; position: absolute; left: var(--audio-x); top: -.13rem; width: 3px; height: .65rem; background: var(--accent); }
+  .grid { width: 100%; max-width: 38rem; position: relative; aspect-ratio: 42 / 24; border: 1px solid var(--line);
+    background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px), linear-gradient(to right, var(--line) 1px, transparent 1px);
+    background-size: calc(100% / 42) calc(100% / 24); }
+  .region { position: absolute; top: var(--block-y); left: var(--block-x); width: var(--block-w); height: var(--block-h);
+    border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  .point { position: absolute; top: var(--marker-y); left: var(--marker-x); transform: translate(-50%, -50%);
+    width: .45rem; height: .45rem; border-radius: 50%; background: var(--accent); }
+  figcaption { border-block-start: 1px solid var(--line); padding-top: .65rem; }
+</style>

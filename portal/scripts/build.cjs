@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../..");
 const load = file => require(path.join(root, file));
 const seed = JSON.parse(fs.readFileSync(path.join(root, "portal/knowledge/seed.json"), "utf8"));
+const navigation = require("../knowledge/navigation.json");
 const Core = load("learning_experience_core.js");
 const Operators = load("operator_contracts.js");
 const Knowledge = load("block_knowledge.js");
@@ -53,8 +54,18 @@ function buildCatalog() {
       assert.ok(["seed","drafted","reviewed","published"].includes(n.stage));
       assert.ok(["L1","L2","L3"].includes(n.targetLevel));
       for(const key of ["question","method","evidence","focus"])required(n.note[key],n.id+" "+key);
+      if (n.stage !== "seed" || Object.hasOwn(n, "outline")) {
+        for (const field of ["idea", "principle", "basis"]) {
+          required(n.outline?.[field], n.id+" opening outline "+field);
+        }
+      }
     }
-    if(n.type==="concept")for(const key of ["definition","focus"])required(n[key],n.id+" "+key);
+    if(n.type==="concept") {
+      for(const key of ["definition","focus"])required(n[key],n.id+" "+key);
+      for (const field of ["principle", "analogy"]) {
+        if (Object.hasOwn(n, field)) required(n[field],n.id+" "+field);
+      }
+    }
     if(n.type==="mechanism")for(const key of ["property","transformation"])required(n[key],n.id+" "+key);
     if(n.type==="instrument") {
       assert.equal(n.launch.kind,"external-link");url(n.launch.url);array(n.tasks,n.id+" tasks");
@@ -70,6 +81,32 @@ function buildCatalog() {
       required(n.task,n.id+" task");
     }
   }
+  const courseIds = new Set(courses.map(course => course.id));
+  const trackCoverage = { courses: new Set(), labs: new Set() };
+  for (const [id, track] of Object.entries(navigation.tracks)) {
+    required(track.title, id + " title");
+    required(track.prompt, id + " prompt");
+    for (const item of track.items) assert.ok(ids.has(item), "Resolve track item " + item);
+    for (const course of track.courses) {
+      assert.ok(courseIds.has(course), "Resolve track course " + course);
+      trackCoverage.courses.add(course);
+    }
+    for (const lab of track.labs) {
+      assert.ok(labIndex.has(lab), "Resolve track lab " + lab);
+      required(navigation.labTitles[lab], lab + " display title");
+      trackCoverage.labs.add(lab);
+    }
+  }
+  assert.deepEqual(trackCoverage.courses, courseIds, "Cover every canonical course");
+  assert.deepEqual(trackCoverage.labs, new Set(labIndex.keys()), "Cover every specialist lab");
+  for (const [id, primitive] of Object.entries(navigation.primitives)) {
+    required(primitive.title, id + " title");
+    required(primitive.prompt, id + " prompt");
+    for (const [ref, view] of Object.entries(primitive.views)) {
+      assert.ok(ids.has(ref), "Resolve primitive reference " + ref);
+      required(view, "Explain perspective: " + ref);
+    }
+  }
   for(const edge of seed.relations) {
     assert.ok(ids.has(edge.from)&&ids.has(edge.to),"Resolve relationship endpoints");
     assert.ok(edgeTypes.has(edge.type),"Use registered relation type");
@@ -83,7 +120,7 @@ function buildCatalog() {
     if(n.type==="experiment") return {...n,href:labIndex.get(n.native.lab).href,action:labIndex.get(n.native.lab).actions.find(a=>a.name===n.native.action)};
     return n;
   })]));
-  return {schema:"seethetruth-portal-catalog-v1",tracks:seed.tracks,...projected,relations:seed.relations,operators,courses,labs};
+  return {schema:"seethetruth-portal-catalog-v1",tracks:seed.tracks,...projected,relations:seed.relations,operators,courses,labs,navigation};
 }
 
 const esc = s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -99,8 +136,8 @@ function render(catalog) {
     const edges=catalog.relations.filter(e=>e.from===n.id||e.to===n.id);
     const sourceLinks=n.sources?'<p class="muted">来源</p>'+list(n.sources.map(external)):"";
     let detail="";
-    if(n.type==="paper")detail=field("目标深度",n.targetLevel)+field("状态",n.stage)+field("问题",n.note.question)+field("方法",n.note.method)+field("证据",n.note.evidence)+field("阅读重点",n.note.focus);
-    if(n.type==="concept")detail=field("定义",n.definition)+field("理解重点",n.focus);
+    if(n.type==="paper")detail=field("数学理念",n.outline?.idea)+field("设计原则",n.outline?.principle)+field("成立依据",n.outline?.basis)+field("目标深度",n.targetLevel)+field("状态",n.stage)+field("问题",n.note.question)+field("方法",n.note.method)+field("证据",n.note.evidence)+field("阅读重点",n.note.focus);
+    if(n.type==="concept")detail=field("核心原理",n.principle)+field("类比",n.analogy)+field("定义",n.definition)+field("理解重点",n.focus);
     if(n.type==="mechanism")detail=field("利用性质",n.property)+field("计算变换",n.transformation);
     if(n.type==="experiment")detail=field("原生动作",n.native.lab+"/"+n.native.action)+field("认知任务",n.task)+field("声明证据",n.evidence)+'<p>'+link("打开原生实验室","../../"+n.href)+"</p>";
     if(n.type==="instrument")detail=list(n.tasks.map(esc))+'<p>'+link("项目与使用入口",n.launch.url)+"</p>";
@@ -114,17 +151,21 @@ function render(catalog) {
   const labs=list(catalog.labs.map(l=>link(l.id,"../../"+l.href)+" · "+esc(l.domain)+" · "+esc(l.evidence)));
   const courses=list(catalog.courses.map(c=>link(c.title,"../../"+c.href)));
   const operators=list(catalog.operators.map(o=>esc(o.kind)+" · "+esc(o.title)+" — "+esc(o.formula||"查看知识卡")));
-  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SeetheTruth Research Portal</title><style>body{font:16px/1.65 system-ui,sans-serif;color:#25313b;background:#f7f8fa;margin:0}main{max-width:1100px;margin:auto;padding:32px 20px}header{padding-bottom:20px;border-bottom:1px solid #ccd3db}h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.2}h2{margin-top:36px}h3{margin:0 0 8px}a{color:#235c9f;overflow-wrap:anywhere}a:focus-visible,summary:focus-visible{outline:2px solid #235c9f}nav{line-height:2.3}article,.track{background:white;border:1px solid #d9dee5;border-radius:10px;padding:16px;min-width:0;overflow-wrap:anywhere}.cards,.tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}.muted{color:#586879;font-size:.86rem;margin:0}details{margin:12px 0}summary{cursor:pointer}p{margin:8px 0}ul{padding-left:1.2rem}article:target{outline:3px solid #6793c4}footer{margin:40px 0}</style></head><body><main><header><p class="muted">P0 · 知识目录骨架</p><h1>SeetheTruth</h1><p>个人 AI 科研认知门户 · 助理解、补背景、拓见解</p><nav aria-label="知识导航">'+nav+' · '+link("原生工作台","../../learn.html")+'</nav></header><h2>研究航道</h2><div class="tracks">'+tracks+'</div>'+sections+'<section id="runtime"><h2>原生资产目录</h2><details><summary>专项实验室 '+catalog.labs.length+'</summary>'+labs+'</details><details><summary>共享课程 '+catalog.courses.length+'</summary>'+courses+'</details><details><summary>已注册算子 '+catalog.operators.length+'</summary>'+operators+'</details><p>'+link("机器可读知识与资产索引","catalog.json")+'</p></section><footer>SeetheTruth · 研究与机理认知门户</footer></main></body></html>';
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SeetheTruth Research Portal</title><style>body{font:16px/1.65 system-ui,sans-serif;color:#25313b;background:#f7f8fa;margin:0}main{max-width:1100px;margin:auto;padding:32px 20px}header{padding-bottom:20px;border-bottom:1px solid #ccd3db}h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.2}h2{margin-top:36px}h3{margin:0 0 8px}a{color:#235c9f;overflow-wrap:anywhere}a:focus-visible,summary:focus-visible{outline:2px solid #235c9f}nav{line-height:2.3}article,.track{background:white;border:1px solid #d9dee5;border-radius:10px;padding:16px;min-width:0;overflow-wrap:anywhere}.cards,.tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}.muted{color:#586879;font-size:.86rem;margin:0}details{margin:12px 0}summary{cursor:pointer}p{margin:8px 0}ul{padding-left:1.2rem}article:target{outline:3px solid #6793c4}footer{margin:40px 0}</style></head><body><main><header><h1>SeetheTruth 知识目录</h1><nav aria-label="知识导航">'+nav+' · '+link("原生工作台","../../learn.html")+'</nav></header><h2>研究航道</h2><div class="tracks">'+tracks+'</div>'+sections+'<section id="runtime"><h2>原生资产目录</h2><details><summary>专项实验室 '+catalog.labs.length+'</summary>'+labs+'</details><details><summary>共享课程 '+catalog.courses.length+'</summary>'+courses+'</details><details><summary>已注册算子 '+catalog.operators.length+'</summary>'+operators+'</details><p>'+link("机器可读知识与资产索引","catalog.json")+'</p></section></main></body></html>';
 }
-const catalog=buildCatalog();
-const html=render(catalog);
-assert.ok(html.includes("SeetheTruth"),"Render portal identity");
-if(process.argv.includes("--check")) {
-  console.log(JSON.stringify({mode:"check",knowledge:seed.nodes.length,relations:seed.relations.length,operators:catalog.operators.length,courses:catalog.courses.length,labs:catalog.labs.length},null,2));
-} else {
-  const dist=path.join(root,"portal/dist");
-  fs.mkdirSync(dist,{recursive:true});
-  fs.writeFileSync(path.join(dist,"catalog.json"),JSON.stringify(catalog,null,2)+"\n");
-  fs.writeFileSync(path.join(dist,"index.html"),html+"\n");
-  console.log("Portal built: portal/dist/index.html and catalog.json");
+module.exports = { buildCatalog };
+
+if (require.main === module) {
+  const catalog=buildCatalog();
+  const html=render(catalog);
+  assert.ok(html.includes("SeetheTruth"),"Render portal identity");
+  if(process.argv.includes("--check")) {
+    console.log(JSON.stringify({mode:"check",knowledge:seed.nodes.length,relations:seed.relations.length,operators:catalog.operators.length,courses:catalog.courses.length,labs:catalog.labs.length},null,2));
+  } else {
+    const dist=path.join(root,"portal/dist-directory");
+    fs.mkdirSync(dist,{recursive:true});
+    fs.writeFileSync(path.join(dist,"catalog.json"),JSON.stringify(catalog,null,2)+"\n");
+    fs.writeFileSync(path.join(dist,"index.html"),html+"\n");
+    console.log("Portal built: portal/dist-directory/index.html and catalog.json");
+  }
 }

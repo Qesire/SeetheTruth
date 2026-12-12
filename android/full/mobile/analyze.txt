@@ -1,0 +1,39 @@
+import json
+import zipfile
+from pathlib import Path, PurePosixPath
+from atlas_parser import parse_paths, MAX_FILES
+
+# Only write regular Python source bytes into a separate, non-importable tree.
+root = Path('/model')
+root.mkdir()
+count = total = 0
+def add(name, size, read):
+    global count, total
+    rel = PurePosixPath(name)
+    if rel.is_absolute() or '..' in rel.parts or '\\' in name:
+        raise ValueError('ZIP 路径无效。')
+    if rel.suffix.lower() != '.py' or any(part in ('.git', '__pycache__', '.venv') for part in rel.parts):
+        return
+    if size > 2_000_000 or total + size > 32 * 1024 * 1024 or count >= MAX_FILES:
+        raise ValueError('源码超过容量限制，请缩小范围。')
+    out = root / rel.with_suffix('.py')
+    if out.exists():
+        raise ValueError('项目文件重名。')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(read())
+    count += 1
+    total += size
+
+for path in Path('/input').iterdir():
+    if path.suffix.lower() == '.zip':
+        with zipfile.ZipFile(path) as archive:
+            for item in archive.infolist():
+                if not item.is_dir():
+                    add(item.filename, item.file_size, lambda: archive.read(item))
+    else:
+        add(path.name, path.stat().st_size, path.read_bytes)
+if not count:
+    raise ValueError('没有找到 Python 源码。')
+while len(list(root.iterdir())) == 1 and next(root.iterdir()).is_dir():
+    root = next(root.iterdir())
+json.dumps(parse_paths([str(root)], entry=entry or None, max_depth=3))

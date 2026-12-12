@@ -2,8 +2,9 @@
 if(!C||!Core)throw Error("shared teaching core unavailable");
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-const teachingMode=params.get("edition")==="teaching"||location.hostname==="appassets.androidplatform.net";
-$("editionLabel").textContent=teachingMode?"离线教学版 · 不生成模型产物":"跨平台教学版 · PC / Android";
+const full=!!document.querySelector('meta[name="seethetruth-edition"][content="full"]');
+const teachingMode=!full&&(params.get("edition")==="teaching"||location.hostname==="appassets.androidplatform.net");
+$("editionLabel").textContent=full?"SeetheTruth · 离线完整版":teachingMode?"离线教学版 · 不生成模型产物":"跨平台教学版 · PC / Android";
 $("version").textContent="课程版本 "+C.VERSION;
 const courses=Core.inventory().courses;
 $("lessonCount").textContent=courses.length+" 个专题";

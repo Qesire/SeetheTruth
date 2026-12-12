@@ -1,0 +1,35 @@
+import H3Geometry from '../components/H3Geometry.astro';
+
+## 同一行号可以有三类坐标
+
+务必先认出各模态自己的邻接关系。文本有词序，声音沿采样时间演进，视频还要保留画面内的位置。把素材摊在一张剪辑工作表上时，表格行号用于找条目，时间码用于对齐声音和画面。把两条声音轨依次写进表里，同一时刻的左右声道会隔着整条声道的长度。这一差距来自存储顺序。
+
+下表以 MiniMax-H3 为准。$\tau$ 是 RoPE 的位置坐标。文本的 $\tau$ 保留词序，媒体位置换算后可以比较时间差。$\tau$ 与采样器的去噪步是两套量。[H3 打包实现](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L263-L342) · [三轴 RoPE](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L66-L88)
+
+<div class="research-comparison" role="region" aria-label="H3 的模态坐标" tabindex="0">
+  <table>
+    <thead><tr><th scope="col">来源</th><th scope="col">原生几何</th><th scope="col">H3 的 RoPE 坐标</th><th scope="col">适合怎样取块</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">纯文本</th><td>一维 token 顺序 <code>i</code>。一句话占一段索引。</td><td><code>(i, 0, 0)</code>。单凭词序无法定位到物理时刻。</td><td>连续词段或整个有效提示。全局保留时，词段无需参与视频块选择。</td></tr>
+      <tr><th scope="row">双声道音频</th><td>一维 latent 时间 × 左右声道。每个声道每秒 40 个 latent。</td><td><code>(τ₀ + a, 0, w_c)</code>。左右声道共用时间，宽度坐标分别取本段网格的首、末格。</td><td>沿同一时间区间切声道，按需要取两段行索引。</td></tr>
+      <tr><th scope="row">视频</th><td>三维 patch 网格 <code>(f, y, x)</code>。H3 默认从 VAE 网格取 <code>1 × 2 × 2</code> latent patch。</td><td>用累积的时间步长定位潜帧。同一潜帧的 patch 共用时间，高和宽按画幅归一化。</td><td>按网格取时空立方块，或沿时间延伸一段空间横条。</td></tr>
+      <tr><th scope="row">参考素材</th><td>参考图保留二维 patch 网格。参考视频和独立参考音频各自沿原有轴排列。</td><td>在 Ref2VA 中，各参考块占据按请求顺序分配的时间段。参考视频的伴音与画面共享段起点。</td><td>先按参考段取索引，再按该段所属模态切块。条件身份由段和行角色决定。</td></tr>
+    </tbody>
+  </table>
+</div>
+
+[视频潜帧和音频率](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/modular_pipeline.py#L102-L130) · [参考段坐标写入](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L589-L674)
+
+## 对齐一个视频 token 与两路音频
+
+图中使用 1344 × 768、243 帧的目标几何。H3 把它变成 $72\times24\times42$ 个视频 token，双声道各有 405 个音频 latent。为了使打包地址可复算，示例固定 8 行纯文本且省去参考段，序列依次为文本、左声道、右声道和目标视频。所有索引从 0 开始。这是依据源码计算的布局，输入没有经过模型推理。[H3 打包顺序](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L284-L342) · [StripeAttn 的目标张量形状](https://arxiv.org/html/2612.12344v1#A2.SS1)
+
+<H3Geometry />
+
+视频的 RoPE 时间步长按 $\frac53(1,4,4,4,4)$ 循环累加。音频每个 latent 前进 1 个单位。因为画面每秒 24 帧，$24\times\frac53=40$，两条媒体轴用的是同一尺度。图上取离所选视频时刻最近的音频 latent 来显示对应关系。这里算的是位置坐标，VAE 的实际感受野还需要沿编码器追踪。[位置网格源码](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L30-L117)
+
+## 原生坐标怎样变成块清单？
+
+VSA 从视频的 $(f,y,x)$ 整除块尺寸，得到时空块坐标。GPU 通过索引将这些位置重排到块内。右边界的有效列不足四格时，块也会变小，运行时记录有效长度。文本和音频按各自连续段构建前缀块。这一步以模态段为边界，便于路由器在保留前缀时直接加入整块索引。[SGLang 的 H3 分段和切块](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py#L53-L108)
+
+StripeAttn 在此几何中把每帧的 24 行分成 8 条横带，一帧内每条包含 126 个 token。同位置横条沿全部潜帧延伸，这是保底读取范围的一部分。另一路粗筛把视频按打包顺序分成连续的 64 token 块，为候选块打分。因为每个画面行宽为 42，评分块可以跨过行边界。最终传给 Paged FlashAttention 的页表记录可直接读取的 token 行号。[StripeAttn 的条带、块选择与内核](https://arxiv.org/html/2612.12344v1#S3)

@@ -1,0 +1,65 @@
+## 单流里怎样知道一行 token 来自哪里？
+
+打开[文本、音频和视频的原生几何](./geometry/)，可以查看同一时刻怎样落在 H3 的音频时间轴与视频网格上，以及两套视频路由怎样切块。
+
+如果你负责更新一格视频，可以[手演一次单流去噪](./hardware/)，看音频怎样进入结果，以及分块怎样改变搬运。
+
+要查块名单是怎样生成的，打开[单流模型怎样选择注意力块](./attention/)。这里用 H3、FLUX.1 和 Wan2.1 对齐比较注意力路径，并手算 RoPE 后的块评分。
+
+要看某个中间张量需要哪些计算，可以[沿源码切分运行时间轴](./timeline/)。从写出该张量的操作回溯，依次找到它读取的张量版本。
+
+以 H3 的一种打包顺序为例，输入可写成 $X=[T;R;A_{\sigma_a};V_{\sigma_v}]$。$T$ 是文本，$R$ 是可选参考素材。带噪音频和视频分别记为 $A_{\sigma_a}$ 与 $V_{\sigma_v}$。各来源经输入映射成为等宽的行，分号表示沿序列轴拼接。整条序列进入同一次自注意力后，视频 Query 的一行 Softmax 就为各模态的 Key 共同分配权重。
+
+可以把这组行想成排在同一张工作表上的剪辑素材。每行的来源决定怎么还原素材，时码决定它和哪段内容同时发生。参考帧和待生成视频块都属于视觉，前者由外部给定，后者由扩散更新。文本通常没有对应的物理时码，可作为全局条件处理。输出时只把 sampler 指定的目标行交给相应的解码器。[模态身份、条件角色与时间坐标](../../concepts/modality-token-role/)
+
+## 先查最接近的架构
+
+<div class="research-comparison" role="region" aria-label="架构对照表" tabindex="0">
+  <table>
+    <thead>
+      <tr><th scope="col">文献或实现</th><th scope="col">token 在哪里相遇</th><th scope="col">怎样读这项工作</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><a href="../../papers/davinci-magihuman/">daVinci-MagiHuman</a></th>
+        <td>文本、参考图和带噪音视频在同一条自注意力序列。中间 32 层共享主要参数，首尾各 4 层保留模态专用投影和归一化。</td>
+        <td>查条件图像的行如何保留视觉身份，以及采样器读取哪些目标行。</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#h3-omni-transformer">MiniMax-H3 的作者实现</a></th>
+        <td>H3-Omni-Transformer 共享 Attention 和 FFN，输入输出层及 AdaLN 保留模态专用参数。</td>
+        <td>沿 <code>token_tags</code> 和 <code>position_ids</code> 查找每行的打包位置，再核对模型用哪些行恢复预测。<a href="https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py">Diffusers 实现</a></td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="../../papers/uniform-av/">UniForm</a></th>
+        <td>音频和视频经重排后形成联合表示。文本经 cross-attention 接入，另有任务 ID 的嵌入。</td>
+        <td>从任务 token 找到这次要生成的模态，再到噪声和损失掩码核对目标行。</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="../../papers/ltx-2/">LTX-2</a></th>
+        <td>音频和视频各自经过 Transformer 流，层内双向 cross-attention 交换信息。</td>
+        <td>可作为双流架构对照。归因到融合位置需要控制参数预算和训练设置。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+如果参考帧的空间位置是控制变量，读 [OminiControl](../../papers/ominicontrol/) 对齐条件图 patch 与目标 patch 的坐标。若题目要求输出文本，[Transfusion §3](https://arxiv.org/html/2408.11039v1#S3) 由同一个 Transformer 自回归预测文本并扩散生成图像，同一图像内的 patch 允许双向注意力。论文实验只涉及图像与文本。
+
+## 模态切块可以改动什么？
+
+**把信号变成 token** 是编码问题。视频块有时间和空间坐标，音频块覆盖一段采样区间。若 $S$ 是含掩码的注意力分数，按同一置换 $P$ 重排 Query 与 Key 后得 $PSP^\top$。对行做 Softmax 并乘重排后的 Value，输出随行一起重排。可以据此做换序检查，前提是位置、模态参数和掩码都跟随原行更新。MagiHuman 实现会按模态分组，输出前再用逆置换还原行顺序。[模型实现](https://github.com/SandAI-org/daVinci-MagiHuman/blob/9eb51e31838c04dc4a5beb6ee17d7c00888ecacc/inference/model/dit/dit_module.py#L915-L940)
+
+**按块指定噪声** 可以定义这次对哪些变量采样。[MoNL](../../papers/monl-avdit/) 使用按模态和时间段索引的扩散步 $t_{m,b}$。例如给出第一秒真实音频、生成对应视频时，音频可处在干净边界，目标视频则需要采样。能否在同一模型切换这些任务，要检查训练是否见过相应的噪声组合，以及 sampler 是否保留给定行。
+
+**按块限制可见性** 会改变 Query 能读取的 Key。离线提速可从 [StripeAttn](../../papers/stripeattn/) 开始，在 H3 上保留所有涉及文本和音频的连接，仅稀疏视频到视频子矩阵。在线生成还须考虑前端能提供多少未来信息。[OmniForcing](../../papers/omniforcing/) 用每秒 3 个视频 latent 帧与 25 个音频 latent 帧对齐块边界。[SparkStreamer](../../papers/sparkstreamer/) 从单流 H3 改成按块生成，并在切音频历史时把 VAE 编码器的前视范围算进去。因果性要求历史 latent 的来源也在允许访问的时间窗内。
+
+## 区分音频来源和声音类别
+
+打包阶段已知道音频 token 由哪个编码器产生。若要分辨声音类别，例如同一段里是否同时有说话和音乐，需要另有监督或评估标签。[AudioSet 的声音事件体系](https://research.google.com/audioset/ontology/) 可用于确定类别粒度。若输入是无声画面，读 [MMAudio §3.4](https://arxiv.org/html/2412.15322v1#S3.SS4) 的时间同步特征，了解模型怎样根据画面约束合成音频。画外声音无法仅靠对应画面确认，验证时要保留听觉输入或已知标注。
+
+## 可做的首个对照
+
+先在离线单流模型固定输入、初始噪声与采样步数。比较全注意力、只稀疏视频到视频、以及在相同保留边数下也裁剪音视频连接。用同一批带事件时刻的样本测音画偏移，同时记录实际延迟。若视频内容质量相近而裁剪跨模态连接显著降低同步，可以把下一步收窄到哪一方向的连接最敏感。若同步差异消失，应再区分该结果来自任务样本还是掩码本身。
+
+H3 已有按模态决定稀疏范围的工作，也已有从单流模型做时间分块的方案。题目可以进一步检验同等计算预算下的跨模态连接是否需要随事件或去噪阶段改变。这项判断还需要实验。

@@ -1,0 +1,163 @@
+{
+  "tracks": {
+    "architecture": {
+      "title": "大模型架构",
+      "prompt": "一个 Token 的表示怎样经过注意力和 FFN？",
+      "items": [
+        "instrument:transformer-explainer",
+        "instrument:llm-viz",
+        "paper:roformer",
+        "concept:rope",
+        "paper:flash-attention"
+      ],
+      "courses": [
+        "building",
+        "loop"
+      ],
+      "labs": [
+        "source_atlas",
+        "tradeoffs",
+        "capabilities",
+        "real_model"
+      ]
+    },
+    "inference": {
+      "title": "推理系统与硬件感知",
+      "prompt": "同样的注意力算术换一种执行顺序，硬件上会发生什么？",
+      "items": [
+        "paper:flash-attention",
+        "paper:paged-attention",
+        "concept:gpu-memory-hierarchy"
+      ],
+      "courses": [
+        "cache",
+        "prefill",
+        "scheduler",
+        "worker"
+      ],
+      "labs": [
+        "cache",
+        "deepinfer_kv",
+        "deepinfer_scheduler",
+        "deepinfer_worker",
+        "deepinfer_prefill",
+        "telemetry"
+      ]
+    },
+    "video": {
+      "title": "视频与扩散生成",
+      "prompt": "每次去噪会读取上一步留下的什么？",
+      "items": [
+        "question:wan-information-flow",
+        "question:wan-self-attention",
+        "question:multimodal-diffusion-blocks",
+        "instrument:diffusion-explainer",
+        "mechanism:online-reduction",
+        "question:cache-feature"
+      ],
+      "courses": [
+        "multimodal"
+      ],
+      "labs": [
+        "wan_ffn",
+        "semantic_state"
+      ]
+    },
+    "adaptation": {
+      "title": "高效微调与表示学习",
+      "prompt": "限制权重更新的方向后，模型还能学到什么？",
+      "items": [
+        "paper:lora",
+        "concept:svd",
+        "instrument:marimo"
+      ],
+      "courses": [
+        "papers",
+        "engineering_journey",
+        "engineering_pipeline"
+      ],
+      "labs": [
+        "paper",
+        "training",
+        "micro_training",
+        "engineering_journey",
+        "engineering_pipeline"
+      ]
+    }
+  },
+  "primitives": {
+    "tiling-io": {
+      "title": "分块与访存优化",
+      "prompt": "相同算术如何通过调度减少中间量的搬运？",
+      "views": {
+        "paper:flash-attention": "逐块消费分数矩阵，观察 HBM 与片上存储间的数据移动。",
+        "concept:matrix-tiling": "让同一输出格接收多个部分和。",
+        "concept:gpu-memory-hierarchy": "看同一块数据何时能留在片上复用。",
+        "experiment:online-attention": "改变 Key 块长，检查数值等价。"
+      }
+    },
+    "attention-routing": {
+      "title": "注意力路由",
+      "prompt": "一个 Query 计算出的权重怎样作用到它读到的 Value 上？",
+      "views": {
+        "instrument:transformer-explainer": "选定一个 Token，沿 Q/K/V 找到加权聚合。输出层的采样概率在后面才出现。",
+        "instrument:bertviz": "固定一句输入，对比不同层和头中同一 Token 的注意力关系。",
+        "instrument:llm-viz": "沿一个 Token 检查注意力张量中的行索引含义。",
+        "paper:flash-attention": "同一行的权重可分块计算，最终仍给出相同的 Value 加权和。",
+        "paper:paged-attention": "用块表找到注意力将要读取的历史 K/V。",
+        "concept:rope": "比较相对位置如何改变 Q/K 内积。",
+        "paper:roformer": "从通道对的旋转推导相对位置如何进入点积。",
+        "question:multimodal-diffusion-blocks": "在同一条序列中追踪音频、画面和文本各自可以读到哪些 token。",
+        "question:wan-self-attention": "固定一个视频查询，只修改另一个位置，观察其余键的权重怎样联动。"
+      }
+    },
+    "low-rank": {
+      "title": "低秩近似",
+      "prompt": "固定矩阵的最佳截断和训练出来的低秩更新各在优化什么？",
+      "views": {
+        "concept:svd": "运行保留一项和两项的矩阵重构，观察误差。",
+        "paper:lora": "在任务损失下学习受限秩的权重更新。",
+        "mechanism:low-rank-parameterization": "从矩阵形状推出参数开销和秩上界。"
+      }
+    },
+    "time-state": {
+      "title": "时间步与状态转移",
+      "prompt": "下一步更新会读到这一步留下的什么？",
+      "views": {
+        "concept:kv-cache": "逐 Token 观察缓存如何增长。",
+        "instrument:diffusion-explainer": "看文本条件在哪一步参与去噪。",
+        "question:cache-feature": "检验视频中间特征能否按状态身份被复用。",
+        "paper:omniforcing": "让不同帧率的音频和视频按物理秒共用块边界。",
+        "question:wan-information-flow": "选择去噪步，沿上一次写回追踪文本怎样影响当前的首层输入。"
+      }
+    },
+    "scheduling-cache": {
+      "title": "调度与缓存",
+      "prompt": "一条请求增长时，何时需要新分配物理块？",
+      "views": {
+        "paper:paged-attention": "从块索引推导 KV 读取。",
+        "mechanism:memory-remapping": "块被两条序列引用时，写入前需要给哪条序列一份副本？",
+        "experiment:kv-cache": "回放请求释放缓存的过程，查看何时能回收共享的块。"
+      }
+    }
+  },
+  "labTitles": {
+    "source_atlas": "模型源码结构",
+    "engineering_journey": "十二阶段工程实验",
+    "engineering_pipeline": "训练流水线",
+    "tradeoffs": "架构成本对照",
+    "paper": "论文变换实验台",
+    "training": "训练状态",
+    "micro_training": "训练微流程",
+    "cache": "KV Cache 实验",
+    "semantic_state": "张量语义与状态",
+    "wan_ffn": "Wan2.2 FFN",
+    "deepinfer_worker": "DeepInfer Worker",
+    "deepinfer_kv": "DeepInfer KV 生命周期",
+    "deepinfer_scheduler": "DeepInfer 调度",
+    "deepinfer_prefill": "DeepInfer Prefill",
+    "real_model": "真实模型采集查看器",
+    "capabilities": "算子能力矩阵",
+    "telemetry": "Profiler 遥测"
+  }
+}

@@ -1,0 +1,85 @@
+---
+import { cuts, initialCut, nodes, phases, requiredNodes } from '../lib/functional-timeline.js';
+
+const initial = cuts[initialCut];
+const required = requiredNodes(initial.results);
+---
+<functional-timeline>
+  <label>
+    <strong>追踪哪个中间结果？</strong>
+    <select name="cut">
+      {Object.entries(cuts).map(([id, cut]) =>
+        <option value={id} selected={id === initialCut}>{cut.label}</option>
+      )}
+    </select>
+  </label>
+  <p data-explanation role="status">{initial.explanation}</p>
+  <ol class="phases">
+    {phases.map((phase, index) =>
+      <li>
+        <h3>{phase}</h3>
+        <ul>
+          {nodes.filter(node => node.phase === index).map(node =>
+            <li data-node={node.id} data-needed={String(required.has(node.id))} data-target={String(initial.results.includes(node.id))}>
+              <strong>{node.label}</strong>
+              <span class="target" hidden={!initial.results.includes(node.id)}>追踪目标</span>
+              <span class="outside" hidden={required.has(node.id)}>在切片外</span>
+              <p>{node.detail}</p>
+              {node.inputNames.length > 0 && <p class="reads">直接读取 {node.inputNames.join('、')}</p>}
+            </li>
+          )}
+        </ul>
+      </li>
+    )}
+  </ol>
+</functional-timeline>
+
+<script>
+  import { cuts, requiredNodes } from '../lib/functional-timeline.js';
+
+  class FunctionalTimeline extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const select = this.querySelector('select');
+      const cards = this.querySelectorAll('[data-node]');
+      const explanation = this.querySelector('[data-explanation]');
+      const update = () => {
+        const cut = cuts[select.value];
+        const required = requiredNodes(cut.results);
+        explanation.textContent = cut.explanation;
+        for (const card of cards) {
+          const needed = required.has(card.dataset.node);
+          const target = cut.results.includes(card.dataset.node);
+          card.dataset.needed = String(needed);
+          card.dataset.target = String(target);
+          card.querySelector('.outside').hidden = needed;
+          card.querySelector('.target').hidden = !target;
+        }
+      };
+      select.addEventListener('change', update, { signal: this.events.signal });
+      update();
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+  customElements.define('functional-timeline', FunctionalTimeline);
+</script>
+
+<style>
+  functional-timeline { display: block; }
+  label { display: flex; align-items: baseline; gap: .4rem .85rem; flex-wrap: wrap; }
+  select { max-width: 100%; padding: .4em 1.7em .4em .55em; font: inherit; color: var(--text); background-color: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-sm); }
+  .phases { padding-inline-start: 1.4rem; }
+  .phases > li { margin-block: 1rem; }
+  h3 { margin: 0 0 .35rem; font-size: 1.1rem; }
+  ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .35rem; padding: 0; list-style: none; }
+  ul li { padding: .45rem .7rem; background: var(--paper-2); border-inline-start: 3px solid var(--pen-blue); }
+  ul li[data-needed="false"] { background: transparent; border-color: var(--line); color: var(--muted); }
+  ul li[data-target="true"] { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .target, .outside { margin-inline-start: .45rem; font-size: .8em; }
+  li p { margin: .15rem 0 0; }
+  .reads { font-size: .86em; }
+</style>

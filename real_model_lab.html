@@ -1,19 +1,26 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SeetheTruth · Real Model Evidence</title>
+<link rel="stylesheet" href="seethetruth.css">
 <style>
-:root{color-scheme:dark;--bg:#07111c;--pane:#102637;--line:#325066;--ink:#e5f5fa;--dim:#a3bfcd;--cyan:#76e5db;--violet:#b29de5}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#18324e 0,transparent 40%),var(--bg);color:var(--ink);font:14px/1.6 system-ui,sans-serif}
-main{max-width:1260px;margin:auto;padding:32px 22px 70px}a{color:var(--cyan)}header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:20px}
-.kicker{font:700 10px/1.5 ui-monospace,monospace;color:var(--cyan);letter-spacing:.13em}h1{font-size:29px;margin:5px 0}h2{font-size:17px;margin:0 0 12px}p{margin:6px 0;color:var(--dim)}strong{color:var(--ink)}
-.panel{border:1px solid var(--line);border-radius:13px;background:var(--pane);padding:20px;margin:17px 0}
-.guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-@media(max-width:780px){.guide,.cols{grid-template-columns:1fr}main{padding:16px}h1{font-size:24px}}
-button,.upload{cursor:pointer;border:1px solid #518797;border-radius:7px;background:#123c4b;color:#e5ffff;padding:8px 12px;display:inline-block}button:hover,.upload:hover{background:#1a5263}
-input[type=file]{max-width:100%}#status{padding:10px 12px;background:#0b2331;border-left:3px solid var(--cyan);margin-top:12px;overflow-wrap:anywhere}#status.error{border-color:#fead97}
-.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}.metric{border:1px solid #355366;padding:11px;border-radius:8px;min-width:0}.metric label{display:block;color:var(--dim);font-size:11px}.metric b{font:700 17px/1.4 ui-monospace,monospace}
-.sample{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}.cell{font:10px/1.4 ui-monospace,monospace;border:1px solid #456076;border-radius:2px;padding:4px 2px;text-align:center;overflow:hidden;white-space:nowrap}.sampleNote{font-size:12px;margin-bottom:8px}
-pre{white-space:pre-wrap;word-break:break-all;background:#0b1a27;border:1px solid var(--line);padding:12px;border-radius:8px;font:12px/1.7 ui-monospace,monospace}code{color:#a7ecdb}
+/* 本页独有：真实模型证据页的纸张主体、两栏引导栅格、指标网格与采样色块；其余组件来自 seethetruth.css */
+main{max-width:1260px;margin:clamp(12px,1.6vw,22px) auto;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+main p{margin:6px 0;color:var(--ink-2)}
+.panel{margin:17px 0}
+.guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.upload{display:inline-block;cursor:pointer;font:600 13px/1.4 var(--font-ui);color:var(--ink);background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);padding:8px 13px;min-height:36px}
+.upload:hover{border-color:var(--pen-blue);background:var(--highlight-blue)}
+#status{margin-top:12px;padding:10px 12px;background:var(--highlight-blue);border:1.5px solid var(--pen-blue);border-inline-start-width:4px;border-radius:var(--radius-soft);overflow-wrap:anywhere}
+#status.error{border-color:var(--pen-red);background:var(--highlight-red)}
+.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.metric{border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);padding:11px;min-width:0;background:var(--paper-sheet)}
+.metric label{display:block;font-size:11px;color:var(--ink-2)}
+.metric b{font:700 17px/1.4 var(--font-mono);color:var(--pen-blue)}
+.sample{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.cell{font:10px/1.4 var(--font-mono);border:1px solid var(--edge);border-radius:2px;padding:4px 2px;text-align:center;overflow:hidden;white-space:nowrap}
+.sampleNote{font-size:12px;margin-bottom:8px;color:var(--ink-2)}
+pre{white-space:pre-wrap;word-break:break-all;font:12px/1.7 var(--font-mono)}
+@media(max-width:850px){.guide{grid-template-columns:1fr}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><main>
 <header><div><div class="kicker">SOURCE-LEVEL TENSOR OBSERVATORY / NO FABRICATED EVIDENCE</div><h1>真实小模型 · 张量证据实验室</h1><p>严格区分真实采集声明、数学派生与合成教学示例。这个页面仅读取本地文件，不运行上传的模型源码。</p></div><nav><a href="learn.html">← 积木工作台</a>　<a href="index.html">源码图谱</a></nav></header>
 <div class="guide"><section class="panel"><h2>1 · 生成真实模型证据</h2><p>在装有 CPU PyTorch / Transformers 与模型文件的环境运行可审计的采集脚本。</p>
@@ -42,8 +49,8 @@ function plot(samples,caption){
  const max=Math.max(1e-12,...samples.map(Math.abs));
  return '<p class="sampleNote">'+esc(caption)+' · '+samples.length+' 个数值。颜色仅编码采样相对幅值，非原始高维布局。</p>'+
  '<div class="sample" role="img" aria-label="'+esc(caption)+' 的有序数值热图">'+samples.map(x=>{
- const mag=Math.min(1,Math.abs(x)/max),hue=x>=0?183:17;
- return '<div class="cell" title="'+esc(x)+'" style="background:hsla('+hue+',70%,49%,'+(0.13+mag*.68)+')">'+esc(fmt(x))+'</div>';
+ const mag=Math.min(1,Math.abs(x)/max),hue=x>=0?209:8;
+ return '<div class="cell" title="'+esc(x)+'" style="background:hsla('+hue+',45%,72%,'+(0.13+mag*.68)+')">'+esc(fmt(x))+'</div>';
  }).join('')+'</div>';
 }
 function stats(info,title){

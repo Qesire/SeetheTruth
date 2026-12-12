@@ -1,0 +1,113 @@
+---
+import Portal from '../../layouts/Portal.astro';
+import WanSelfAttention from '../../notes/wan-self-attention.mdx';
+import WanInformationFlow from '../../notes/wan-information-flow.mdx';
+import FlashAttention from '../../notes/flash-attention.mdx';
+import LoRA from '../../notes/lora.mdx';
+import PagedAttention from '../../notes/paged-attention.mdx';
+import RoFormer from '../../notes/roformer.mdx';
+import MultimodalDiffusionBlocks from '../../notes/multimodal-diffusion-blocks.mdx';
+import ReadingMarker from '../../components/ReadingMarker.astro';
+import ConceptMarker from '../../components/ConceptMarker.astro';
+import ConceptExperiment from '../../components/ConceptExperiment.astro';
+import { byId, items, groups, itemPath, experimentPath, paperRecordsPath, portalPath, related } from '../../lib/catalog.js';
+
+export function getStaticPaths() {
+  return items.map(item => ({ params: { group: item.group, slug: item.slug }, props: { item } }));
+}
+const { item } = Astro.props;
+const edges = related(item.id);
+const notes = {
+  'question:wan-information-flow': WanInformationFlow,
+  'question:wan-self-attention': WanSelfAttention,
+  'paper:flash-attention': FlashAttention,
+  'paper:lora': LoRA,
+  'paper:paged-attention': PagedAttention,
+  'paper:roformer': RoFormer,
+  'question:multimodal-diffusion-blocks': MultimodalDiffusionBlocks,
+};
+const Note = notes[item.id];
+const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
+const isWanTopic = item.id === 'question:wan-information-flow' || item.id === 'question:wan-self-attention';
+const groupLink = isMultimodalTopic || isWanTopic ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
+---
+<Portal title={item.title}>
+  <article class:list={['reader', { 'wan-note': isWanTopic }]}>
+    <header class="intro">
+      <a class="kicker" href={portalPath(groupLink)}>{groups[item.group]}</a>
+      {item.type === 'paper' && <span class="kicker"> / {item.stage === 'seed' ? '计划 ' : ''}{item.targetLevel}</span>}
+      <h1>{item.title}</h1>
+      {item.type === 'paper' && item.outline ? (
+        <dl class="reader-outline" aria-label="开篇提纲">
+          <div><dt>数学理念</dt><dd>{item.outline.idea}</dd></div>
+          <div><dt>设计原则</dt><dd>{item.outline.principle}</dd></div>
+          <div><dt>成立依据</dt><dd>{item.outline.basis}</dd></div>
+        </dl>
+      ) : <p class="lede">{item.type === 'concept' ? item.principle ?? item.summary : item.summary}</p>}
+      {item.type === 'paper' && <p id="paper-records"><a href={paperRecordsPath(item)}>本地记录</a></p>}
+    </header>
+
+    {item.type === 'paper' && <ReadingMarker paper={item.id} />}
+    {item.id === 'paper:flash-attention' && <>
+      <script is:inline src={portalPath('runtime/' + byId.get('experiment:online-attention').native.source)} defer></script>
+      <script is:inline src={portalPath('runtime/learning_experience_core.js')} defer></script>
+    </>}
+    {Note ? <Note /> : (
+      <>
+        {item.type === 'paper' && <dl class="facts">
+          <div><dt>研究问题</dt><dd>{item.note.question}</dd></div>
+          <div><dt>方法</dt><dd>{item.note.method}</dd></div>
+          <div><dt>阅读重点</dt><dd>{item.note.focus}</dd></div>
+          <div><dt>证据</dt><dd>{item.note.evidence}</dd></div>
+        </dl>}
+        {item.type === 'concept' && <>
+          {item.analogy && <p class="concept-analogy">{item.analogy}</p>}
+          <dl class="facts">
+            <div><dt>定义</dt><dd>{item.definition}</dd></div>
+            <div><dt>理解重点</dt><dd>{item.focus}</dd></div>
+          </dl>
+          <ConceptExperiment id={item.id} />
+          <p><ConceptMarker id={item.id} /></p>
+        </>}
+        {item.type === 'mechanism' && <dl class="facts">
+          <div><dt>所用性质</dt><dd>{item.property}</dd></div>
+          <div><dt>计算变换</dt><dd>{item.transformation}</dd></div>
+        </dl>}
+        {item.type === 'instrument' && <>
+          <ul>{item.tasks.map(task => <li>{task}</li>)}</ul>
+          <a href={item.launch.url} target="_blank" rel="noopener">在新标签页打开 {item.title}</a>
+        </>}
+        {item.type === 'experiment' && <>
+          <p>{item.task}</p>
+          <p><a href={experimentPath(item)}>打开原生实验</a></p>
+        </>}
+        {item.type === 'question' && <dl class="facts">
+          <div><dt>待检验的预测</dt><dd>{item.prediction}</dd></div>
+          <div><dt>检验方法</dt><dd>{item.test}</dd></div>
+        </dl>}
+      </>
+    )}
+
+    {item.sources && !Note && (
+      <section>
+        <h2>来源</h2>
+        <ul>{item.sources.map((source, i) => <li><a href={source}>来源 {i + 1} · {new URL(source).hostname}</a></li>)}</ul>
+      </section>
+    )}
+
+    {edges.length > 0 && !isMultimodalTopic && (
+      <section class="related">
+        <h2>关联内容</h2>
+        <ul>{edges.map(edge => <li><a href={itemPath(edge.item)}>{edge.item.title}</a><p>{edge.reason}</p></li>)}</ul>
+      </section>
+    )}
+  </article>
+</Portal>
+
+<style>
+  .wan-note h1 { font-size: clamp(1.7rem, 3vw, 2.3rem); text-wrap: balance; }
+  .wan-note :global(h2) { scroll-margin-top: 5rem; }
+  @media (max-width: 370px) {
+    .wan-note :global(.katex-display .katex) { font-size: .96rem; }
+  }
+</style>

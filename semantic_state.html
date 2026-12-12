@@ -1,62 +1,54 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SeetheTruth · 张量轴与状态实验室</title>
-<style>:root{color-scheme:dark;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 78% 0%,#124454,#081423 68%);color:#ebf7ff;line-height:1.68}
-main{max-width:1000px;padding:26px 18px 50px;margin:auto}a{color:#90e3f3}h1{font-size:clamp(28px,4vw,40px);margin:24px 0 3px}
-.lead{color:#b7d3df;max-width:850px}.grid{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:16px;margin-top:22px}
-.card{background:#0e2636;border:1px solid #365b70;border-radius:15px;padding:19px;min-width:0}h2{font-size:18px;margin:0 0 12px}
-button{display:block;margin:10px 0;width:100%;padding:13px;border-radius:10px;border:1px solid #508196;background:#163f50;color:#e7ffff;text-align:left;font:inherit;cursor:pointer;min-height:48px}
-button[aria-pressed=true]{background:#206873;border-color:#8cf4db}button:focus-visible,a:focus-visible{outline:3px solid #f7c47c;outline-offset:2px}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#061724;border:1px solid #35566b;border-radius:9px;padding:15px;font:12px/1.6 ui-monospace,Consolas,monospace;max-height:520px;overflow:auto}
-#status{color:#8df0cb;font-weight:700}p,li{font-size:14px}.small{font-size:12px;color:#b3c8d6}
-@media(max-width:730px){.grid{grid-template-columns:1fr}.card{padding:16px}}
-:root{--panel:#102a3b;--line:#355d72;--accent:#72e6d3;--subtle:#a4c8d8}
-nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center}nav a{font-size:13px}
-.hero{padding:18px 0 3px}.eyebrow{font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:var(--accent)}
-.card{box-shadow:0 12px 36px #0002}.card h2{letter-spacing:.02em}
-button{transition:background .15s ease,border-color .15s ease,transform .15s ease,box-shadow .15s ease}
-button:hover{border-color:#9cebe8;background:#1b4c5c;transform:translateX(2px)}
-button:active{transform:translateX(0)}button[aria-pressed=true]{box-shadow:inset 3px 0 0 #8cf4db}
-.step{font:600 11px ui-monospace,monospace;color:var(--accent);letter-spacing:.12em;margin:0 0 10px}
-.comparison{margin-top:16px}.comparison-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+<link rel="stylesheet" href="seethetruth.css">
+<style>
+/* 本页独有：单张书页骨架、机制目录栏、A/B 对照与逐坐标取证；其余组件来自 seethetruth.css */
+main{max-width:1060px;margin:clamp(12px,1.6vw,22px) auto;padding:clamp(18px,2.4vw,32px);background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:3px double var(--edge);font:600 12px/1.5 var(--font-ui)}
+.hero{padding:6px 0 2px}
+.lead{color:var(--ink-2);max-width:850px;margin-top:8px}
+.grid{grid-template-columns:minmax(230px,.85fr) minmax(0,2fr);margin-top:22px}
+.grid > .card:first-child{background:var(--paper-2)}
+.grid > .card > button{display:block;width:100%;margin:10px 0;padding:13px;min-height:48px;text-align:left;font-size:14px;transition:background .15s ease,border-color .15s ease,transform .15s ease}
+.grid > .card > button:hover{transform:translateX(2px)}
+.step{background:none;border:0;border-radius:0;padding:0;margin:0 0 10px;font:700 11px/1.5 var(--font-hand);letter-spacing:.14em;color:var(--pen-red)}
+.small{color:var(--ink-2)}
+details{margin:12px 0}
+summary{cursor:pointer;font:600 13px/1.5 var(--font-ui);color:var(--pen-blue)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;font-size:12px;line-height:1.6}
+#status{color:var(--pen-green);font-weight:700}
+.comparison{margin-top:16px}
+.comparison-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
 .ab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.ab-case{min-width:0;background:#091e2d;border:1px solid var(--line);border-radius:12px;padding:15px}
-.ab-case strong{color:#e9fbff;font-size:16px}.ab-case p{color:#bad6e2;margin:7px 0}
+.ab-case{min-width:0;background:var(--paper-2);border:1.5px solid var(--rule);border-radius:var(--radius-sketch-sm);padding:15px}
+.ab-case strong{color:var(--ink);font-size:16px}
+.ab-case p{color:var(--ink-2);margin:7px 0}
 .ab-case pre{min-height:86px;max-height:220px;margin:12px 0 0}
-.ab-label{font:700 11px ui-monospace,monospace;letter-spacing:.14em;color:#8be5da}
-#difference{border-left:3px solid var(--accent);padding:9px 13px;background:#123345;color:#d6f2f3;margin-top:12px}
-.lesson-link{display:inline-flex;min-height:42px;align-items:center;padding:8px 15px;border:1px solid #74cfd2;background:#165466;color:#f2ffff;border-radius:9px;text-decoration:none;font-weight:650}
-.lesson-link:hover{background:#1a6872;text-decoration:none}
+.ab-case:focus-within{border-color:var(--pen-blue)}
+.ab-label{font:700 11px/1.5 var(--font-hand);letter-spacing:.14em;color:var(--pen-blue)}
+#difference{margin-top:12px;padding:9px 13px;background:var(--highlight-blue);border:1.5px solid var(--pen-blue);border-inline-start-width:4px;border-radius:var(--radius-soft);color:var(--ink)}
+.lesson-link{display:inline-flex;align-items:center;min-height:42px;padding:8px 15px;background:var(--ink);color:var(--paper-sheet);border:1.5px solid var(--ink);border-radius:var(--radius-sketch-sm);font:600 13px/1.4 var(--font-ui);text-decoration:none}
+.lesson-link:hover{background:var(--pen-blue);border-color:var(--pen-blue);color:var(--paper-sheet);text-decoration:none}
 .learning-next{margin-top:16px;display:flex;gap:15px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .learning-next p{max-width:590px}
-.evidence-cta{display:inline-flex;align-items:center;min-height:38px;margin-top:9px;padding:7px 12px;
- border-radius:8px;border:1px solid #487f8a;color:#a9f7eb;font:650 12px/1.4 system-ui,sans-serif;
- text-decoration:none;transition:border-color .15s,background .15s}
-.evidence-cta:hover,.evidence-cta:focus-visible{border-color:#8debdc;background:#204555;text-decoration:none}
-.ab-case:focus-within{border-color:#84decf;box-shadow:0 0 0 1px #84decf55}
-.mechanism-journey{border-top:1px solid #355d72;margin-top:15px;padding-top:10px}
+.evidence-cta{display:inline-flex;align-items:center;min-height:38px;margin-top:9px;padding:7px 12px;background:var(--highlight-blue);color:var(--pen-blue);border:1.5px dashed var(--pen-blue);border-radius:var(--radius-sketch-sm);font:600 12px/1.4 var(--font-ui);text-decoration:none}
+.evidence-cta:hover,.evidence-cta:focus-visible{background:var(--highlight);border-style:solid;border-color:var(--pen-red);color:var(--ink);text-decoration:none}
+.mechanism-journey{margin-top:15px;padding-top:10px;border-top:1.5px dashed var(--rule)}
 .mechanism-flow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0 9px}
-.mechanism-flow a{display:inline-flex;align-items:center;min-height:34px;font:650 11px/1.4 ui-monospace,monospace;
- padding:6px 10px;border:1px solid #367d85;border-radius:7px;background:#113e50;color:#c0f5ec;text-decoration:none}
-.mechanism-flow a:hover,.mechanism-flow a:focus-visible{background:#205c69;border-color:#96e7dc;text-decoration:none}
-.mechanism-flow .mechanism-arrow{color:#64cdd6;font-size:12px}
-.mechanism-journey .small{line-height:1.6}
-.coordinate-header{display:flex;justify-content:space-between;gap:10px;margin:13px 0 5px;
- font:650 11px/1.5 ui-monospace,monospace;color:#acdeea}
-.coordinate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-height:180px;overflow:auto;
- border:1px solid #244f62;border-radius:10px;padding:8px;background:#081826}
-.coordinate-grid button{min-width:0;min-height:35px;width:100%;padding:5px 3px;margin:0;text-align:center;
- font:600 11px/1.25 ui-monospace,monospace;border-radius:6px;border:1px solid #35546b;background:#153044;
- transition:background .16s,border-color .16s;color:#d9f2f8;overflow:hidden;text-overflow:ellipsis}
-.coordinate-grid button:hover{transform:none;background:#21556c}.coordinate-grid button[aria-pressed=true]{
- border-color:#82f2d8;background:#1b6b70;box-shadow:0 0 0 1px #55d3bd55;color:#f4fffb}
-.coordinate-grid .no-coordinate{grid-column:1/-1;color:#bcd6e1;font-size:12px;line-height:1.6}
-.coordinate-inspector{margin-top:13px;background:#0b2234;border:1px solid #3b6679;border-radius:10px;padding:12px 15px}
-.coordinate-inspector strong{font-size:13px}.coordinate-inspector p{font:12px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#d3edf7;margin:8px 0}
+.mechanism-flow a{display:inline-flex;align-items:center;min-height:34px;padding:6px 10px;background:var(--paper-2);color:var(--ink);border:1.5px solid var(--ink-3);border-radius:var(--radius-sketch-sm);font:600 11px/1.4 var(--font-mono);text-decoration:none}
+.mechanism-flow a:hover,.mechanism-flow a:focus-visible{background:var(--highlight-blue);border-color:var(--pen-blue);text-decoration:none}
+.mechanism-flow .mechanism-arrow{color:var(--pen-red);font-size:12px}
+.coordinate-header{display:flex;justify-content:space-between;gap:10px;margin:13px 0 5px;font:600 11px/1.5 var(--font-mono);color:var(--ink-2)}
+.coordinate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-height:180px;overflow:auto;padding:8px;background:var(--paper-sheet);border:1.5px solid var(--rule);border-radius:var(--radius-soft)}
+.coordinate-grid button{min-width:0;min-height:35px;width:100%;margin:0;padding:5px 3px;text-align:center;font:600 11px/1.25 var(--font-mono);border:1.5px solid var(--ink-3);border-radius:6px;background:var(--paper-sheet);color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.coordinate-grid button:hover{background:var(--highlight-blue);border-color:var(--pen-blue)}
+.coordinate-grid button[aria-pressed=true]{background:var(--highlight);border-color:var(--pen-red);color:var(--ink);box-shadow:none}
+.coordinate-grid .no-coordinate{grid-column:1/-1;color:var(--ink-2);font-size:12px;line-height:1.6}
+.coordinate-inspector{margin-top:13px;padding:12px 15px;background:var(--paper-2);border:1.5px solid var(--rule);border-radius:var(--radius-soft)}
+.coordinate-inspector strong{font-size:13px}
+.coordinate-inspector p{margin:8px 0;font:12px/1.7 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .coordinate-inspector .evidence-cta{margin-top:0}
-@media(max-width:730px){.coordinate-grid{grid-template-columns:repeat(6,minmax(0,1fr));max-height:140px}}
-@media(prefers-reduced-motion:reduce){.coordinate-grid button{transition:none}}
-@media(max-width:730px){.ab-grid{grid-template-columns:1fr}.learning-next{align-items:stretch}.lesson-link{width:100%;justify-content:center}}
-@media(prefers-reduced-motion:reduce){button{transition:none}button:hover{transform:none}}
+@media(max-width:730px){.grid{grid-template-columns:1fr}.card{padding:16px}.coordinate-grid{grid-template-columns:repeat(6,minmax(0,1fr));max-height:140px}.ab-grid{grid-template-columns:1fr}.learning-next{align-items:stretch}.lesson-link{width:100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.grid > .card > button{transition:none}.grid > .card > button:hover{transform:none}}
 </style></head><body><main>
 <nav><a href="teaching.html?edition=teaching">← 共享教学中心</a>　<a href="capabilities.html">积木能力表</a></nav>
 <div class="hero"><div class="eyebrow">STATE MICROSCOPE / EXPERIMENT → GRAPH → LESSON</div><h1>张量轴与状态实验室</h1></div>

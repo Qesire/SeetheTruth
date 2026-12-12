@@ -1,0 +1,39 @@
+---
+import Portal from '../layouts/Portal.astro';
+import { byId, catalog, itemPath, paperRecordsPath, portalPath } from '../lib/catalog.js';
+
+const attention = new Set(['transformer-explainer', 'llm-viz', 'bertviz']);
+const local = new Set(['torchlens', 'marimo']);
+const groups = [
+  ['注意力与 LLM 内部机理', item => attention.has(item.slug)],
+  ['本地采集工具', item => local.has(item.slug)],
+  ['扩散与模型结构', item => !attention.has(item.slug) && !local.has(item.slug)],
+];
+const instruments = catalog.instruments.map(instrument => byId.get(instrument.id));
+const papers = catalog.papers.map(paper => byId.get(paper.id));
+const launchLabel = item => new URL(item.launch.url).hostname === 'github.com' ? '查看项目' : '打开演示';
+---
+<Portal title="仪器室">
+  <header class="intro"><h1>仪器室</h1></header>
+  <section id="local-records" class="listing">
+    <h2>论文记录</h2>
+    <p>在对应论文下保存本地采集文件。</p>
+    <ul>{papers.map(paper => <li><a href={paperRecordsPath(paper)}>{paper.title}</a></li>)}</ul>
+  </section>
+  {groups.map(([title, filter]) => (
+    <section class="related">
+      <h2>{title}</h2>
+      <ul>{instruments.filter(filter).map(item => (
+        <li>
+          <div class="entry-head">
+            <a href={itemPath(item)}>{item.title}</a>
+            <span class="dots" aria-hidden="true"></span>
+            <a class="entry-action" href={item.launch.url} target="_blank" rel="noopener">{launchLabel(item)}</a>
+          </div>
+          <p>{item.tasks[0]}</p>
+        </li>
+      ))}</ul>
+      {title === '注意力与 LLM 内部机理' && <a href={portalPath('primitives/attention-routing/')}>比较注意力的研究视角</a>}
+    </section>
+  ))}
+</Portal>

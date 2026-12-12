@@ -23,7 +23,7 @@ const sharedMicroscope=window.SeetheTruthMicroscopeUI.mount($('wanSharedMicrosco
 let commonFrame=null,commonData=null;
 function options(){return Object.fromEntries(['tokens','dim','hidden','seed','gate','scale','shift'].map(id=>[id,Number($(id).value)]));}
 const fmt=v=>Number(v).toFixed(5);
-const signColor=(value,max)=>{const strength=.13+.64*Math.min(1,Math.abs(value)/(max||1));return value>=0?'rgba(45,160,139,'+strength+')':'rgba(172,99,85,'+strength+')';};
+const signColor=(value,max)=>{const strength=.13+.64*Math.min(1,Math.abs(value)/(max||1));return value>=0?'rgba(63,115,85,'+strength+')':'rgba(179,64,47,'+strength+')';};
 function element(tag,textValue,cls){const e=document.createElement(tag);if(textValue!==undefined)e.textContent=String(textValue);if(cls)e.className=cls;return e;}
 function matrixView(m,label,onCell,compact=false){
  const container=element('div',undefined,compact?'micro-matrix':'');

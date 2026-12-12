@@ -1,0 +1,76 @@
+## 1. 块稀疏怎样执行，粗到细又发生在哪里？
+
+设你负责一小组视频 Query。把注意力矩阵想成一张取货表，行是一组待处理的 Query，列是一箱 Key。先给这一组 Query 写一份「可读的箱号」，例如 $[0,2]$。GPU 依次装载第 0 和第 2 块的 K/V。对两箱保留逐 token 的点积，并用同一份在线 Softmax 状态继续归约。第 1 块没有进入加载与乘法循环。若把全部 K/V 搬来、算完点积之后才填掩码，得到的数值可与稀疏参考一致，先前的搬运和点积开销已经发生。[VSA §2.2–2.4](https://arxiv.org/html/2505.13389v2#S2.SS2) · [SeerAttention 的稀疏内核](https://arxiv.org/html/2410.13276v2#S3.SS2)
+
+「粗到细」说的是一次注意力内部如何得到这份名单。**粗阶段**先用少量代表向量给候选块打分。VSA 可从一个 $4\times4\times4$ 时空块的 64 个 token 得到 Q、K、V 的均值。每个 Query 块在代表之间选 Top-K，得到整数块号。**细阶段**读取这些块的原始 K/V，恢复到逐 token 的分数。保留范围内的注意力可以精确计算，删去哪些块仍是对原始全注意力的近似。VSA 的粗输出还经门控加到最终结果，保留一份压缩的全局上下文。[VSA §2.2](https://arxiv.org/html/2505.13389v2#S2.SS2)
+
+StripeAttn 给 H3 的视频 Query 固定保留文本与音频，再把邻近帧、同空间条带及内容路由选中的视频区放进名单。路由只在视频 Key 中找候选。各模态 Query 对视频 K 的块均值分别打分，所得分布在模态内汇总后再合成。补选的视频区在同一 GPU rank 上共享。执行时每条 Query 条带有自己的页表，每页可指向一个原始 K/V token。路由块和读取页因此可以有不同的大小。[StripeAttn §3.2–3.4](https://arxiv.org/html/2612.12344v1#S3.SS2)
+
+论文在同一稀疏掩码下还比较了两条执行路径。先把散落的 K/V 逐条复制到连续缓冲区，反而比稠密执行更慢。按页表读取原位置才在该组测试中取得加速。[StripeAttn 附录 A.3](https://arxiv.org/html/2612.12344v1#A1.SS3)
+
+## 2. 模态纯净块由什么决定？
+
+先看每个 token 的来源标签。若给一块去掉 padding 后，所有有效 token 都标为视频，它就是视频纯净块。这里的「纯净」只说来源。视频 token 经联合注意力之后仍可能携带音频信息。参考图片与生成视频也可能同属视觉模态，但条件角色不同，所以采样时还得检查另一份角色或写回索引。[H3 的行索引、模态标签与输出头](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L613-L707)
+
+假设把 3 个文本、5 个音频和 6 个视频 token 串起来，然后从头每 4 个切一块。
+
+~~~text
+[T T T A] [A A A A] [V V V V] [V V · ·]
+~~~
+
+首块是混合块，尽管三种输入原先各自连续。要让所有块纯净，可按模态各自切块，在末尾加 padding，再拼块。也可分别登记三段在同一缓冲区里的行范围，执行时用页索引间接读取。需要重排时，让坐标、角色、掩码和输出行索引随 token 一起搬。若一个混合块里有必须保留的音频行，而内核只支持整块开关，就应保住整块或重新分组。已有越界或 padding 掩码的内核可以选择在边界块内再做掩码。
+
+H3 还有一个实际的边界情形。有关键帧的提示前缀里，经过同一个条件编码器的图像相关行可带视频 tag。所以名为 `text_indices` 的投影地址列表，也不能单独用来判定文本纯块。判定前先查你的规则按来源 tag、投影路径还是条件角色工作。[H3 关键帧标签](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py#L274-L300) · [打包标签](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L361-L374)
+
+在 StripeAttn 中，粗路由先取视频段，再按帧顺序每 64 个 token 切一块。论文的每帧有 1008 个视频 token。第 16 块从视频段的零基下标 960 开始，包含前一帧的 48 个 token 和下一帧的 16 个。它依然是视频纯块。若任务还要求每块只覆盖同一帧，就必须额外在帧边界切开。[StripeAttn 附录 A.1–A.2](https://arxiv.org/html/2612.12344v1#A1)
+
+SGLang 的 FastH3 VSA 则在前缀内按段生成不跨边界的 tile，对生成视频使用 $4\times4\times4$ 时空块。这项纯度约束由稀疏后端的切法落实。[FastH3 VSA 实现说明](https://github.com/sgl-project/sglang/blob/f06f2e1cc81a3a0733c3f1e5bb51682a2cf72a6c/docs/cookbook/diffusion/MiniMax/MiniMax-H3.mdx#L1108-L1113)
+
+## 3. H3、FLUX 和 Wan 的序列怎样交互？
+
+比较需要先指定版本。下表使用 MiniMax-H3 的 FL2VA/Ref2VA、FLUX.1 基础图像生成路径，以及 Wan2.1 T2V。关注哪个状态能读取另一种模态、是否会被对方改动，以及最后由谁接收去噪结果。
+
+<div class="research-comparison" role="region" aria-label="生成模型的交互与输出对照" tabindex="0">
+  <table>
+    <thead><tr><th scope="col">模型</th><th scope="col">一层里怎样交换信息</th><th scope="col">采样目标</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">MiniMax-H3</th>
+        <td>打包后的文本与音视频共享骨干的自注意力和 FFN。输入输出层和 AdaLN 仍有模态专用参数。在这里核对的稠密实现中，音频与视频每层都能双向读取对方的状态。</td>
+        <td>分别返回音频和视频的预测，由两个采样路径更新各自目标。参考素材可参与计算，采样器保留条件前缀。<a href="https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#h3-omni-transformer">作者架构</a> · <a href="https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L219-L242">采样器写回</a></td>
+      </tr>
+      <tr>
+        <th scope="row">FLUX.1</th>
+        <td>前段双流层分别投影图像和文字，两组 Q/K/V 在层内参加联合注意力。后段把文本和图像隐藏状态接为一条序列，共用单流块。</td>
+        <td>末端切掉文本行，图像头返回图像 latent 的预测。图像可以影响中间的文字特征，采样循环仍只更新图像。<a href="https://github.com/black-forest-labs/flux/blob/802fb4713906133fcbd0d8dc5351620ca4773036/src/flux/model.py#L89-L119">FLUX.1 前向</a> · <a href="https://github.com/black-forest-labs/flux/blob/802fb4713906133fcbd0d8dc5351620ca4773036/src/flux/modules/layers.py#L157-L191">双流层的联合注意力</a></td>
+      </tr>
+      <tr>
+        <th scope="row">Wan2.1 T2V</th>
+        <td>视频 latent 先做带时空 RoPE 的 self-attention。再由视频 Query 通过独立的 cross-attention 读取文本 K/V。该层保持传入的文本 context。</td>
+        <td>只有视频 latent 进入输出头。文字持续提供条件，主去噪状态沿视频序列演化。<a href="https://github.com/Wan-Video/Wan2.1/blob/9737cba9c1c3c4d04b33fcad41c111989865d315/wan/modules/model.py#L123-L183">视频与文本的 Q/K/V</a> · <a href="https://github.com/Wan-Video/Wan2.1/blob/9737cba9c1c3c4d04b33fcad41c111989865d315/wan/modules/model.py#L300-L317">Wan2.1 的块前向</a></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+H3 的双向音视频边使当前声音能改变画面预测，也让当前画面能改变声音预测。联合生成还依赖两种可更新的 latent、各自的输出头与解码器，以及支持该任务的训练。Wan2.2 S2V 用给定音频引导视频，生成目标仍是视频。Wan2.2 A14B 的两个专家按噪声阶段切换，解决的是不同去噪阶段的建模分工。[S2V 的音频条件](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/speech2video.py#L579-L613) · [Wan2.2 的专家切换](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/text2video.py#L169-L199)
+
+因此，给 Wan 的视频自注意力加块筛选时，文字引导的 cross-attention 可以照常执行。给 H3 做同类改造时，视频 Query 的一行同时包含跨模态 Key，要在筛选策略中明确保护这些连接。FLUX.1 则要分清正在改的是双流段的联合注意力，还是共享投影后的单流段。
+
+## 4. 如何让块评分考虑 RoPE？
+
+先问这块原来在稠密注意力中占多大权重。固定一个 Query $i$，令 $s_{ij}=(R(p_i)q_i)^\top(R(p_j)k_j)/\sqrt d$。给每个 Key 先用它自己的坐标旋转，然后算点积。一个块的真实权重是其中可见 token 的指数和除以整行的指数和。在同一个 Query 下，分母对所有候选块相同，因而可以用下面这个分数排序。
+
+$$
+L_i(B)=\log\sum_{j\in B\cap\mathrm{visible}(i)}\exp(s_{ij}).
+$$
+
+如果块内没有可见 token，可直接把 $L_i(B)$ 记为负无穷。聚合多个 Query 的重要性时，应先按每行自己的分母转成注意力质量，再按任务所需的 Query 范围求平均。还要留意块大小不同会改变总质量。若目标是减少输出误差，需另算删块后的结果。一个块权重虽大，若其内部的加权 Value 与保留下来的加权结果接近，删去它的影响仍可能较小。
+
+**便宜的第一遍**可以用实际坐标旋转各 token，再把旋转后的 Q/K 平均成块代表。块间代表点积等于块内全部成对 logits 的平均，前提是参与平均的行等权且这些边都允许。设一块旋转后的分数为 $[2,-2]$，另一块为 $[0.5,0.5]$。均值把第二块排在前面。第一块的指数和约为 7.524，高于第二块的 3.297。第一块可以用相同的两个 Key 解释，一个转向 Query，另一个转向反方向。这两根箭头取平均后是零。若先取未旋转的均值再统一转动，向量仍有长度，评分可能改变。
+
+也可以先选块中心 $c$，把各 Key 按相对坐标 $p_j-c$ 旋转，在中心系取平均后再旋回全局轴。同一套 RoPE 频率下，$R(c)R(p_j-c)=R(p_j)$，所以这与逐 token 旋转后取均值相同。在 H3 中应查每行原有的 $(t,h,w)$ 坐标。FastVideo 的一种 H3 VSA 路径先对 Q/K 施加 RoPE，再池化和生成块掩码。[H3 的多轴 RoPE](https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#h3-omni-transformer) · [FastVideo 的 H3 VSA 路径](https://github.com/hao-ai-lab/FastVideo/blob/4c41c999980f4597d768342d5be3dd7dcd5d25b9/fastvideo/models/dits/minimax_h3_vsa_fp4.py#L559-L582)
+
+**再看临界块。** 用正确的 token 坐标，对排名靠近阈值的候选块多保留几个代表，或抽少量 Query 计算真实块内 $L_i(B)$。若用块内采样近似指数和且各 token 等概率抽样，需按块的有效大小补偿。另一条实现路线是在旋转前汇聚描述符，给粗路由器单独使用块级位置。SeerAttention 用了这种方法。它是训练路线的参考，换到多轴视听 RoPE 时，时间或空间跨度很大的块未必适合只用一个代表坐标。[SeerAttention §3.1](https://arxiv.org/html/2410.13276v2#S3.SS1)
+
+如果试验对象是 H3，可先固定文本、音频及邻近视频帧的读取，给远端视频块相同的预算。比较旋转后均值、块坐标代理和少量 token 精查选中的块。用稠密注意力在同一批查询上的块质量和删块后的输出误差核对，另记下路由自身耗时。重排物理行时沿用原始时空坐标，才能把差异归到评分规则。

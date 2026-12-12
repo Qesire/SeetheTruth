@@ -1,0 +1,23 @@
+import FunctionalTimeline from '../components/FunctionalTimeline.astro';
+
+## 从要得到的中间量回溯
+
+把每次写入都看成张量的一版。即使代码把结果写回同一块内存，$\mathrm{audio\_latents}[k]$ 和写回后的 $\mathrm{audio\_latents}[k+1]$ 也要记成两个节点。给定目标 $r$，先查写出 $r$ 的操作，再追它读取的版本。以 $D(r)$ 表示直接输入，沿图反复套用 $S(r)=\{r\}\cup\bigcup_{x\in D(r)}S(x)$，直到本次切片的入口。这是反向程序切片。每个保留操作只读取已经保留或从入口提供的值，所以按原来的顺序执行即可得到同一结果。若还有状态、随机数或回调要保留，把它们也作为目标或依赖记入图。
+
+例如本步只追到视频采样写回。视频采样器直接读旧的视频 latent 和本步视频速度。为了算这份速度，共享 Transformer 仍读入旧的音频 latent。本步音频头与音频采样写回都在这份切片之外。如果目标移到下一步的视频速度，上一句中的音频写回就进入切片，因为下一次共享前向读取的是写回后的音频版本。[H3 前向调用](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L103-L125) · [分模态写回与下一轮](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L209-L259)
+
+## 查源码中的读写路径
+
+本图以已经进入去噪循环的 H3 为例，固定权重、适配器配置和默认注意力处理器，采用确定性采样器。指定本次所需的中间结果后，页面沿直接读取关系标出它的反向切片。选择「得到可续跑的本步状态」时，两套采样器的写回都作为目标。继续运行还要持有固定的请求条件、时间表以及外层循环的位置。[默认注意力处理器](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L138-L185) · [采样器状态和写回](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L268-L303)
+
+<FunctionalTimeline />
+
+整条请求从文本编码开始。有参考素材时，参考编码器为布局准备条件行。进入去噪前，流水线生成初始 latent，给两套采样器设定时间表，并为每一步编好逐行时间索引。图中的「本步入口」从这里取得第一个版本，随后每次写回为下一轮提供新版本。末步完成后，解包将生成行交给对应的解码器。图展开了第一层注意力，把同一次前向的其余层合并，跨步规则可重复用于任何实际迭代。[请求的核心顺序](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/modular_blocks_minimax_h3.py#L252-L275) · [布局和时间表如何生成逐行计划](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L1118-L1185) · [投影、层循环及输出头](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L602-L646)
+
+## 哪些工作能从代码里省掉？
+
+**先看依赖的是哪份信息。** H3 以位置坐标生成 RoPE 的 cos/sin。固定坐标和实现配置后，这个计算可以移到循环外。第一层的 V 又来自经过 AdaLN 的隐藏行。它带着当前状态和时间步的信息，仅凭固定坐标无法跨步复用。要算第一层 V，可以切掉 RoPE 这条支路。要算注意力输出，Q/K 会把该支路带回来。[RoPE 系数生成](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L76-L89) · [块内计算](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L312-L336)
+
+把注意力看成一张逐行计算的表。选中视频行，等于指定要哪些表格结果。每个视频 Query 仍要按默认的读范围查询全部可见 K/V。到了末层，如果目标只读视频行，后面的残差、输出归一化和投影都逐行计算，因此可只算相应的 Query 输出。往前挪一层就要重新追：某个音频行的输出可能在后一层变成视频 Query 需要的 K/V。数学上，先选行再做逐行投影也给出相同结果。浮点实现若换了内核，需要单独核对数值一致性。[注意力与输出投影](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L145-L185) · [两种输出头](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L638-L646)
+
+要让 GPU 少算，必须在派发计算前把切片落到算子上。例如在独立投影路径上，切到 V 就能省掉 Q/K 的投影与旋转。若 Q/K/V 被同一个 GEMM 一起投影，切片仍成立，实现上要改用只写 V 的算子才能省掉融合投影里的对应工作。这个页面按源码计算张量依赖，实际 H3 的内核和采样执行仍由原实现负责。

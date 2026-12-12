@@ -1,0 +1,26 @@
+import ConceptDrawer from '../components/ConceptDrawer.astro';
+
+## 两根指针一起转
+
+两根指针一起转过同一个角度，夹角保持不变。旋转也保留每根指针的长度。因此由长度乘积和夹角余弦算出的内积不变。
+
+若第一根走 $m$ 步，第二根走 $n$ 步，每步转 $\theta$，就可以从相对转角中消掉共同的 $m$ 步。从第一根量到第二根的有向角因此多了 $(n-m)\theta$，相差整圈视为同一角度。RoPE 用两根指针表示投影后的二维向量，以 Token 的位置作为步数。
+
+对一个通道对，先将位置 $m$ 的 Query 和位置 $n$ 的 Key 投影为二维向量 $q$ 和 $k$，再分别旋转 $m\theta$ 与 $n\theta$。旋转矩阵满足 $R(a)^\top=R(-a)$，因此
+
+$$
+\begin{aligned}
+a_{mn}&=(R(m\theta)q)^\top(R(n\theta)k)\\
+      &=q^\top R((n-m)\theta)k.
+\end{aligned}
+$$
+
+若只改位置，$q$ 和 $k$ 保持固定，上式只随 $n-m$ 改变。换成别的 Token 还会改动内容向量。多维情形中，不同的通道对可以使用各自的频率，最终点积是这些二维内积之和。[RoFormer 原文 §3.2](https://arxiv.org/html/2104.09864v5#S3.SS2)
+
+<div class="background">让两根指针一起后移，检查坐标变化后内积是否相同 <ConceptDrawer id="concept:rope" /></div>
+
+## 长上下文还要测什么
+
+保范数由旋转矩阵直接给出。判断模型能否推广到更长序列，需要查看对应任务的训练长度及频率配置。把结果与基线比较时，还要查明两组模型和训练条件是否一致。[原文 §4](https://arxiv.org/html/2104.09864v5#S4)
+
+用 [LLM Visualization](../../instruments/llm-viz/) 从 Q/K 投影找到点积，沿输出即可确认 Softmax 在哪一步使用分数。具体模型如何配对通道，应查对应实现的源码。
