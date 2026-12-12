@@ -28,7 +28,11 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 
 让车头经过路灯时响一声喇叭。[H3 的输入和生成循环](http://127.0.0.1:8765/portal/dist/questions/h3-input-loop/)把片中的事件时刻与去噪进度分开。[单流联合读取](http://127.0.0.1:8765/portal/dist/questions/h3-single-stream/)从文字、首帧、音频和视频的共同分配讲起。改动一行，比较 Wan 和 H3 在首次读取、下一层和下一步各能看到什么。
 
-[对应讲义、推导与源码位置](https://github.com/Qesire/FFNDS/tree/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree)涵盖 Wan 第一至五讲、H3 两讲及研究分支。画面示意用于说明动作，合成实验给出特定输入上的结果，路径图按公开实现标出可能的依赖。
+[第六讲](http://127.0.0.1:8765/portal/dist/questions/wan-ffn/)在原生合成计算图上接起 FFN 和下一次自注意力。关门前后，分别修改车头的输入和隐藏激活。再试着删掉两个方向相反的通道，观察门控后的合成变化。[H3 逐行写回](http://127.0.0.1:8765/portal/dist/questions/h3-ffn/)把同一次改动放到倒数第二层与最后一层，在两路预测中查找影响。
+
+[三模型干预对照](http://127.0.0.1:8765/portal/dist/questions/ffn-interventions/)先比较清空激活和关闭写回门各自切断的路径，再把一行的平移移到门前或门后，用合成向量比较 LayerNorm 和 RMSNorm。接下来沿采样写回追踪改动跨步传播的条件。
+
+[对应讲义、推导与源码位置](https://github.com/Qesire/FFNDS/tree/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree)涵盖 Wan 第一至六讲、H3 三讲、三模型干预对照及研究分支。画面示意用于说明动作，合成实验给出特定输入上的结果，路径图按公开实现标出可能的依赖。
 
 在仓库根目录运行以下测试。最后一项需要 CPU 版 PyTorch 或等效环境。
 
@@ -36,6 +40,8 @@ FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAtte
 node --test portal/tests/wan-self-attention.test.js
 node --test portal/tests/wan-cross-attention.test.js
 node --test portal/tests/wan-behavior.test.js portal/tests/wan-h3-compare.test.js
+node --test portal/tests/wan-write.test.js portal/tests/h3-relay.test.js portal/tests/ffn-interventions.test.js
+python portal/tests/browser_reader.py
 node tests/wan_i2v_cross_attention_contracts.js
 node tests/wan_video_rope3d_contracts.js
 python tests/wan_self_attention_oracle.py

@@ -836,6 +836,54 @@
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05B_H3_SINGLE_STREAM.md"
       ]
+    },
+    {
+      "id": "question:wan-ffn",
+      "type": "question",
+      "title": "同样读到跟拍，车头和灯杆为什么会有不同的变化？",
+      "summary": "第六讲 · 车头和灯杆收到完全一样的文字更新。把两行都交给同一个前馈网络，它们还会做出不同反应吗？",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "关掉前馈门后，车头的输入改动仍可经残差到达下一层，隐藏激活的改动则会被截住。",
+      "test": "比较一次输入改动与一次隐藏激活改动，核对本行写回和下一层灯杆的读取。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06_FFN.md"
+      ]
+    },
+    {
+      "id": "question:h3-ffn",
+      "type": "question",
+      "title": "MiniMax H3 · 车头这一行刚得到的更新，声音什么时候能读到？",
+      "summary": "H3 前馈网络 · 让车头晚一些经过路灯，鸣笛也该推迟。追踪一份刚写回画面的更新，看看声音在哪一层才有机会读到它。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "单独改变视频行的本层注意力读出，H3 同行的前馈分支可以响应，原版混元单流段的同层前馈分支保持原样。",
+      "test": "固定块入口和调制，检查两条分支的输入，再切换干预位置，核对末层两路输出。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06B_H3_FFN.md"
+      ]
+    },
+    {
+      "id": "question:ffn-interventions",
+      "type": "question",
+      "title": "对照实验 · 关掉车头位置的前馈网络，究竟改掉了什么？",
+      "summary": "三模型对照 · 同样想拿掉一次前馈更新，清空激活和关门会留下不同的内容。沿着车头这一行，一直追到输出头。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "hypothesis",
+      "prediction": "整行平移经过末端 LayerNorm 后会消失，将干预挪到非均匀门控之前则可能保留。",
+      "test": "分别在写回前后平移一行，比较 LayerNorm 与 RMSNorm 的输出。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06C_FFN_INTERVENTIONS.md"
+      ]
     }
   ],
   "relations": [
@@ -1287,6 +1335,66 @@
       "scope": "conceptual",
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+      ]
+    },
+    {
+      "from": "question:wan-ffn",
+      "to": "question:wan-cross-attention",
+      "type": "extends",
+      "reason": "沿交叉注意力写回的状态，比较相同更新落在不同位置后的结果。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06_FFN.md"
+      ]
+    },
+    {
+      "from": "question:wan-ffn",
+      "to": "question:online-ffn",
+      "type": "motivates",
+      "reason": "先辨清激活与实际写回，再问能否在推理中更早判断哪些通道值得计算。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06_FFN.md"
+      ]
+    },
+    {
+      "from": "question:h3-ffn",
+      "to": "question:h3-single-stream",
+      "type": "extends",
+      "reason": "比较联合读取之前与写回之后的两次干预。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06B_H3_FFN.md"
+      ]
+    },
+    {
+      "from": "question:h3-ffn",
+      "to": "question:wan-ffn",
+      "type": "extends",
+      "reason": "在相同的逐行写回实验中，分别保留时间调制和模态调制。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06B_H3_FFN.md"
+      ]
+    },
+    {
+      "from": "question:ffn-interventions",
+      "to": "question:wan-ffn",
+      "type": "extends",
+      "reason": "沿前馈分支分清清空激活和去掉整份更新。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06C_FFN_INTERVENTIONS.md"
+      ]
+    },
+    {
+      "from": "question:ffn-interventions",
+      "to": "question:h3-ffn",
+      "type": "extends",
+      "reason": "从串行与并行的执行顺序找出三种模型可比的干预位置。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06C_FFN_INTERVENTIONS.md"
       ]
     }
   ]

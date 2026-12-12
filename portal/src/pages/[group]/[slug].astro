@@ -1,6 +1,9 @@
 ---
 import Portal from '../../layouts/Portal.astro';
 import H3Input from '../../notes/h3-input-loop.mdx';
+import WanWriteNote from '../../notes/wan-ffn.mdx';
+import H3RelayNote from '../../notes/h3-ffn.mdx';
+import FFNInterventionsNote from '../../notes/ffn-interventions.mdx';
 import H3Stream from '../../notes/h3-single-stream.mdx';
 import WanCrossAttention from '../../notes/wan-cross-attention.mdx';
 import WanSelfAttention from '../../notes/wan-self-attention.mdx';
@@ -21,6 +24,9 @@ export function getStaticPaths() {
 const { item } = Astro.props;
 const edges = related(item.id);
 const notes = {
+  'question:ffn-interventions': FFNInterventionsNote,
+  'question:h3-ffn': H3RelayNote,
+  'question:wan-ffn': WanWriteNote,
   'question:h3-input-loop': H3Input,
   'question:h3-single-stream': H3Stream,
   'question:wan-information-flow': WanInformationFlow,
@@ -34,7 +40,7 @@ const notes = {
 };
 const Note = notes[item.id];
 const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
-const isVideoLesson = ['wan-information-flow', 'wan-self-attention', 'wan-cross-attention', 'h3-input-loop', 'h3-single-stream'].includes(item.slug);
+const isVideoLesson = ['wan-information-flow', 'wan-self-attention', 'wan-cross-attention', 'h3-input-loop', 'h3-single-stream', 'wan-ffn', 'h3-ffn', 'ffn-interventions'].includes(item.slug);
 const groupLink = isMultimodalTopic || isVideoLesson ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>

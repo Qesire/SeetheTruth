@@ -148,6 +148,7 @@ class Reader(unittest.TestCase):
             self.check_wan_self_attention(page, width)
             if width == 1440:
                 self.check_paired_reading(page, base)
+            self.check_ffn_lessons(page, base, width)
             self.check_multimodal_topic(page, base, width)
             self.assertEqual(errors, [])
         finally:
@@ -398,6 +399,83 @@ class Reader(unittest.TestCase):
                 expect(group.locator('[data-view="3"] [data-node="output"][data-active="true"]')).to_have_count(4)
             else:
                 expect(group.locator('[data-source="video"]')).to_have_attribute("aria-pressed","true")
+
+    def check_ffn_lessons(self, page, base, width):
+        # Start from the video index so this also checks discoverability.
+        for slug in ("wan-ffn", "h3-ffn", "ffn-interventions"):
+            page.goto(base + "/portal/dist/tracks/video/")
+            page.locator(f'a[href$="/questions/{slug}/"]').first.click()
+            expect(page.locator("article.wan-note")).to_be_visible()
+            expect(page.locator(".katex-error")).to_have_count(0)
+            self.ffn_checks(page, slug)
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+
+    def ffn_checks(self, page, slug):
+        if slug == "wan-ffn":
+            local = page.locator("wan-write[data-mode=local]")
+            write = page.locator("wan-write[data-mode=write]")
+            local.locator("[data-gate=off]").click()
+            expect(local.locator("[data-row=car][data-stage=gated]")).to_have_attribute("data-changed", "false")
+            expect(local.locator("[data-row=lamp][data-stage=next]")).to_have_attribute("data-changed", "true")
+            local.locator("[data-edit=hidden]").click()
+            expect(local.locator("[data-row=car][data-stage=output]")).to_have_attribute("data-changed", "false")
+            expect(local.locator("[data-row=lamp][data-stage=next]")).to_have_attribute("data-changed", "false")
+            local.locator("[data-edit=shift]").click()
+            expect(local.locator("[data-row=car][data-stage=output]")).to_have_attribute("data-changed", "true")
+            expect(local.locator("[data-row=lamp][data-stage=next]")).to_have_attribute("data-changed", "false")
+            before = write.locator("[data-vector=before]")
+            after = write.locator("[data-vector=difference]")
+            expect(after).to_have_attribute("data-zero", "true")
+            write.locator("[data-drop=first]").click()
+            expect(after).to_have_attribute("data-zero", "false")
+            write.locator("[data-gate=off]").click()
+            expect(before).to_have_attribute("data-zero", "false")
+            expect(after).to_have_attribute("data-zero", "true")
+            write.locator("[data-gate=on]").click()
+            write.locator("[data-drop=both]").click()
+            write.get_by_role("slider").press("End")
+            expect(after).to_have_attribute("data-zero", "false")
+            write.locator("[data-equal]").click()
+            expect(after).to_have_attribute("data-zero", "true")
+            write.locator("[data-direction=same]").click()
+            expect(after).to_have_attribute("data-zero", "false")
+            expect(local.locator("[data-gate=off]")).to_have_attribute("aria-pressed", "true")
+        elif slug == "h3-ffn":
+            order = page.locator("h3-relay[data-hr-mode=order]")
+            for target, count in (("feed", 1), ("out", 2), ("next", 2), ("feed", 1)):
+                order.locator(f"[data-hr-target={target}]").click()
+                expect(order.locator("[data-hr-verdict=possible]")).to_have_count(count)
+            relay = page.locator("h3-relay[data-hr-mode=relay]")
+            for source in ("video", "audio", "text"):
+                relay.locator(f"[data-hr-source={source}]").click()
+                relay.locator("[data-hr-depth=last]").click()
+                lit = relay.locator("[data-hr-prediction][data-hr-lit=true]")
+                expect(lit).to_have_count(0 if source == "text" else 1)
+                if source != "text":
+                    expect(lit).to_have_attribute("data-hr-prediction", source)
+                relay.locator("[data-hr-depth=penultimate]").click()
+                expect(lit).to_have_count(2)
+        else:
+            cut = page.locator("ffn-intervention[data-probe=cut]")
+            cut.locator("[data-action=activation]").click()
+            expect(cut.locator("[data-state=cut]")).to_have_count(3)
+            expect(cut.locator("[data-term='1'][data-state=kept]")).to_have_count(3)
+            cut.locator("[data-action=gate]").click()
+            expect(cut.locator("[data-equation='2'] [data-state=kept]")).to_have_count(1)
+            expect(cut.locator("[data-term='1'][data-state=kept]")).to_have_count(2)
+            read = page.locator("ffn-intervention[data-probe=read]")
+            changed = read.locator("[data-profile][data-changed=true]")
+            expect(changed).to_have_count(2)
+            read.locator("[data-action=before]").click()
+            expect(changed).to_have_count(3)
+            read.locator("[data-reset]").click()
+            expect(changed).to_have_count(0)
+            read.get_by_role("slider").press("Home")
+            read.locator("[data-action=after]").click()
+            expect(changed).to_have_count(2)
+            expect(read.locator("[data-profile='1']")).to_have_attribute("data-changed", "false")
+            read.locator("[data-action=split]").click()
+            expect(changed).to_have_count(3)
 
     def check_multimodal_topic(self, page, base, width):
         page.goto(base + "/portal/dist/tracks/video/")
