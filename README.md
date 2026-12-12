@@ -6,6 +6,10 @@
 - [发展规划与工作包](docs/research-portal-roadmap.md)
 - [作者 Skill](portal/skills/interactive-paper-authoring/SKILL.md)
 
+## Android 完整版
+
+从研究门户首页进入，底栏可直达教学中心、工作台和全部工具。完整版会一起打包门户构建结果和原有研究工具，保留项目导入、代码导出与论文记录。见 [APK 构建和验证](android/README.md)。原有教学版仍可单独构建。
+
 ## 原有研究与教学工具
 
 原有工作台提供 **Scratch 式的大模型原理实验**。在自由画布中连接张量积木，检查端口、形状和计算依赖，逐步追踪数学运算，查看对应论文与工程惯例；对于支持的计算子图，还可以运行微型数值计算、反向传播和参数更新，并**导出独立运行的 NumPy 前向程序或 PyTorch CPU 可训练程序**。

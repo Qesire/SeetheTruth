@@ -1,0 +1,17 @@
+/* Keep desktop controls, including save, import and code export. */
+@media (max-width: 700px) {
+  .app > .rail, .app > .inspector {width:100%;max-height:none;overflow:visible}
+  .studio-links summary {font:600 14px/38px var(--font-ui);color:var(--pen-blue);cursor:pointer}
+  .tradeoffs-fab ~ .header {padding:12px;gap:4px 12px}
+  .tradeoffs-fab ~ .app {display:flex;flex-direction:column;height:auto}
+  .tradeoffs-fab ~ .app > .rail {max-height:320px;overflow:auto}
+  .tradeoffs-fab ~ .app .stage {min-height:640px}
+  .tradeoffs-fab ~ .app .stage-top :is(button,select,label.btn) {min-height:36px}
+  .header .head-actions .btn {font-size:12px;min-height:36px}
+  .app > .stage {min-width:0}
+  .app > .stage .board-viewport {min-height:410px}
+  .header .head-actions, .header .header-right, .app .playbar {flex-wrap:wrap;gap:6px}
+  .header .header-right #shot {display:inline-flex}
+  #sourceModal input[type=file] {max-width:100%;margin:10px 0 12px}
+  #sourceModal .modal {max-height:92dvh;overflow:auto}
+}

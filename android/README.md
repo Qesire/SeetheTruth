@@ -1,4 +1,24 @@
-# SeetheTruth Android · 教学专用 APK
+# SeetheTruth Android
+
+## 完整版 APK
+
+在仓库根目录使用 Node.js 22.12+、JDK 17 或 21、Gradle 8.11.1 和 Android SDK 35 构建。
+
+```sh
+npm ci --prefix portal
+npm ci --prefix android/full --ignore-scripts
+gradle -p android :full:assembleDebug
+```
+
+安装 `android/full/build/outputs/apk/debug/full-debug.apk`。应用名为 SeetheTruth，包名为 `io.github.qesire.seethetruth`。最低系统为 Android 8，建议使用已更新的 Android System WebView。Debug APK 适合内部测试。不同密钥签名的 APK 无法互相覆盖，卸载会清除本机记录，请先导出。
+
+- 默认打开研究门户。底栏可直接进入教学中心、积木工作台或「全部工具」。目录支持按中文名、英文名和路径搜索。
+- `portal/scripts/android-full.mjs` 在独立目录构建完整门户，并取用共享发布清单中全部网页资源。应用沿用网页路径，在同一 HTTPS 来源内处理目录索引、公式字体、计算图交接和本地论文记录。没有申请联网权限或整盘存储权限。外部链接由系统浏览器打开。
+- 打开「模型全息图与源码解析」，选择本机 Python 源文件或仓库 ZIP。应用在独立 Web Worker 中用 Pyodide 执行仓库原有的 `atlas_parser.py`，仅读取所选代码的语法树。压缩包限 32 MiB，解压的 Python 文件合计限 32 MiB，最多 800 个文件，每个不超过 2 MB。手机上采用系统文件选择器，电脑本地路径与直接克隆远程仓库仍需桌面服务。
+- 工作台可保存工程和导出受支持的 NumPy、PyTorch 代码。导出的脚本在相应 Python 环境运行。模型训练、GPU 采集和外部研究工具仍在原环境执行。将它们生成的记录导入手机即可查阅。导出单个文件上限为 32 MiB。
+- 安装 Python Playwright 和 Chromium 后，在仓库根目录执行 `python portal/tests/browser_android_full.py`。可设置 `FULL_APK` 和 `CHROMIUM` 自选路径。验收从 APK 读取资源，检查站内页面、源码解析、工作台重算和论文记录。浏览器测试模拟文件选择与保存，系统文件选择器和原生导航需在 Android 设备上验证。
+
+## 独立教学版 APK
 
 这是 SeetheTruth 的纯教学 Android 版本，不是桌面模型开发平台移植。
 
@@ -8,7 +28,7 @@
 
 **不收录**：PyTorch/NumPy 程序导出、文件上传或保存、源代码分析服务器、模型权重、GPU 推理、实验产物、训练结果。JavaScript 的小规模数学演示是课程内容，不代表实际运行 DeepInfer。
 
-## 自动构建 / 下载 APK
+### 教学版自动构建 / 下载 APK
 
 GitHub Actions 工作流 [Android teaching APK](../.github/workflows/android-teaching-apk.yml) 在 PR 和 main 更新后执行：
 
@@ -17,7 +37,7 @@ GitHub Actions 工作流 [Android teaching APK](../.github/workflows/android-tea
 - 工件名：`seethetruth-android-teaching-debug-apk`，在对应工作流运行的 Artifacts 下载。
 - Debug APK 由 Android 工具自动签名，只适合内部安装测试。正式对外发布需应用签名、版本管理和 Android 真机/模拟器回归。
 
-## 本地构建
+### 教学版本地构建
 
 在已安装 Android SDK 35 和 Java 17 的机器上执行：
 
@@ -25,7 +45,7 @@ GitHub Actions 工作流 [Android teaching APK](../.github/workflows/android-tea
 gradle -p android :app:assembleDebug
 ```
 
-## Wan 课堂 · 第四讲
+### Wan 课堂 · 第四讲
 
 在仓库根目录使用 Node.js 22.12 或更新版本安装门户依赖，再启用 Wan 课堂构建。
 
