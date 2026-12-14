@@ -732,14 +732,14 @@
     {
       "id": "question:multimodal-diffusion-blocks",
       "type": "question",
-      "title": "单流扩散 Transformer 的条件 token 与模态切块",
-      "summary": "条件和目标可以在一条序列中共享注意力。为每行保留模态身份与条件角色后，仍可依据物理时码划分生成块。",
+      "title": "H3 单流多模态 DiT 的执行与稀疏机制",
+      "summary": "沿条件编码、原始位置、联合注意力与采样写回追踪同一行 token，判断一次稀疏改动保留了哪些关系。",
       "tracks": [
         "video"
       ],
       "status": "hypothesis",
-      "prediction": "固定保留边数时，裁剪音视频连接可能比仅裁剪视频到视频造成更大的同步误差。",
-      "test": "对同一批带事件时刻的输入比较稠密注意力和两种等预算掩码。对齐随机种子和采样步数，检查同步误差与延迟。"
+      "prediction": "跨模态边保持原 logits 时，视频稀疏仍可通过共同分母及跨层传播改变音画响应。",
+      "test": "先核对原 token 与位置映射，再在固定 Q/K/V 下分解各模态分子与分母，逐项恢复并验证完整采样的同步和耗时。"
     },
     {
       "id": "concept:wan-layernorm",

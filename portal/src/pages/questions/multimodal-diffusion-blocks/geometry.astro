@@ -3,12 +3,12 @@ import Portal from '../../../layouts/Portal.astro';
 import Geometry from '../../../notes/multimodal-token-geometry.mdx';
 import { portalPath } from '../../../lib/catalog.js';
 ---
-<Portal title="文本、音频和视频的原生几何">
+<Portal title="H3 原生几何、展平与重排">
   <article class="reader">
     <header class="intro">
       <a href={portalPath('questions/multimodal-diffusion-blocks/')}>返回单流扩散专题</a>
-      <h1>文本、音频和视频的原生几何</h1>
-      <p class="lede">打包行号告诉 GPU 从哪里读。要保留哪一片内容，得先看它在原模态里和谁相邻。</p>
+      <h1>H3 原生几何、展平与重排</h1>
+      <p class="lede">从编码产生的原 token 出发，分别记录它的坐标、角色和物理地址，再检查每一种分块是否保留原来的关系。</p>
     </header>
     <Geometry />
   </article>
