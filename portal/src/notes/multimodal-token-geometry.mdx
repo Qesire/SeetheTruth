@@ -33,3 +33,78 @@ import H3Geometry from '../components/H3Geometry.astro';
 VSA 从视频的 $(f,y,x)$ 整除块尺寸，得到时空块坐标。GPU 通过索引将这些位置重排到块内。右边界的有效列不足四格时，块也会变小，运行时记录有效长度。文本和音频按各自连续段构建前缀块。这一步以模态段为边界，便于路由器在保留前缀时直接加入整块索引。[SGLang 的 H3 分段和切块](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py#L53-L108)
 
 StripeAttn 在此几何中把每帧的 24 行分成 8 条横带，一帧内每条包含 126 个 token。同位置横条沿全部潜帧延伸，这是保底读取范围的一部分。另一路粗筛把视频按打包顺序分成连续的 64 token 块，为候选块打分。因为每个画面行宽为 42，评分块可以跨过行边界。最终传给 Paged FlashAttention 的页表记录可直接读取的 token 行号。[StripeAttn 的条带、块选择与内核](https://arxiv.org/html/2612.12344v1#S3)
+
+## 展平保持信息，按展平顺序切块会改变邻接
+
+把 $(t,h,w)$ 写成行号 $n=(tH+h)W+w$ 是可逆映射。坐标表仍在时，展平本身没有丢掉三维信息。但沿 $n$ 连取 64 行，一般不能组成 $4\times4\times4$ 的立方体。要得到这种注意力块，先选定三个轴各四个位置，再按块内地址 $r=16i_t+4i_h+i_w$ 打包。这里的立方体是注意力执行分组，与前述 VAE patch 是两种对象。
+
+Query 和 Key 可以采用不同的置换。设 $M$ 是加到 logits 上的掩码，$P_Q,P_K$ 分别重排行，则逐 token 注意力满足
+
+$$
+\operatorname{Attn}(P_QQ,P_KK,P_KV;P_QMP_K^\top)
+=P_Q\operatorname{Attn}(Q,K,V;M).
+$$
+
+这个恒等式要求 K 与 V 同步移动，输出用 $P_Q^{-1}$ 还原。若重排发生在 RoPE 之前，原始 position IDs 必须随行移动；重新用打包行号生成位置会改变算子。换序之后重新选择连续块，也可能改变稀疏边集。不同模态关系可以各用适合自己的布局，最终汇合同一 Query 的分子和分母。GNA 已允许上下文 KV 使用独立布局并合并 LSE；KPage 也研究独立 Q/K 分区和页级打包，因此这种执行安排本身已有先例。[GNA §3.3](https://arxiv.org/html/2504.16922) · [KPage](https://arxiv.org/abs/2610.28096)
+
+## 三种「64」覆盖不同的几何
+
+视频 $4\times4\times4$ 块只有四个潜帧时刻，每个时刻含十六个空间位置。音频左右声道各取 $1\times64$ 时，一共是 128 个 token，覆盖 64 个配对时刻。若把两声道交错存成 $(L_0,R_0,L_1,R_1,\ldots)$，连续 64 行只覆盖 32 个时刻。文本的 $1\times64$ 则描述词序，不能据此指定物理时长。
+
+H3 每声道 40 Hz，64 个连续音频 latent 对应约 1.6 秒的采样区间；四个视频潜帧的坐标跨度要由原始时间步长逐项计算。视频潜帧的非均匀间隔意味着，相同 token 数不能作为音画对齐条件。切块时应保留实际坐标列表和所属片段，再讨论它们覆盖哪些共同时间。[H3 时间网格与音频率](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L30-L117)
+
+## 从原生轴构造可控近似核
+
+几何还能决定哪些运算可以低成本完成。以下是待实测的研究构造：在原模型 Q/K Norm 之后、RoPE 之前，将视频块的每个旋转子空间投影到只依赖对应轴的表示。例如时间子空间取 $\hat q^t_t=\frac1{16}\sum_{h,w}q^t_{t,h,w}$，得到
+
+$$
+\hat q_{t,h,w}=\hat q^t_t\oplus\hat q^h_h\oplus\hat q^w_w\oplus\bar q^0,
+\qquad
+\hat k_{t,h,w}=\hat k^t_t\oplus\hat k^h_h\oplus\hat k^w_w\oplus\bar k^0.
+$$
+
+末项表示未旋转通道在块内的均值。投影后的向量不再做一次跨通道归一化，否则各轴会重新耦合。这些待旋转表示已包含前层上下文，不能视为纯语义。近似假设是同一子空间对其他轴的依赖足够弱；RoPE 自身不保证该条件。[H3 的 Norm、旋转和未旋转通道](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L161-L212)
+
+这个均值投影有明确的最优性范围：在所有只依赖时间的候选字段中，条件均值最小化时间子空间的平方重建误差；其余轴同理。因此第一版不需要学习投影参数。它只在时间子空间平均同一时刻的空间位置，保留四个时刻各自的表示，再用各自原始相位旋转。直接平均整块已旋转 Q/K 则会混合这些时刻，使反向相位相消。相消可以是正确的向量均值，但单个均值通常不能恢复原注意力逐项指数后的质量。
+
+对满足上述轴依赖的 Query 块 $I$ 和 Key 块 $J$，继续使用原始坐标与原始 RoPE，logit 分成三个轴项与未旋转项。这里还要求有效 token 构成完整笛卡尔积，块内没有额外的非可分掩码；不规则支持集需要另行分块或精算。
+
+$$
+\hat L_{ij}=c_{IJ}+\ell^t_{t_i,t_j}+\ell^h_{h_i,h_j}+\ell^w_{w_i,w_j},
+\qquad
+\hat W_{IJ}=e^{c_{IJ}}(K^t_{IJ}\otimes K^h_{IJ}\otimes K^w_{IJ}),
+\quad K^a_{uv}=e^{\ell^a_{uv}}.
+$$
+
+这里对每个轴项直接取指数，保留原始旋转相位。若三个 $4\times4$ 因子各自满秩，整个 $64\times64$ 核仍有秩 64。因此节省运算不要求大矩阵低秩。原始 Value 保持逐 token 分辨率，只把权重作用改写成三次轴收缩：
+
+若把六阶权重张量按 $(t,t')$、$(h,h')$、$(w,w')$ 配对，第一组对其余组的 $16\times256$ 展开却只有秩 1。这种轴重组改变了矩阵的行列含义，与独立置换原 Query/Key 行是两种操作。实际读出仍需与原 Value 按正确的 key 轴收缩。
+
+$$
+\hat U_{I\leftarrow J}=e^{c_{IJ}}V_J\times_tK^t_{IJ}\times_hK^h_{IJ}\times_wK^w_{IJ},
+\qquad
+\hat Z_{I\leftarrow J}=e^{c_{IJ}}(K^t_{IJ}\mathbf1)\otimes(K^h_{IJ}\mathbf1)\otimes(K^w_{IJ}\mathbf1).
+$$
+
+普通 $64\times64$ 权重与 Value 相乘，需要 $4096d_v$ 次乘加；三个 $4\times4$ 轴因子收缩需要 $768d_v$ 次乘加。这个比值只描述 Value 读出部分。实际成本还包括投影、轴核生成、布局搬运和精算替换，不能将其直接换成 GPU 加速比。沿轴逐次收缩也没有在中间更新 Q/K；它只改变同一线性读出的计算顺序。
+
+内容若有较强的二维空间耦合，可以让时间通道仅依赖时间，同时把高度、宽度和未旋转通道作为完整空间字段。核于是写成 $K_t\otimes K_{hw}$，两个因子分别为 $4\times4$ 与 $16\times16$，完整 Value 读出需要 $1280d_v$ 次乘加。这个更大的内容子空间包含三轴独立子空间，因而最优投影的内容平方误差不增加。最终输出误差还取决于 softmax 和 Value。每个块对的 Q/K 应共同选择兼容分区；分别选择不同分区可能迫使全部轴合并。
+
+各块与各模态贡献的 $U,Z$ 相加后，只做一次 $O_I=\sum_JU_{I\leftarrow J}/\sum_JZ_{I\leftarrow J}$。这样共同分母仍决定跨模态竞争；不能先归一化各轴或各模态，再相加输出。视频读取单声道音频时，键集合成为「时间 × 单点 × 单点」，空间因子相应退化；反向读取则先对视频空间轴收缩。该退化仍要求音频的高度、宽度子空间按上述规则投影，单凭坐标为单点不够。一维音频自注意力不会自动获得三维收缩的收益。
+
+近似误差来自轴投影。写 $q_i=\hat q_i+e_i$、$k_j=\hat k_j+f_j$，旋转的正交性给出
+
+$$
+|L_{ij}-\hat L_{ij}|\leq
+\frac{\|e_i\|\|\hat k_j\|+\|\hat q_i\|\|f_j\|+\|e_i\|\|f_j\|}{\sqrt d}.
+$$
+
+可以据此筛出需要逐 token 精算的块对，再用精算结果替换其近似贡献。是否划算，要同时测量误差界的保守程度和替换比例。任意语义重排或许能减小内容残差，却可能破坏坐标的笛卡尔积结构；重排后的行不能直接 reshape 回立方体。保留坐标映射，才能判断一次换序是否仍允许上述收缩。
+
+若所有固定大小的块对都计算一遍结构核，总复杂度仍是序列长度的二次量级。这一步降低块内算术成本，并给稀疏精算区补上结构背景；更大的渐近收益还需要验证可共享的层级结构或可省略的整块质量。
+
+另一个假设较弱的用途是只投影 Key。对任意未经投影的 Query，完整笛卡尔积 Key 块的近似质量仍能分成三个轴上指数和的乘积。Key 内容残差再给出真实质量的上下界。这个量可以用于原生几何树的候选筛选，选中的块继续读取原 Q/K/V；其有效性取决于区间是否足够紧，尚待实现路由与真实计时。
+
+验证时，先以满足轴依赖的合成字段核对完整 softmax 与轴收缩；再加入跨轴内容扰动，检查误差界与实际输出的关系。真实 H3 则需按层、头和模态关系测量投影残差，并观察精算区是否覆盖声源绑定等敏感关系。若大多数块仍需精算，这个假设便没有产生有效压缩。训练可以鼓励 Q/K 字段减少跨轴耦合，但必须同时检验原任务能力；训练路由器本身不会改变被冻结字段的残差。
+
+FactFormer 已使用轴投影、RoPE 轴核和完整 Value 的多轴收缩，但其核不经过原始联合 softmax。这里需要检验的新部分，是把 H3 原注意力的正指数核作带误差的结构近似，并在混合维度块之间维持共同分母。现有推导不构成 H3 质量或加速实测。[FactFormer](https://papers.nips.cc/paper_files/paper/2023/file/590daf74f99ee85df3d8c007df9c8187-Paper-Conference.pdf) · [FFNDS：原生几何、布局与结构核研究记录](https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md)
