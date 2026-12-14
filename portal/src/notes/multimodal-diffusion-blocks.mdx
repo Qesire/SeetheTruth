@@ -4,6 +4,8 @@ import H3ExecutionFlow from '../components/H3ExecutionFlow.astro';
 
 这组讨论以 MiniMax-H3 为主，沿一次请求的实际执行顺序整理。先确定每一行怎样产生、原坐标由谁定义，再分析共同注意力如何改变它。我们把稀疏候选接到具体算子上，分别检验选边、归一化和后续响应。
 
+要把这些算子放回整座模型，可以先打开[Wan 与 H3 的完整楼层图](../wan-h3-tower/)，选择全部主干层，再沿条件编码、输出头、采样器和解码器继续阅读。
+
 原模型结构固定在 [Diffusers 7e46c94](https://github.com/huggingface/diffusers/tree/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3)。执行分块另核对 [SGLang 84c9e76](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py)。下面的交互按源码描述流程，并运行给定的小型算术例子；H3 权重下的质量与计时仍需模型实验。
 
 <div class="research-comparison" role="region" aria-label="阅读位置对照" tabIndex="0">

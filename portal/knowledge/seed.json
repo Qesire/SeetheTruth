@@ -884,6 +884,54 @@
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06C_FFN_INTERVENTIONS.md"
       ]
+    },
+    {
+      "id": "question:wan-h3-tower",
+      "type": "question",
+      "title": "从入口到输出，把 Wan 与 H3 逐层展开",
+      "summary": "沿红车与鸣笛场景走进完整模型，选择任意主干层，再追踪条件编码和解码附楼。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "每次前向穿过40或50个独立参数block；跨去噪步由latent接力。",
+      "test": "固定原位置与当前输入，按源码层号定位参数和残差版本；数值幅度需要真实权重干预。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
+      ]
+    },
+    {
+      "id": "question:wan-model-tower",
+      "type": "question",
+      "title": "Wan · 从照片走完四十层，再返回采样器",
+      "summary": "继续前两讲的红车场景，展开两套专家、24层文本编码和视频VAE各级。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "同次前向首层SA早于文本CA；下一层QKV能读取前层文字写回。",
+      "test": "固定原位置与当前输入，按源码层号定位参数和残差版本；数值幅度需要真实权重干预。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
+      ]
+    },
+    {
+      "id": "question:h3-model-tower",
+      "type": "question",
+      "title": "H3 · 声音与画面怎样走完五十层",
+      "summary": "沿图文条件、两个refiner、50层联合主干与36层视频解码器，追踪完整音画输出。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "音频FFN的本行写回通过下一层joint attention影响视频，再进入更后层视频QKV。",
+      "test": "固定原位置与当前输入，按源码层号定位参数和残差版本；数值幅度需要真实权重干预。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
+      ]
     }
   ],
   "relations": [
@@ -1395,6 +1443,46 @@
       "scope": "conceptual",
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree/06C_FFN_INTERVENTIONS.md"
+      ]
+    },
+    {
+      "from": "question:wan-h3-tower",
+      "to": "question:wan-information-flow",
+      "type": "extends",
+      "reason": "把输入和采样的主线延伸到完整层栈。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
+      ]
+    },
+    {
+      "from": "question:wan-h3-tower",
+      "to": "question:wan-model-tower",
+      "type": "extends",
+      "reason": "沿Wan高低噪声专家与编码解码支路展开。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
+      ]
+    },
+    {
+      "from": "question:wan-h3-tower",
+      "to": "question:h3-model-tower",
+      "type": "extends",
+      "reason": "沿H3条件、联合主干与音画解码支路展开。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
+      ]
+    },
+    {
+      "from": "question:h3-model-tower",
+      "to": "question:multimodal-diffusion-blocks",
+      "type": "extends",
+      "reason": "用完整层位置定位跨模态稀疏与后续响应。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
       ]
     }
   ]

@@ -2,6 +2,8 @@
 
 日期：2026-12-14。
 
+后续完整模型展开见 [Wan/H3 楼层讲义更新](wan-h3-complete-towers-2026-12-14.md)。下文保留当时 13 章版本的范围与验证；后续版本增加完整楼层总图及两篇续讲，共 16 章。
+
 本轮沿执行流程重新整理 H3：先追输入与目标噪声，再辨认原 token、位置和角色，随后观察联合注意力的匹配、归约和写回。候选稀疏方法按实际改变的环节归位。FFNDS 的对应总文为 [05G](https://github.com/Qesire/FFNDS/blob/504fb9020eef462f3e6f9e9fe622b2f24856038b/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md)。
 
 ## 阅读入口

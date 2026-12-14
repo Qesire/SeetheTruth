@@ -48,6 +48,9 @@
       "title": "视频与扩散生成",
       "prompt": "每次去噪会读取上一步留下的什么？",
       "items": [
+        "question:wan-h3-tower",
+        "question:wan-model-tower",
+        "question:h3-model-tower",
         "question:wan-information-flow",
         "question:wan-self-attention",
         "question:wan-cross-attention",
@@ -136,7 +139,8 @@
         "instrument:diffusion-explainer": "看文本条件在哪一步参与去噪。",
         "question:cache-feature": "检验视频中间特征能否按状态身份被复用。",
         "paper:omniforcing": "让不同帧率的音频和视频按物理秒共用块边界。",
-        "question:wan-information-flow": "选择去噪步，沿上一次写回追踪文本怎样影响当前的首层输入。"
+        "question:wan-information-flow": "选择去噪步，沿上一次写回追踪文本怎样影响当前的首层输入。",
+        "question:wan-h3-tower": "把媒体时间、主干层号和采样步骤分开，追踪顶层预测如何返回下一轮入口。"
       }
     },
     "scheduling-cache": {

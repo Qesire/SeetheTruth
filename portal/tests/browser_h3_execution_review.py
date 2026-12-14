@@ -43,6 +43,7 @@ class H3ExecutionReview(unittest.TestCase):
                         for width in (1440, 360):
                             with self.subTest(surface="portal", width=width):
                                 self.check_lesson(browser, base + TOPIC, width)
+                                self.check_tower(browser, base + "/portal/dist/questions/wan-h3-tower/", width)
                         exported = os.getenv("H3_REVIEW_HTML")
                         if exported:
                             url = Path(exported).resolve().as_uri()
@@ -51,6 +52,7 @@ class H3ExecutionReview(unittest.TestCase):
                                     self.check_lesson(
                                         browser, url + "#h3-mechanism-review", width, True
                                     )
+                                    self.check_tower(browser, url + "#wan-h3-tower", width)
                             self.check_export_chapters(browser, url)
                         self.check_supporting_pages(browser, base)
                     finally:
@@ -164,8 +166,9 @@ class H3ExecutionReview(unittest.TestCase):
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
             page.goto(url + "#h3-mechanism-review")
-            expect(page.locator("article[data-chapter]")).to_have_count(13)
+            expect(page.locator("article[data-chapter]")).to_have_count(16)
             for chapter in ("h3-geometry-review", "h3-attention-review", "h3-timeline-review",
+                            "wan-h3-tower", "wan-model-tower", "h3-model-tower",
                             "h3-input-loop", "wan-self-attention", "h3-hardware-review"):
                 page.locator(f'.book-chapter[href="#{chapter}"]').click()
                 expect(page.locator(f"article#{chapter}")).to_be_visible()
@@ -182,6 +185,38 @@ class H3ExecutionReview(unittest.TestCase):
                 .map(a => a.getAttribute('href'))"""
             )
             self.assertEqual(unresolved, [])
+        finally:
+            page.close()
+
+    def check_tower(self, browser, url, width):
+        page = browser.new_page(viewport={"width": width, "height": 1000})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(url)
+            lab = page.locator("model-tower:visible")
+            expect(lab).to_have_count(1)
+            expect(lab.locator('[data-floor-model="h3"]')).to_have_count(50)
+            expect(lab.locator('[data-floor-model="wan"]')).to_have_count(40)
+            lab.locator('[data-floor-model="h3"][data-floor="0"]').focus()
+            page.keyboard.press("End")
+            expect(lab.locator('[data-floor-parameter]')).to_have_text('transformer_blocks.49')
+            expect(lab.locator('[data-action="next-floor"]')).to_be_disabled()
+            lab.locator('[data-model-choice="wan"]').click()
+            lab.locator('[data-expert="low"]').click()
+            expect(lab.locator('[data-floor-parameter]')).to_have_text('low_noise_model.blocks.0')
+            lab.locator('input[name="floor"]').fill('39')
+            lab.get_by_role('button', name='定位', exact=True).click()
+            expect(lab.locator('[data-floor-parameter]')).to_have_text('low_noise_model.blocks.39')
+            lab.locator('[data-operator="cross"] summary').click()
+            expect(lab.locator('[data-operator="cross"]')).to_have_attribute('open', '')
+            lab.locator('[data-model-choice="h3"]').click()
+            expect(lab.locator('[data-floor-parameter]')).to_have_text('transformer_blocks.49')
+            lab.locator('[data-floor-model="h3"][data-floor="49"]').focus()
+            page.keyboard.press('Home')
+            expect(lab.locator('[data-floor-parameter]')).to_have_text('transformer_blocks.0')
+            self.no_overflow(page, width)
+            self.assertEqual(errors, [])
         finally:
             page.close()
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append/replace the five compiled H3 review chapters in the offline lecture.
+"""Append/replace H3 review and complete-model tower chapters in the offline lecture.
 
 Requires lxml (available through $CODEX_PRIMARY_RUNTIME_PYTHON), Node, and the
 portal's installed esbuild. No browser, network, Markdown renderer, or site build
@@ -60,6 +60,9 @@ SPECS = (
     ("attention", "h3-attention-review", "稀疏读出", "multimodal-block-attention.mdx"),
     ("hardware", "h3-hardware-review", "逐块归约", "multimodal-attention-hardware.mdx"),
     ("timeline", "h3-timeline-review", "执行时间轴", "multimodal-functional-timeline.mdx"),
+    ("@wan-h3-tower", "wan-h3-tower", "完整楼层图", "wan-h3-tower.mdx"),
+    ("@wan-model-tower", "wan-model-tower", "Wan 逐层讲解", "wan-model-tower.mdx"),
+    ("@h3-model-tower", "h3-model-tower", "H3 逐层讲解", "h3-model-tower.mdx"),
 )
 IDREFS = ("for", "form", "list", "headers", "aria-labelledby", "aria-describedby",
           "aria-controls", "aria-owns", "aria-activedescendant", "aria-details",
@@ -319,7 +322,7 @@ class Exporter:
         occupied = {node.get("id") for node in doc.xpath("//*[@id]")}
         pages = []
         for subpath, chapter_id, label, note in SPECS:
-            route = "questions/multimodal-diffusion-blocks/" + (subpath + "/" if subpath else "")
+            route = ("questions/" + subpath[1:] + "/") if subpath.startswith("@") else "questions/multimodal-diffusion-blocks/" + (subpath + "/" if subpath else "")
             path = self.dist / route / "index.html"
             if not path.is_file():
                 raise ValueError(f"Missing compiled chapter: {path}. Build portal before exporting.")
@@ -343,7 +346,7 @@ class Exporter:
             self.rewrite_links(article, route)
             title = " ".join(article.xpath(".//h1")[0].text_content().split())
             tag = html.Element("div", {"class": "book-tag"})
-            tag.text = f"H3 研讨 · 第 {index + 1} 章 "
+            tag.text = f"模型讲义 · 第 {index + 1} 章 "
             source_link = html.Element("a", href=self.source_url(route, page["note"]), target="_blank", rel="noopener noreferrer")
             source_link.text = "源码讲义 ↗"
             tag.append(source_link)
@@ -352,15 +355,16 @@ class Exporter:
             previous = BASE_CHAPTERS[-1] if index == 8 else pages[index - 9]["id"]
             previous_link = html.Element("a", href="#" + previous)
             previous_link.text = f"← 第 {index} 章"
-            next_id = pages[index - 7]["id"] if index < 12 else pages[0]["id"]
+            last_index = len(BASE_CHAPTERS) + len(pages) - 1
+            next_id = pages[index - 7]["id"] if index < last_index else "wan-h3-tower"
             next_link = html.Element("a", href="#" + next_id)
-            next_link.text = f"第 {index + 2} 章 →" if index < 12 else "返回执行总图 ↑"
+            next_link.text = f"第 {index + 2} 章 →" if index < last_index else "返回完整楼层图 ↑"
             footer.extend((previous_link, next_link))
             article.append(footer)
             main.append(article)
             nav_link = html.Element("a", {"class": "book-chapter", "href": "#" + page["id"], "data-link": str(index), MARKER: "navigation"})
             label = html.Element("span")
-            label.text = f"{index + 1:02d} · H3 {page['label']}"
+            label.text = f"{index + 1:02d} · {page['label']}"
             label.tail = title
             nav_link.append(label)
             chapter_nav.append(nav_link)
@@ -393,7 +397,7 @@ class Exporter:
         head.insert(head.index(first_old_style), style)
         first_script = doc.xpath("//body/script")[0]
         entry = html.Element("script", {MARKER: "entry"})
-        entry.text = "if(!location.hash){try{history.replaceState(null,'','#h3-mechanism-review')}catch{location.hash='h3-mechanism-review'}}"
+        entry.text = "if(!location.hash){try{history.replaceState(null,'','#wan-h3-tower')}catch{location.hash='wan-h3-tower'}}"
         first_script.getparent().insert(first_script.getparent().index(first_script), entry)
         for code in self.modules:
             script = html.Element("script", {"type": "module", MARKER: "module"})
@@ -428,8 +432,9 @@ class Exporter:
     def validate(self, encoded, baseline, old_scripts, old_styles):
         result = html.document_fromstring(encoded, parser=html.HTMLParser(encoding="utf-8"))
         chapters = result.xpath("//*[@data-chapter]")
-        if len(chapters) != 13:
-            raise ValueError(f"Expected 13 output chapters, got {len(chapters)}")
+        expected = len(BASE_CHAPTERS) + len(SPECS)
+        if len(chapters) != expected:
+            raise ValueError(f"Expected {expected} output chapters, got {len(chapters)}")
         for chapter in chapters[:8]:
             if dom_digest(chapter) != baseline[chapter.get("id")]:
                 raise ValueError(f"An original chapter changed: {chapter.get('id')}")
@@ -466,9 +471,9 @@ class Exporter:
             raise ValueError("A generated script still has src.")
         chapter_links = result.xpath("//*[@data-link]")
         toc_groups = result.xpath("//*[@data-toc]")
-        if len(chapter_links) != 13 or len(toc_groups) != 13:
-            raise ValueError("Chapter navigation and TOC groups must each have 13 entries.")
-        return {"chapters": len(chapters), "preservedChapters": 8, "newChapters": 5,
+        if len(chapter_links) != expected or len(toc_groups) != expected:
+            raise ValueError(f"Chapter navigation and TOC groups must each have {expected} entries.")
+        return {"chapters": len(chapters), "preservedChapters": len(BASE_CHAPTERS), "newChapters": len(SPECS),
                 "chapterLinks": len(chapter_links), "tocGroups": len(toc_groups),
                 "newSectionLinks": len(result.xpath(f"//*[@{MARKER}='toc']//a")),
                 "newIds": len(new_ids), "brokenNewLocalLinks": 0,
