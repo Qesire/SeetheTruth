@@ -932,6 +932,38 @@
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
       ]
+    },
+    {
+      "id": "question:wan-h3-research-spectrum",
+      "type": "question",
+      "title": "从整模型依赖与数据寿命，展开研究机会谱",
+      "summary": "沿条件编码、入口、联合读取、残差、采样与解码追踪24个研究入口，区分精确改写与功能稳定候选。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "研究机会由真实读者、状态有效期和后续响应限定；文献用于检验具体机制是否已覆盖。",
+      "test": "按同一源版本、原坐标、实际执行成本和成对干预比较；本轮仅源码、文献与合成CPU证据。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md"
+      ]
+    },
+    {
+      "id": "question:wan-h3-literature-audit",
+      "type": "question",
+      "title": "沿机制位点清查文献与新颖性",
+      "summary": "核对H3直接对手、输出误差与状态复用近邻，记录作用位点、训练边界、速度量纲和质量证据。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "研究机会由真实读者、状态有效期和后续响应限定；文献用于检验具体机制是否已覆盖。",
+      "test": "按同一源版本、原坐标、实际执行成本和成对干预比较；本轮仅源码、文献与合成CPU证据。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md"
+      ]
     }
   ],
   "relations": [
@@ -1483,6 +1515,36 @@
       "scope": "conceptual",
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md"
+      ]
+    },
+    {
+      "from": "question:wan-h3-research-spectrum",
+      "to": "question:wan-h3-tower",
+      "type": "extends",
+      "reason": "从全部层栈与采样回路定位研究边界。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md"
+      ]
+    },
+    {
+      "from": "question:wan-h3-research-spectrum",
+      "to": "question:multimodal-diffusion-blocks",
+      "type": "extends",
+      "reason": "把几何、联合归一化与具体数据寿命连接。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md"
+      ]
+    },
+    {
+      "from": "question:wan-h3-research-spectrum",
+      "to": "question:wan-h3-literature-audit",
+      "type": "extends",
+      "reason": "每项候选回到近邻方法的作用位点、结果与边界。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md"
       ]
     }
   ]

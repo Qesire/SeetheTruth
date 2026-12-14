@@ -44,6 +44,7 @@ class H3ExecutionReview(unittest.TestCase):
                             with self.subTest(surface="portal", width=width):
                                 self.check_lesson(browser, base + TOPIC, width)
                                 self.check_tower(browser, base + "/portal/dist/questions/wan-h3-tower/", width)
+                                self.check_spectrum(browser, base + "/portal/dist/questions/wan-h3-research-spectrum/", width)
                         exported = os.getenv("H3_REVIEW_HTML")
                         if exported:
                             url = Path(exported).resolve().as_uri()
@@ -53,6 +54,7 @@ class H3ExecutionReview(unittest.TestCase):
                                         browser, url + "#h3-mechanism-review", width, True
                                     )
                                     self.check_tower(browser, url + "#wan-h3-tower", width)
+                                    self.check_spectrum(browser, url + "#wan-h3-research-spectrum", width)
                             self.check_export_chapters(browser, url)
                         self.check_supporting_pages(browser, base)
                     finally:
@@ -147,6 +149,31 @@ class H3ExecutionReview(unittest.TestCase):
         finally:
             page.close()
 
+    def check_spectrum(self, browser, url, width):
+        page = browser.new_page(viewport={"width": width, "height": 1000})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(url)
+            lab = page.locator("research-spectrum")
+            expect(lab).to_be_visible()
+            expect(lab.locator("[data-opportunity]:visible")).to_have_count(24)
+            lab.locator('[name="model"]').select_option("H3")
+            expect(lab.locator('[data-opportunity="S17"]')).not_to_be_visible()
+            lab.locator('[name="kind"]').select_option("exact")
+            expect(lab.locator('[data-opportunity="S11"]')).not_to_be_visible()
+            lab.locator('[data-view="paths"]').click()
+            expect(lab.locator('[data-panel="paths"]')).to_be_visible()
+            lab.locator('[data-panel="paths"] [data-related="S09"]').click()
+            expect(lab.locator('[data-opportunity="S09"]')).to_have_attribute("open", "")
+            expect(lab.locator('[data-view="tree"]')).to_have_attribute("aria-pressed", "true")
+            lab.locator('[data-view="lifetime"]').click()
+            expect(lab.locator(".rs-life")).to_have_count(12)
+            self.no_overflow(page, width)
+            self.assertEqual(errors, [])
+        finally:
+            page.close()
+
     def check_supporting_pages(self, browser, base):
         page = browser.new_page(viewport={"width": 360, "height": 900})
         errors = []
@@ -166,9 +193,10 @@ class H3ExecutionReview(unittest.TestCase):
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
             page.goto(url + "#h3-mechanism-review")
-            expect(page.locator("article[data-chapter]")).to_have_count(16)
+            expect(page.locator("article[data-chapter]")).to_have_count(18)
             for chapter in ("h3-geometry-review", "h3-attention-review", "h3-timeline-review",
                             "wan-h3-tower", "wan-model-tower", "h3-model-tower",
+                            "wan-h3-research-spectrum", "wan-h3-literature-audit",
                             "h3-input-loop", "wan-self-attention", "h3-hardware-review"):
                 page.locator(f'.book-chapter[href="#{chapter}"]').click()
                 expect(page.locator(f"article#{chapter}")).to_be_visible()

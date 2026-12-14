@@ -48,6 +48,8 @@
       "title": "视频与扩散生成",
       "prompt": "每次去噪会读取上一步留下的什么？",
       "items": [
+        "question:wan-h3-research-spectrum",
+        "question:wan-h3-literature-audit",
         "question:wan-h3-tower",
         "question:wan-model-tower",
         "question:h3-model-tower",

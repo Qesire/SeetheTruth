@@ -63,6 +63,8 @@ SPECS = (
     ("@wan-h3-tower", "wan-h3-tower", "完整楼层图", "wan-h3-tower.mdx"),
     ("@wan-model-tower", "wan-model-tower", "Wan 逐层讲解", "wan-model-tower.mdx"),
     ("@h3-model-tower", "h3-model-tower", "H3 逐层讲解", "h3-model-tower.mdx"),
+    ("@wan-h3-research-spectrum", "wan-h3-research-spectrum", "整模型研究谱", "wan-h3-research-spectrum.mdx"),
+    ("@wan-h3-literature-audit", "wan-h3-literature-audit", "文献机制清查", "wan-h3-literature-audit.mdx"),
 )
 IDREFS = ("for", "form", "list", "headers", "aria-labelledby", "aria-describedby",
           "aria-controls", "aria-owns", "aria-activedescendant", "aria-details",
@@ -397,7 +399,7 @@ class Exporter:
         head.insert(head.index(first_old_style), style)
         first_script = doc.xpath("//body/script")[0]
         entry = html.Element("script", {MARKER: "entry"})
-        entry.text = "if(!location.hash){try{history.replaceState(null,'','#wan-h3-tower')}catch{location.hash='wan-h3-tower'}}"
+        entry.text = "if(!location.hash){try{history.replaceState(null,'','#wan-h3-research-spectrum')}catch{location.hash='wan-h3-research-spectrum'}}"
         first_script.getparent().insert(first_script.getparent().index(first_script), entry)
         for code in self.modules:
             script = html.Element("script", {"type": "module", MARKER: "module"})

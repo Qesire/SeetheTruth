@@ -1,0 +1,198 @@
+---
+import spectrum from '../data/model-research-spectrum.json';
+const kinds = {exact:'有条件精确改写',hypothesis:'功能保持候选',trainable:'需要训练的适配'};
+const { stages, opportunities, lifetimes } = spectrum;
+---
+
+<research-spectrum>
+  <header class="rs-heading">
+    <div><span class="rs-kicker">从整模型继续研究</span><h3>先找到读者，再决定保留什么</h3></div>
+    <span class="rs-scope">源码与推导 · 2026-12-15</span>
+  </header>
+  <p class="rs-intro">红车经过路灯，喇叭同时响起。沿执行位置选择一个问题，再查看它读取的状态、可改变的计算和最有区分力的检验。这里的路径来自固定源码，尚无 H3 实测响应。</p>
+  <nav class="rs-tabs" aria-label="选择研究视图">
+    <button type="button" data-view="tree" aria-pressed="true">沿执行找机会</button>
+    <button type="button" data-view="lifetime" aria-pressed="false">检查数据寿命</button>
+    <button type="button" data-view="paths" aria-pressed="false">追踪传播边界</button>
+  </nav>
+  <section data-panel="tree">
+    <div class="rs-filters">
+      <label>模型<select name="model"><option value="all">Wan 与 H3</option><option value="H3">H3</option><option value="Wan">Wan</option></select></label>
+      <label>操作范围<select name="kind"><option value="all">全部范围</option>{Object.entries(kinds).map(([id,label])=><option value={id}>{label}</option>)}</select></label>
+      <button type="button" class="rs-reset" data-reset>展开全部阶段</button>
+    </div>
+    <div class="rs-layout">
+      <nav class="rs-stages" aria-label="按模型执行阶段查看">
+        {stages.map((stage,i)=><button type="button" data-stage={stage.id} aria-pressed="false"><span class="rs-step">{String(i+1).padStart(2,'0')}</span><span><b>{stage.name}</b><small>{stage.question}</small></span><span class="rs-stage-count">{opportunities.filter(x=>x.stage===stage.id).length}</span></button>)}
+        <p>沿层内、层间与采样循环追踪。编号只是定位；文献拥挤度和真实覆盖决定研究优先级。</p>
+      </nav>
+      <div class="rs-results">
+        <p class="rs-count" data-result-count>{opportunities.length} 个候选 · 包含已有研究枝与新增推导</p>
+        <div class="rs-empty" hidden>当前范围没有候选。改变模型、操作范围或展开全部阶段。</div>
+        {opportunities.map(item=><details class="rs-item" data-opportunity={item.id} data-models={item.models.join(',')} data-kind={item.kind} data-stage-id={item.stage} open={item.id==='S09'}>
+          <summary><span class="rs-id">{item.id}</span><span class="rs-title">{item.title}<small>{item.models.join(' / ')} · {kinds[item.kind]} · {item.status}</small></span></summary>
+          <div class="rs-body">
+            <p class="rs-premise">{item.premise}</p>
+            <dl>
+              <div><dt>读取</dt><dd>{item.reads}</dd></div>
+              <div><dt>写给谁</dt><dd>{item.writes}</dd></div>
+              <div><dt>有效多久</dt><dd>{item.lifetime}</dd></div>
+              <div class="rs-action"><dt>可以怎样改</dt><dd>{item.action}</dd></div>
+              <div><dt>成立条件</dt><dd>{item.equivalence}</dd></div>
+              <div><dt>区分性检验</dt><dd>{item.discriminating}</dd></div>
+              <div><dt>真实代价</dt><dd>{item.cost}</dd></div>
+            </dl>
+            <p class="rs-evidence">{item.evidence}</p>
+            <div class="rs-branches"><span>相邻问题</span>{item.related.map(id=><button type="button" data-related={id}>{id} · {opportunities.find(x=>x.id===id)?.title}</button>)}</div>
+            <p class="rs-lineage">接续：{item.legacy}。近邻：{item.literature.join(' · ')}。逐项阅读范围和数值口径见下文文献审计。</p>
+            <p class="rs-sources">{item.sources.map((url,index)=><a href={url} target="_blank" rel="noreferrer">依据 {index+1} ↗</a>)}</p>
+          </div>
+        </details>)}
+      </div>
+    </div>
+  </section>
+  <section data-panel="lifetime" hidden>
+    <p class="rs-panel-intro">相同内容可以有不同的有效期。读者、参数、原位置或时间改变时，缓存可能已经代表旧对象。</p>
+    <div class="rs-lifetime-list">
+      {lifetimes.map((item,i)=><details class="rs-life" open={i<3}><summary><span class="rs-id">{String(i+1).padStart(2,'0')}</span><b>{item.object}</b></summary><dl><div><dt>产生</dt><dd>{item.born}</dd></div><div><dt>读者</dt><dd>{item.readers}</dd></div><div><dt>可复用</dt><dd>{item.reuse}</dd></div><div><dt>失效条件</dt><dd>{item.expires}</dd></div></dl><p>{item.trap}</p></details>)}
+    </div>
+  </section>
+  <section data-panel="paths" hidden>
+    <p class="rs-panel-intro">以下箭头表示源码允许的计算依赖。边可达只说明变化可能传过去；真实幅度要用同输入的有限干预测量。</p>
+    <article class="rs-path">
+      <h4>改 H3 block 20 的音频 FFN</h4>
+      <div class="rs-path-grid"><div><b>20 · 音频写回</b><span>音频行改变，视频行保持当前版本</span></div><div><b>21 · 音频 K/V</b><span>由新音频状态产生；本层视频 Q 仍相同</span></div><div><b>21 · 视频 attention</b><span>读取新音频 K/V，视频写回可能改变</span></div><div><b>22 · 视频 Q/K/V</b><span>现在能读到前层传来的音频影响</span></div></div>
+      <p>另一条路径经过条件行：音频在第 21 层改变条件，条件在更后层继续影响视频。只观察直接音频→视频边会遗漏这种中继。</p>
+      <button type="button" data-related="S09">进入 S09 · 检查通信响应</button>
+    </article>
+    <article class="rs-path">
+      <h4>只改 H3 最后一层的条件输出</h4>
+      <div class="rs-fork"><div class="rs-needed"><b>条件 K/V</b><span>仍是目标 Q 的读者输入，保留</span></div><div class="rs-readout"><b>目标 Q → attention → FFN → head</b><span>目标行继续产生音画速度</span></div><div class="rs-dead"><b>条件 Q / 输出 / FFN</b><span>后面没有主干层再读取这些结果</span></div></div>
+      <p>对该固定输出任务，末层条件输出可以省去。提前一层删除条件状态，则可能删除后续目标仍需要的 K/V。</p>
+      <button type="button" data-related="S15">进入 S15 · 检查末端依赖</button>
+    </article>
+    <article class="rs-path">
+      <h4>同一个 latent，是否一定有同一个未来？</h4>
+      <div class="rs-path-grid rs-three"><div><b>当前 latent</b><span>恢复为相同值</span></div><div><b>solver history</b><span>若历史预测不同，多步校正项仍不同</span></div><div><b>下一 latent</b><span>下一状态可能分离，再回到模型入口</span></div></div>
+      <p>比较压缩的传播效应时，记录实际 solver 状态；媒体帧时间、层号与去噪步各自保留。</p>
+      <button type="button" data-related="S16">进入 S16 · 检查完整采样状态</button>
+    </article>
+  </section>
+  <p class="rs-live" aria-live="polite" role="status"></p>
+</research-spectrum>
+
+<script>
+  class ResearchSpectrum extends HTMLElement {
+    events?: AbortController;
+    stage = 'all';
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const signal = this.events.signal;
+      this.addEventListener('click', event=>{
+        const button=(event.target as HTMLElement).closest('button');
+        if (!button || !this.contains(button)) return;
+        if (button.dataset.view) this.view(button.dataset.view);
+        if (button.dataset.stage) { this.stage=button.dataset.stage; this.filter(); }
+        if (button.hasAttribute('data-reset')) {this.stage='all'; this.filter();}
+        if (button.dataset.related) this.showOpportunity(button.dataset.related);
+      },{signal});
+      this.addEventListener('change', ()=>this.filter(), {signal});
+      this.filter(false);
+    }
+    disconnectedCallback() {this.events?.abort();}
+    announce(message) {this.querySelector('.rs-live').textContent=message;}
+    view(name) {
+      this.querySelectorAll('[data-panel]').forEach((node:HTMLElement)=>node.hidden=node.dataset.panel!==name);
+      this.querySelectorAll('[data-view]').forEach((node:HTMLElement)=>node.setAttribute('aria-pressed',String(node.dataset.view===name)));
+      this.announce('已切换研究视图。');
+    }
+    filter(announce=true) {
+      const model=(this.querySelector('[name="model"]') as HTMLSelectElement).value;
+      const kind=(this.querySelector('[name="kind"]') as HTMLSelectElement).value;
+      let count=0;
+      this.querySelectorAll('[data-opportunity]').forEach((node:HTMLElement)=>{
+        const visible=(this.stage==='all'||node.dataset.stageId===this.stage)&&(model==='all'||node.dataset.models.split(',').includes(model))&&(kind==='all'||node.dataset.kind===kind);
+        node.hidden=!visible;
+        if(visible)count++;
+      });
+      this.querySelectorAll('[data-stage]').forEach((node:HTMLElement)=>node.setAttribute('aria-pressed',String(node.dataset.stage===this.stage)));
+      this.querySelector('[data-result-count]').textContent=count+' 个候选 · 查看条件、检验与真实代价';
+      (this.querySelector('.rs-empty') as HTMLElement).hidden=count>0;
+      if(announce)this.announce('当前显示 '+count+' 个候选。');
+    }
+    showOpportunity(id) {
+      const item=Array.from(this.querySelectorAll('[data-opportunity]')).find((node:HTMLElement)=>node.dataset.opportunity===id) as HTMLDetailsElement;
+      if(!item)return;
+      this.view('tree');
+      this.stage=item.dataset.stageId;
+      (this.querySelector('[name="model"]') as HTMLSelectElement).value='all';
+      (this.querySelector('[name="kind"]') as HTMLSelectElement).value='all';
+      this.filter(false);
+      item.open=true;
+      item.querySelector('summary').focus();
+      item.scrollIntoView({behavior:'auto',block:'nearest'});
+      this.announce('已定位 '+id+'。');
+    }
+  }
+  if(!customElements.get('research-spectrum'))customElements.define('research-spectrum',ResearchSpectrum);
+</script>
+
+<style>
+  research-spectrum{display:block;margin:2rem 0;padding:clamp(.8rem,2.4vw,1.6rem);border:1px solid #d7d6de;border-radius:12px;background:#faf9f5;color:#242631;font-size:.95rem;line-height:1.65;--rs-blue:#344fa3;--rs-purple:#715282}
+  research-spectrum [hidden]{display:none!important}
+  .rs-heading{display:flex;justify-content:space-between;align-items:start;gap:1rem;border-bottom:1px solid #d7d6de;padding-bottom:1rem}
+  .rs-heading h3{font-size:clamp(1.15rem,2vw,1.55rem);margin:.25rem 0 0;font-family:serif;font-weight:650}
+  .rs-kicker,.rs-scope{font-size:.75rem;letter-spacing:.03em;color:#656575}
+  .rs-scope{white-space:nowrap;border:1px solid #d7d6de;border-radius:4px;padding:.2rem .4rem}
+  .rs-intro,.rs-panel-intro{max-width:60rem;margin:1rem 0;color:#565765}
+  button,select{font:inherit}
+  button{cursor:pointer}
+  button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #8d9bcd;outline-offset:3px}
+  .rs-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin:1.2rem 0}
+  .rs-tabs button{background:transparent;border:1px solid #d7d6de;border-radius:5px;padding:.45rem .8rem;color:#545563}
+  .rs-tabs button[aria-pressed=true]{background:var(--rs-blue);color:white;border-color:var(--rs-blue)}
+  .rs-filters{display:flex;align-items:end;flex-wrap:wrap;gap:.8rem;margin-bottom:1rem}
+  .rs-filters label{font-size:.78rem;color:#646472;display:grid;gap:.2rem;min-width:9rem}
+  select{background:white;border:1px solid #d7d6de;border-radius:4px;padding:.4rem;color:#343641;max-width:100%}
+  .rs-reset{background:transparent;color:var(--rs-blue);border:0;padding:.45rem;text-decoration:underline;text-underline-offset:4px}
+  .rs-layout{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,2.6fr);gap:1.2rem;align-items:start}
+  .rs-stages{display:grid;gap:.45rem;position:sticky;top:1rem}
+  .rs-stages button{display:grid;grid-template-columns:1.8rem 1fr auto;align-items:center;gap:.4rem;text-align:left;background:white;border:1px solid #dedde4;padding:.7rem .55rem;border-radius:5px;color:#2d3041}
+  .rs-stages button[aria-pressed=true]{border-color:var(--rs-blue);box-shadow:inset 3px 0 0 var(--rs-blue);background:#f0f2fb}
+  .rs-step{font:600 .8rem monospace;color:var(--rs-purple)}
+  .rs-stages b{font-size:.88rem}.rs-stages small{display:block;font-size:.74rem;font-weight:400;color:#727280;line-height:1.5;margin-top:.2rem}
+  .rs-stage-count{font:600 .75rem monospace;color:#727280}
+  .rs-stages p{font-size:.77rem;color:#727280;padding:0 .4rem}
+  .rs-count{font-size:.8rem;color:#727280;margin:0 0 .5rem}
+  .rs-item{border-top:1px solid #d7d6de;padding:.6rem 0}
+  .rs-item>summary{display:flex;align-items:baseline;gap:.7rem;cursor:pointer;list-style:none;padding:.3rem .1rem}
+  .rs-item>summary:before{content:'+';color:var(--rs-purple);font-size:1.1rem}.rs-item[open]>summary:before{content:'−'}
+  .rs-id{font:.75rem monospace;color:var(--rs-purple);flex:none;min-width:2.2rem}
+  .rs-title{font-weight:650;color:#2d3041;font-size:1rem}.rs-title small{display:block;font-size:.72rem;color:#737280;font-weight:400;margin-top:.2rem}
+  .rs-body{padding:.3rem .3rem .5rem 1.6rem}
+  .rs-premise{border-left:3px solid var(--rs-purple);padding-left:.8rem;margin:.5rem 0 1rem}
+  dl{margin:0}dl>div{display:grid;grid-template-columns:5.3rem minmax(0,1fr);gap:.6rem;padding:.4rem 0;border-bottom:1px solid #e7e5e8}
+  dt{font-size:.78rem;color:#727280;padding-top:.1rem}dd{margin:0;font-size:.87rem}
+  .rs-action dd{color:#344fa3;font-weight:550}
+  .rs-evidence{font-size:.78rem;color:#6b6677;padding:.5rem;background:#f0edf3;border-radius:4px}
+  .rs-branches{display:flex;flex-wrap:wrap;gap:.3rem;font-size:.73rem;align-items:center}
+  .rs-branches>span{color:#77707d;margin-right:.2rem}
+  .rs-branches button,.rs-path button{border:1px solid #dad7e2;background:white;border-radius:4px;color:var(--rs-blue);padding:.3rem .4rem;text-align:left}
+  .rs-lineage{font-size:.72rem;color:#77707d;overflow-wrap:anywhere;margin:.6rem 0}
+  .rs-sources{display:flex;gap:1rem;font-size:.75rem;margin:.4rem 0}
+  .rs-sources a{color:var(--rs-blue)}
+  .rs-life{padding:.6rem;border-bottom:1px solid #d7d6de}.rs-life summary{cursor:pointer;font-size:.95rem}.rs-life summary .rs-id{margin:0 .5rem}
+  .rs-life dl{margin:.6rem .7rem}.rs-life p{margin:.6rem .7rem;font-size:.84rem;border-left:2px solid var(--rs-purple);padding-left:.7rem;color:#6b576d}
+  .rs-path{border-top:1px solid #d7d6de;padding:1.1rem 0}.rs-path h4{margin:0 0 1rem;font-size:1rem}
+  .rs-path-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.3rem}.rs-path-grid>div{position:relative;border:1px solid #d7d6de;border-radius:5px;padding:.7rem;background:white}
+  .rs-path-grid>div+div:before{content:'→';position:absolute;left:-1.1rem;top:1rem;color:var(--rs-purple)}
+  .rs-path-grid b,.rs-fork b{font-size:.84rem}.rs-path-grid span,.rs-fork span{display:block;font-size:.77rem;color:#727280;margin-top:.3rem}
+  .rs-path p{font-size:.88rem}.rs-path button{font-size:.8rem}
+  .rs-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rs-fork{display:grid;grid-template-columns:1fr 1.5fr;gap:.7rem}.rs-fork>div{padding:.7rem;border:1px solid #d7d6de;border-radius:5px;background:white}
+  .rs-needed{border-left:3px solid var(--rs-blue)!important}.rs-readout{grid-column:2;grid-row:1/3;display:flex;flex-direction:column;justify-content:center}.rs-dead{color:#736b73;background:#f0edef!important}
+  .rs-live{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0)}
+  @media(max-width:720px){.rs-heading{display:block}.rs-scope{display:inline-block;margin-top:.7rem}.rs-layout{grid-template-columns:1fr}.rs-stages{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.rs-stages p{grid-column:1/-1;margin:.2rem 0}.rs-stages small{display:none}.rs-stages button{grid-template-columns:1.4rem 1fr auto}.rs-body{padding-left:.4rem}.rs-path-grid{grid-template-columns:1fr 1fr;gap:1rem}.rs-path-grid>div+div:before{display:none}.rs-three{grid-template-columns:1fr}.rs-fork{grid-template-columns:1fr}.rs-readout{grid-column:1;grid-row:auto}}
+  @media(max-width:380px){.rs-filters label{min-width:0;flex:1}.rs-tabs button{font-size:.77rem;padding:.4rem}.rs-title{font-size:.92rem}.rs-id{min-width:1.8rem}dl>div{grid-template-columns:1fr;gap:.05rem}dd{font-size:.86rem}.rs-path-grid{grid-template-columns:1fr}}
+</style>

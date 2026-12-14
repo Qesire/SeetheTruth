@@ -16,6 +16,8 @@ import MultimodalDiffusionBlocks from '../../notes/multimodal-diffusion-blocks.m
 import ModelTowerNote from '../../notes/wan-h3-tower.mdx';
 import WanTowerNote from '../../notes/wan-model-tower.mdx';
 import H3TowerNote from '../../notes/h3-model-tower.mdx';
+import ResearchSpectrumNote from '../../notes/wan-h3-research-spectrum.mdx';
+import LiteratureAuditNote from '../../notes/wan-h3-literature-audit.mdx';
 import ReadingMarker from '../../components/ReadingMarker.astro';
 import ConceptMarker from '../../components/ConceptMarker.astro';
 import ConceptExperiment from '../../components/ConceptExperiment.astro';
@@ -43,10 +45,12 @@ const notes = {
   'question:wan-h3-tower': ModelTowerNote,
   'question:wan-model-tower': WanTowerNote,
   'question:h3-model-tower': H3TowerNote,
+  'question:wan-h3-research-spectrum': ResearchSpectrumNote,
+  'question:wan-h3-literature-audit': LiteratureAuditNote,
 };
 const Note = notes[item.id];
 const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
-const isVideoLesson = ['wan-information-flow', 'wan-self-attention', 'wan-cross-attention', 'h3-input-loop', 'h3-single-stream', 'wan-ffn', 'h3-ffn', 'ffn-interventions', 'wan-h3-tower', 'wan-model-tower', 'h3-model-tower'].includes(item.slug);
+const isVideoLesson = ['wan-information-flow', 'wan-self-attention', 'wan-cross-attention', 'h3-input-loop', 'h3-single-stream', 'wan-ffn', 'h3-ffn', 'ffn-interventions', 'wan-h3-tower', 'wan-model-tower', 'h3-model-tower', 'wan-h3-research-spectrum', 'wan-h3-literature-audit'].includes(item.slug);
 const groupLink = isMultimodalTopic || isVideoLesson ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>
