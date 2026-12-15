@@ -170,7 +170,7 @@ function createController(root) {
     if (viewCache) return viewCache;
     const box = viewport.getBoundingClientRect();
     const view = { x: 0, y: 0, width: viewport.clientWidth, height: viewport.clientHeight };
-    if (inspector && !inspector.hidden) {
+    if (inspector && inspector.dataset.open === 'true') {
       const pane = inspector.getBoundingClientRect();
       const overlapX = Math.max(0, Math.min(box.right, pane.right) - Math.max(box.left, pane.left));
       const overlapY = Math.max(0, Math.min(box.bottom, pane.bottom) - Math.max(box.top, pane.top));
@@ -414,7 +414,7 @@ function createController(root) {
     root.dataset.inspector = open ? 'open' : 'closed';
     root.classList.toggle('has-selection', open);
     if (!inspector) return;
-    inspector.hidden = !open;
+    inspector.dataset.open = String(open);
     invalidateView();
     if (!open) { lastView = viewRect(); return; }
     const node = selectionKind === 'node' ? byId.get(selected) : null;
@@ -483,6 +483,8 @@ function createController(root) {
       const section = inspector.querySelector('[data-rt-sources-section]');
       if (section) section.hidden = sources.hidden;
     }
+    // 换一份内容就换一次关键帧名，纸面上的文字重新浮上来而不是直接换字。
+    inspector.dataset.swap = inspector.dataset.swap === 'a' ? 'b' : 'a';
     inspector.scrollTop = 0;
     lastView = viewRect();
   }
@@ -533,7 +535,7 @@ function createController(root) {
     const point = viewCentre();
     setCamera({ x: point.x - world.x * camera.z, y: point.y - world.y * camera.z, z: camera.z });
     updateURL();
-    if (restoreFocus) (previous && !previous.hidden ? previous : viewport).focus({ preventScroll: true });
+    if (restoreFocus) (previous && previous.dataset.shown !== 'false' ? previous : viewport).focus({ preventScroll: true });
   }
   function showAll(rememberView = true, animate = true) {
     if (rememberView) remember();
@@ -669,6 +671,7 @@ function createController(root) {
     canvas.style.transformOrigin = '0 0';
     visibleNodes.clear();
     const onScreenNodes = new Set();
+    let reveal = 0;
     nodes.forEach((node) => {
       const element = elements.get(node.id);
       const shown = !node.level || detail !== 'overview' && (expanded.has(stageFor(node)) || selectionKind === 'node' && selected === node.id);
@@ -680,7 +683,12 @@ function createController(root) {
         && node.y * camera.z + camera.y < view.y + view.height && (node.y + node.height) * camera.z + camera.y > view.y;
       const tab = shown && onScreen ? 0 : -1;
       const state = nodeState.get(node.id);
-      if (state.shown !== shown) { state.shown = shown; element.hidden = !shown; element.style.display = shown ? '' : 'none'; }
+      if (state.shown !== shown) {
+        state.shown = shown;
+        element.dataset.shown = String(shown);
+        // 同一帧里新出现的纸片依次错开，展开时像一页页摊开。
+        if (shown) element.style.setProperty('--rt-delay', `${Math.min(reveal++, 15) * 24}ms`);
+      }
       if (state.selected !== isSelected) {
         state.selected = isSelected;
         element.dataset.selected = String(isSelected);
@@ -705,7 +713,7 @@ function createController(root) {
       const onScreen = onScreenNodes.has(edge.source) || onScreenNodes.has(edge.target);
       const tab = shown && onScreen && (edge.type === 'bridge' || active) ? '0' : '-1';
       const state = edgeState.get(edge.id);
-      if (state.shown !== shown) { state.shown = shown; group.style.display = shown ? '' : 'none'; }
+      if (state.shown !== shown) { state.shown = shown; group.dataset.shown = String(shown); }
       if (state.active !== active) { state.active = active; group.dataset.active = String(active); }
       if (state.inContext !== inContext) { state.inContext = inContext; group.dataset.inContext = String(inContext); }
       if (state.dimmed !== dimmed) { state.dimmed = dimmed; group.dataset.dimmed = String(dimmed); }
@@ -958,6 +966,12 @@ function createController(root) {
   on(window, 'hashchange', () => { const id = focusFromURL(); if (id && (selected !== id || selectionKind !== 'node')) selectNode(id, { url: false }); });
   on(root, 'click', (event) => { if (event.target.closest('a[href]')) persist(); }, { capture: true });
 
+  // 页面自带 hidden 的节点换成 data-shown，显隐与出入场过渡交给样式表。
+  elements.forEach((element) => {
+    if (element.hidden) { element.hidden = false; element.dataset.shown = 'false'; }
+  });
+  if (inspector) { inspector.hidden = false; inspector.dataset.open = 'false'; }
+
   const requested = focusFromURL();
   let stored;
   try { stored = JSON.parse(sessionStorage.getItem(storageKey)); } catch { /* A fresh overview is the default. */ }
@@ -973,8 +987,6 @@ function createController(root) {
     restoreSnapshot(stored.state, false);
   } else updateInspector();
   root.dataset.rtReady = 'true';
-  const loading = root.querySelector('[data-rt-loading]');
-  if (loading) loading.hidden = true;
   render();
 
   function destroy() {
