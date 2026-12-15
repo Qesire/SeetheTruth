@@ -66,7 +66,7 @@
   transition: transform .18s ease, background-color .18s ease, border-color .18s ease;
 }
 .rt-jump a:hover { background: var(--highlight-blue); border-color: var(--pen-blue); transform: translateY(-1px); }
-.rt-hint { margin: 0; font-size: .8rem; color: var(--ink-3); }
+.rt-hint { margin: 0; font-size: .8rem; color: var(--ink-2); }
 
 /* ── 视口与画布 ───────────────────────────────────────── */
 .rt-viewport {
@@ -136,7 +136,7 @@
 .rt-link { fill: none; stroke: var(--ink-2); stroke-linecap: round; opacity: var(--lv-o, 0); }
 .rt-link-l0 { --lv-o: var(--link-o0, .4); }
 .rt-link-l1 { --lv-o: var(--link-o1, 0); }
-.rt-link-l2 { --lv-o: var(--link-o2, 0); stroke: var(--ink-3); }
+.rt-link-l2 { --lv-o: var(--link-o2, 0); stroke: var(--edge); }
 .rt-link.is-dim { opacity: calc(var(--lv-o, 0) * .12); }
 .rt-link.is-hot { stroke: var(--pen-red); opacity: .95; }
 .rt.is-ready .rt-bubble.rt-junction > .rt-b-tag { top: 50%; transform: translate(-50%, -50%); }
@@ -193,7 +193,7 @@
 .rt-b-count { display: block; font: 600 .78em/1.5 var(--font-ui); color: var(--ink-2); }
 .rt-b-extra { display: block; font: 400 .82em/1.5 var(--font-book); color: var(--ink-2); }
 .rt-b-cap a { font: 12.5px/1.5 var(--font-mono); color: var(--pen-red); margin-right: .35rem; }
-.rt-b-cap .rt-cap-label { font: 12px/1.5 var(--font-ui); color: var(--ink-3); margin-right: .4rem; }
+.rt-b-cap .rt-cap-label { font: 12px/1.5 var(--font-ui); color: var(--ink-2); margin-right: .4rem; }
 
 /* ── 节点内容 ─────────────────────────────────────────── */
 .rt-node-head { margin: 0 0 .15rem; }
@@ -213,14 +213,14 @@
   border-radius: 999px;
   padding: 0 .55rem;
 }
-.rt-ref-note { margin: .2rem 0 0; font-size: .78rem; color: var(--ink-3); }
+.rt-ref-note { margin: .2rem 0 0; font-size: .78rem; color: var(--ink-2); }
 .rt-line { margin: .3rem 0 0; font-size: .84rem; color: var(--ink-2); text-align: start; }
 .rt-line span,
 .rt-internal span {
   display: inline-block;
   margin-right: .4rem;
   font: 12px/1.5 var(--font-ui);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .rt-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; margin-top: .45rem; }
 .rt-chip {
@@ -234,7 +234,7 @@
   transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
 }
 .rt-chip:hover { background: var(--highlight-blue); border-color: var(--pen-blue); transform: translateY(-1px); }
-.rt-chip em { font-style: normal; color: var(--ink-3); margin-right: .25rem; }
+.rt-chip em { font-style: normal; color: var(--ink-2); margin-right: .25rem; }
 .rt-chip-portal { background: var(--highlight-green); border-color: var(--pen-green); }
 .rt-chip-file { background: var(--paper-2); }
 .rt-internal { margin: .35rem 0 0; font-size: .82rem; color: var(--ink-2); }
@@ -265,13 +265,13 @@
 }
 .rt-side-h3 { border-left-color: var(--pen-violet); }
 a.rt-side:hover { background: var(--highlight-blue); }
-.rt-vs { font: 13px/1.6 var(--font-ui); color: var(--ink-3); }
+.rt-vs { font: 13px/1.6 var(--font-ui); color: var(--ink-2); }
 
 .rt-cross { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .rt-cross li { padding: .35rem .6rem; border: 1px dashed var(--rule); border-radius: 999px; }
 .rt-cross-head { margin: 0; font-size: .84rem; line-height: 1.55; }
 .rt-cross-head a { color: var(--pen-blue); }
-.rt-cross-head em { font: 12px/1.5 var(--font-mono); font-style: normal; color: var(--pen-amber); margin: 0 .35rem; }
+.rt-cross-head em { font: 12px/1.5 var(--font-mono); font-style: normal; color: color-mix(in srgb, var(--pen-amber) 70%, var(--ink)); margin: 0 .35rem; }
 .rt-cross p + p { margin: .15rem 0 0; font-size: .8rem; color: var(--ink-2); text-align: start; }
 
 .rt-opps { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
@@ -297,7 +297,7 @@ a.rt-side:hover { background: var(--highlight-blue); }
   padding: .15rem .55rem;
   background: var(--paper);
 }
-.rt-models { font: 11.5px/1.5 var(--font-mono); color: var(--ink-3); }
+.rt-models { font: 11.5px/1.5 var(--font-mono); color: var(--ink-2); }
 
 /* ── 语义缩放：每颗气泡按自身屏幕半径与当前缩放决定显示哪一层 ── */
 .rt-bubble[data-lv='far'] > .rt-b-tag .rt-lv-mid,
