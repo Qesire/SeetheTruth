@@ -1,4 +1,5 @@
 import ReceiverLookaheadEvidence from '../components/ReceiverLookaheadEvidence.astro';
+import MixedBlockWitness from '../components/MixedBlockWitness.astro';
 
 仍看前几讲的场景：红车经过路灯时响一声喇叭。本层音频行已经完整读过旧的视频状态；VV 稀疏随后改变了视频行的新状态，这些行经过 FFN，成为下一层的新 K/V。音频在下一层重新读取它们时，可能收到不同的信息。沿着这条路径，我们可以具体追踪“保留跨模态边”之后还剩下什么误差。
 
@@ -314,6 +315,98 @@ $$
 
 训练版本则需要比较：等计算预算下，逐源正权能量是否比只拟合当前 attention 输出更能保留下一层跨模态通信。先检查局部 teacher 原子、期望梯度与实际写回的一致性，再检查真实媒体输出和速度。当前交付完成了第一部分的独立合成证据，尚未完成真实 H3 训练或部署验证。
 
+## 11. 查重以后，核心贡献应落在哪里
+
+方法可以压缩为：**先完成受保护行取得真实 next-Q，再按需补齐当前视频 query，把它穿过原 FFN 变成下一次读取的教师来源。** 来源可加，因此少量局部精算可为全来源读出能量提供随机监督。
+
+2026-12-15 的扩展核查发现，若将新意停留在能量、门控、抽样或补算公式，已有文献已经直接覆盖。
+
+| 已有工作与定位 | 明确重合的部分 | 本讲仍需验证的具体差别 |
+| --- | --- | --- |
+| [Test-time regression, JMLR 2026](https://jmlr.org/papers/volume27/25-0903/25-0903.pdf)，Eq.50 | 正权常数回归的极小点为 attention 输出 | 昂贵的跨层教师来源如何局部取得 |
+| [Sparse Logit Sampling, ACL 2025](https://aclanthology.org/2025.acl-long.885.pdf)，§4、A.6–A.7 | 抽样稀疏教师目标保持梯度期望 | 原方法先完整运行教师；此处只补所抽中的上游 query |
+| [SAS](https://arxiv.org/html/2609.13141v1)，D.1 | log-gate 与下游功能梯度；公式经换元相同 | next-S 目标的监督位点与取得成本 |
+| [Value-aware Approximate Attention](https://aclanthology.org/2021.emnlp-main.753.pdf)，§3；[SSA](https://arxiv.org/html/2511.20102v2)，§5 | 输出感知稀疏与 full/sparse 输出对齐 | 目标是否跨原 FFN、是否需要全部教师来源 |
+| [PRR](https://arxiv.org/pdf/2606.30389v1)，§4.3 | 先算部分块，保存 softmax 状态，再只补遗漏块 | 原补算结果继续跨 FFN/next-KV 成为教师原子 |
+| [SparsePR 作者页](https://pardistaghavi.github.io/SparsePR-website/)，RCP/PFRR | 少数 exact query probes、响应分组与当前输出残差校准 | 本讲关注下一次真实接收者读取；完整论文的本轮访问未成功 |
+| [EarlySelectKV](https://aclanthology.org/2026.emnlp-main.229.pdf)、[SparDA](https://arxiv.org/html/2606.04511v1)、[MSA2](https://arxiv.org/html/2612.07395v1) | 代理式 lookahead；MSA2 还有 selected-set sparse KL | 受保护行产生实际 next-Q，且局部目标对应全来源能量 |
+
+这些比较保留了一个明确的研究问题：共同入口下，利用真实未来读者和局部教师来源，能否在同等 probe 与执行成本下，比当前 attention 重建或当前 block 出口重建提供更有效的稀疏监督？已读来源没有覆盖整条访问链；当前证据支持继续验证，尚不能声明首创或真实 H3 性能优势。
+
+## 12. 跨模态分块没有固定的好坏方向
+
+先区分三个对象。视频 query 读取音频 keys 是模型本来需要的跨模态边；一个 query 块同时包含视频与音频行，是共享查询分组；一个 source 块同时包含两种模态，又是另一种分组。它们对计算的作用不同。
+
+| 实际动作 | 改变了什么 | 判别依据 |
+| --- | --- | --- |
+| 只重排物理地址 | 搬运和归约顺序 | 原位置、逐行调制、K/V 配对与逻辑 mask 保留时可精确 |
+| 整块共用 keep/drop | 可表示的稀疏支持 | 被绑定的读取需求是否相容，以及真实 tile 成本 |
+| 用一个均值代替整块 | 原来源的 softmax 质量及条件 value | 块内 logit 的高阶统计及 value 与权重的关联 |
+| 给整块使用一个新位置或 modality 标签 | 原 RoPE 或逐行 AdaLN | 这已改变模型定义的关系 |
+
+同预算下，纯模态与混模态分区甚至可以各胜一次。下方用两组明确的算子反例说明这一点，并展示纯音频块内部的相位抵消。
+
+<MixedBlockWitness />
+
+### 原生几何提供地址，读取决定能否聚合
+
+H3 的 token 域来自编码/噪声网格、patchify 与角色包装。视频原 patch 是 latent 的 $(1,2,2)$；$4^3$ 是64个既有 token 的注意力分组。音频按声道与原时间索引组织，文字按原序列索引组织。原位置映射再决定 RoPE 的作用：媒体时钟、画幅归一化网格和 L/R 宽度端点都是原模型约定。L/R 的位置约定不表示声源必定位于画面左右两端。
+
+任意 query 与 KV 独立置换只要携带原位置和 mask，满足
+
+$$
+\operatorname{Attn}(P_QQ,P_KK,P_KV;P_QMP_K^\top)
+=P_Q\operatorname{Attn}(Q,K,V;M).
+$$
+
+这个等式没有同模态条件。重新切块并据此选边才改变支持；重排本身不会创造或删除相对位置。
+
+对已经使用原 KNorm/RoPE 的 key，令块内均值为 $\bar k,\bar v$，$s_j=q^\top(k_j-\bar k)/\sqrt d$。该块的真实 log-mass 与条件读出为
+
+$$
+\log Z_B=\log|B|+q^\top\bar k/\sqrt d+
+\log\langle e^{s_j}\rangle_B,
+$$
+
+$$
+m_B=\bar v+
+\frac{\langle e^{s_j}(v_j-\bar v)\rangle_B}{\langle e^{s_j}\rangle_B}.
+$$
+
+均值 key 加上 $\log|B|$ 恢复了计数，还缺少 log-mass 的高阶项与 value–权重关联。小 $s$ 时，两项的首个修正分别是 $\operatorname{Var}(s)/2$ 和 $\langle s(v-\bar v)\rangle$。它们由真实 query 看到的分散度决定，不能由模态标签判定。
+
+如果对所有关心的 queries，块内 $q_a^\top(k_j-\bar k)=0$，并且原可见性相同，那么 mean key、mean value 和 $\log|B|$ 可在这些查询上精确替代该来源块，允许内部包含不同模态。这个结论只针对 attention 来源接口；将残差 token 本身合并后继续过 FFN 需要另行分析。
+
+### 受保护角色才是本方法的执行约束
+
+若一个 query tile 混有 S 与 V，而 kernel 只能整块共用一个开关，保持 S 精确会让同块 V 行也完整执行。若把这样的整块裁剪，则 S 状态与 next-Q 的固定前提失效。解决方式是按行执行 mask、分开完整与稀疏 query 域，或将少量边界 tile 完整执行。
+
+K tile 的强制保护也有可数的代价。4096个来源、每块64行、64个 S 来源集中在一块时，只强制64个 key 槽；若每块各放一个 S，就强制4096槽。64倍只描述这部分保护容量，不能换算成整模型加速。这里首先暴露的是执行效率；固定总预算挤掉其他边后，才引入相应近似。
+
+参考视觉和目标视频同属视觉模态，却可以分别属于 S 与 V。因此，保留原角色与精确执行承诺，比要求所有物理块“模态纯净”更直接。
+
+### 从真实读者得到可检查的功能几何
+
+固定同一层、head 与共同入口，可把下一层实际 queries 诱导的半正定二次型写为
+
+$$
+G_Q=\frac1d\sum_a w_aq_a^+(q_a^+)^\top,\quad w_a\ge0,\qquad
+\|k_i-k_j\|_{G_Q}^2
+=\sum_a w_a\left((q_a^+)^\top(k_i-k_j)/\sqrt d\right)^2.
+$$
+
+该量检查这组读者是否能区分两个原 post-RoPE keys，其平方根可为退化距离。若使用旋转前内容 $\kappa_i$，差分必须换成 $R(p_i)\kappa_i-R(p_j)\kappa_j$，或分别用原位置把 query 拉回；$R$ 在 H3 未旋转的32通道上是恒等映射。它适合审查评分摘要的 key 误差，完整 source 近似还要包含 value；实际修复则继续使用前文的有限 $\Delta Z,\Delta U$。
+
+共享路由希望 queries 需要相容的 source 支持；来源摘要希望保留相似的读取响应；共同精修还可能需要保住相反方向差分的抵消。因此三种动作的分组准则不必相同，query、KV 与物理搬运也不必使用同一划分。
+
+### 文献中的边界消融具体检验了什么
+
+[StripeAttn](https://arxiv.org/html/2612.12344v1) D.4 切断音画方向边，检验的是跨模态信息路径。D.2 则对比64行 query 分组和严格42行视频空间分组；其配对重评未检出逐样本指标显著差异，延迟分别为122.57与123.44秒。这只为该设置下未见显著损害提供旁证；“未显著”不证明严格等效，也不能扩成跨模态分块的普遍结论。
+
+[SpargeAttention](https://arxiv.org/html/2502.18137v3) A.1 的排列消融在原位置编码之后进行；联合视觉语言模型仅重排视觉。该组5个 prompts、固定已选超参数的结果中，随机布局的 L1 误差仍在同一量级，稀疏率则明显降低，为“布局可以首先改变执行效率”提供旁证。这些证据都没有给出“跨模态块本身必坏”的因果结论。
+
+本轮 Float64 程序复算了置换等价、两组分区反例、可见子空间合并、相位恢复与整块保护计数。真实 H3 仍应在原坐标、保留边和执行预算可核对的条件下，再比较具体分区。
+
 ## 源码与前置讲解
 
 - [固定 H3 attention 与 block 源码](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py)：核查 Q/K/V 的共同入口、逐行 FFN 和原 RoPE 调用。
@@ -323,7 +416,10 @@ $$
 
 进一步推导与复算入口：
 
-- [完整方法与生命周期](https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/10_H3_CAUSAL_RECEIVER_SPARSITY.md)
-- [正权能量、细粒度块梯度与训练条件](https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md)
-- [独立两层和块门复算程序](https://github.com/Qesire/FFNDS/tree/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/receiver_lookahead)
-- [针对具体构造的查新边界](https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md)
+- [完整方法与生命周期](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/10_H3_CAUSAL_RECEIVER_SPARSITY.md)
+- [正权能量、细粒度块梯度与训练条件](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md)
+- [独立两层和块门复算程序](https://github.com/Qesire/FFNDS/tree/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/receiver_lookahead)
+- [针对具体构造的查新边界](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md)
+
+- [收束方法、模态几何与跨模态分块反例](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/11_H3_METHOD_CORE_AND_MODAL_GEOMETRY.md)
+- [可执行的几何、分块与相位见证](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/receiver_lookahead/mixed_geometry_oracle.py)

@@ -53,6 +53,7 @@ const PORTAL_LINKS = {
   '10_H3_CAUSAL_RECEIVER_SPARSITY.md': 'question:h3-receiver-lookahead',
   '10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md': 'question:h3-receiver-lookahead',
   '10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md': 'question:h3-receiver-lookahead',
+  '11_H3_METHOD_CORE_AND_MODAL_GEOMETRY.md': 'question:h3-receiver-lookahead',
   'PORTAL_REVIEW.md': 'question:wan-information-flow',
 };
 
