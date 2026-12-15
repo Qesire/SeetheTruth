@@ -1,0 +1,309 @@
+---
+import evidence from '../data/receiver-lookahead-results.json';
+
+const records = evidence.records;
+const contract = evidence.records_contract;
+if (!contract.read_only_precomputed || !contract.sets_chosen_before_evaluation || contract.monotone_curve_claimed || records.length !== 8) {
+  throw new Error('ReceiverLookaheadEvidence requires the eight fixed, precomputed refinement sets.');
+}
+const labels: Record<string, string> = {
+  none: '未精修',
+  single_first: '精修首个视频行',
+  single_fifth: '精修第 5 个视频行',
+  pair_first_fifth: '精修第 1、5 个视频行',
+  three_spread_rows: '精修分散的 3 行',
+  six_alternating: '精修交替的 6 行',
+  six_first: '精修前 6 行',
+  all: '精修全部 12 行',
+};
+const groups = [
+  { key: 'context', label: '条件上下文' },
+  { key: 'reference', label: '参考图像' },
+  { key: 'audio_L', label: '左声道' },
+  { key: 'audio_R', label: '右声道' },
+] as const;
+const defaultIndex = 0;
+const number = (value: number) => value === 0 ? '0' : Math.abs(value) < 0.0001 || Math.abs(value) >= 100000
+  ? value.toExponential(4) : Number(value.toPrecision(6)).toString();
+const ids = (values: number[]) => values.length ? values.join('、') : '无';
+const checks = evidence.checks;
+const invariantRows = [
+  { id: 'protected-state', label: '当前层受保护行与局部 dense 的最大差', value: checks.receiver_frontier.protected_state_max_abs_error },
+  { id: 'next-query', label: '提前得到的下一层 Q_S 与局部 dense 的最大差', value: checks.receiver_frontier.protected_next_query_max_abs_error },
+  { id: 'row-completion', label: '只补所选当前 VV 行后的状态最大差', value: checks.missing_edge_row_completion.repaired_state_max_abs_error },
+  { id: 'finite-attention', label: '加性账本与完整重算的下一层 attention 最大差', value: checks.finite_next_receiver_update.attention_output_max_abs_error },
+  { id: 'finite-block', label: '加性账本与完整重算的下一层整块状态最大差', value: checks.finite_next_receiver_update.whole_protected_block_state_max_abs_error },
+  { id: 'all-rows', label: '补齐全部视频行后与局部 dense 的 attention 最大差', value: checks.all_row_additive_dense_target.attention_output_max_abs_error },
+];
+const energyRows = [
+  { id: 'positive-curvature', label: '正权采样能量的最小曲率', value: checks.positive_receiver_energy.positive_sample_minimum_curvature },
+  { id: 'energy-expectation', label: '枚举采样后能量期望的绝对误差', value: checks.positive_receiver_energy.positive_loss_exact_expectation_error },
+  { id: 'gradient-expectation', label: '枚举采样后输出坐标梯度期望的绝对误差', value: checks.positive_receiver_energy.positive_gradient_exact_expectation_error },
+  { id: 'dense-stationary', label: '局部 dense 输出处的梯度', value: checks.positive_receiver_energy.gradient_at_dense_output },
+  { id: 'ratio-bias', label: '同例控制变量 Z/U 无偏，但单次比值的偏差', value: checks.row_sampling_components.one_draw_ratio_bias },
+];
+
+// Coordinates only position the eight saved observations. No model or attention computation runs here.
+const plot = { left: 66, right: 574, top: 28, bottom: 202 };
+const maxX = Math.max(...records.map((row) => row.current_video_state_dense_error_norm)) * 1.08;
+const maxY = Math.max(...records.map((row) => row.next_protected_block_dense_error_norm)) * 1.12;
+const x = (value: number) => plot.left + value / maxX * (plot.right - plot.left);
+const y = (value: number) => plot.bottom - value / maxY * (plot.bottom - plot.top);
+const ticks = [0, 0.5, 1];
+---
+
+<receiver-lookahead-evidence
+  data-evidence-type="executed_independent_synthetic_cpu_algebra_witnesses"
+  data-source-sha256={evidence.source_sha256}
+  data-record-count={records.length}
+>
+  <header class="rle-header">
+    <span class="rle-kicker">独立 Float64 合成记录 · 只读</span>
+    <h3>精修哪些视频行，会怎样改变下一层读取？</h3>
+    <p>这组 NumPy 记录包含两个 H3 式 block：{evidence.shape.video_tokens} 个视频行、{evidence.shape.protected_tokens} 个受保护行、{evidence.shape.heads} 个 head。未使用 H3 或 Wan checkpoint，也未测量 GPU 速度或真实媒体质量。控件仅切换预先执行的 8 组结果。</p>
+  </header>
+
+  <div class="rle-scope">
+    <strong>这里的 dense 对照从同一个当前层入口开始。</strong>
+    <p>对照将当前层全部 VV 计算补齐，再读取下一层受保护行。它不能恢复更早稀疏层已改变的轨迹。8 个集合在评估前固定，使用同一个未精修状态；这些点不构成优化得到的单调曲线。</p>
+  </div>
+
+  <div class="rle-controls">
+    <label>选择已执行的精修集
+      <select data-refinement-select disabled>
+        {records.map((row, index) => <option value={index} selected={index === defaultIndex}>{index + 1}. {labels[row.id]}</option>)}
+      </select>
+    </label>
+    <output data-refinement-status aria-live="polite">当前显示：{labels[records[defaultIndex].id]}</output>
+  </div>
+  <noscript><p>当前显示未精修状态。启用 JavaScript 后可以切换其余预计算记录。</p></noscript>
+
+  <figure class="rle-chart">
+    <svg viewBox="0 0 620 258" role="img" aria-label="八个固定精修集的当前视频误差与下一层受保护行误差散点图">
+      {ticks.map((fraction) => <g class="rle-grid">
+        <line x1={plot.left} x2={plot.right} y1={y(fraction * maxY)} y2={y(fraction * maxY)} />
+        <text x={plot.left - 10} y={y(fraction * maxY) + 4} text-anchor="end">{number(fraction * maxY)}</text>
+        <line x1={x(fraction * maxX)} x2={x(fraction * maxX)} y1={plot.bottom} y2={plot.bottom + 4} />
+        <text x={x(fraction * maxX)} y={plot.bottom + 20} text-anchor="middle">{number(fraction * maxX)}</text>
+      </g>)}
+      <text class="rle-axis-title" x={plot.left} y="15">下一层 S 整块误差</text>
+      <text class="rle-axis-title" x="574" y="246" text-anchor="end">当前 V 状态误差</text>
+      {records.map((row, index) => <g>
+        <circle
+          class="rle-dot"
+          cx={x(row.current_video_state_dense_error_norm)}
+          cy={y(row.next_protected_block_dense_error_norm)}
+          r="4"
+          data-recorded-set={row.id}
+          data-video-error={row.current_video_state_dense_error_norm}
+          data-receiver-error={row.next_protected_block_dense_error_norm}
+        />
+        <text class="rle-point-label" x={x(row.current_video_state_dense_error_norm) + 6} y={y(row.next_protected_block_dense_error_norm) - 6}>{index + 1}</text>
+      </g>)}
+      {records.map((row, index) => <circle
+        class="rle-selected"
+        cx={x(row.current_video_state_dense_error_norm)}
+        cy={y(row.next_protected_block_dense_error_norm)}
+        r="8"
+        data-refinement-marker
+        data-refinement-index={index}
+        hidden={index !== defaultIndex}
+      />)}
+    </svg>
+    <figcaption>每个点对应控件中的同序号集合。两轴都是对局部 dense 的误差范数；图中没有插值或速度测量。两个 6 行集合的差异可以检验“数量相同就有相同保护效果”的假设。</figcaption>
+  </figure>
+
+  {records.map((row, index) => <section
+    class="rle-panel"
+    data-refinement-panel
+    data-refinement-index={index}
+    data-set-id={row.id}
+    data-original-video-row-ids={JSON.stringify(row.original_video_row_ids)}
+    data-completed-rows={row.completed_rows}
+    data-completed-fraction={row.completed_fraction}
+    data-missing-pairs={row.missing_qk_pairs_over_all_heads}
+    data-video-error={row.current_video_state_dense_error_norm}
+    data-attention-error={row.next_protected_attention_dense_error_norm}
+    data-block-error={row.next_protected_block_dense_error_norm}
+    data-attention-change={row.next_protected_attention_change_norm}
+    data-block-change={row.next_protected_block_change_norm}
+    data-ledger-attention-error={row.ledger_attention_recompute_max_abs_error}
+    data-ledger-block-error={row.ledger_block_recompute_max_abs_error}
+    hidden={index !== defaultIndex}
+    aria-label={labels[row.id]}
+  >
+    <h4>{index + 1}. {labels[row.id]}</h4>
+    <p>精修的原视频行 ID：<strong>{ids(row.original_video_row_ids)}</strong>。原 ID 沿用合成序列中的位置，选择集合不会重新编号。</p>
+    <dl class="rle-metrics">
+      <div><dt>精修视频行数</dt><dd>{row.completed_rows} / {evidence.shape.video_tokens}</dd></div>
+      <div><dt>补算的当前 QK 对数 · 所有 head</dt><dd>{row.missing_qk_pairs_over_all_heads}</dd></div>
+      <div><dt>当前 V 状态误差范数</dt><dd>{number(row.current_video_state_dense_error_norm)}</dd></div>
+    </dl>
+    <div class="rle-table-scroll" role="region" tabindex="0" aria-label={`${labels[row.id]}的下一层误差和变化，可横向滚动`}>
+      <table>
+        <caption>下一层受保护行：误差与变化是两个不同的量</caption>
+        <thead><tr><th scope="col">观察位置</th><th scope="col">相对局部 dense 的误差范数</th><th scope="col">相对未精修状态的变化范数</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">attention 输出</th><td>{number(row.next_protected_attention_dense_error_norm)}</td><td>{number(row.next_protected_attention_change_norm)}</td></tr>
+          <tr><th scope="row">经过写回与 FFN 后的整块状态</th><td>{number(row.next_protected_block_dense_error_norm)}</td><td>{number(row.next_protected_block_change_norm)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="rle-note">左列需要局部 dense 对照，实际稀疏运行通常不知道这个目标。右列可由一次局部精修计算得到，只说明该精修造成了多大影响（effect），不保证误差下降（benefit）。</p>
+    <div class="rle-table-scroll" role="region" tabindex="0" aria-label={`${labels[row.id]}的各受保护组读出，可横向滚动`}>
+      <table class="rle-group-table">
+        <caption>保留来源分组，避免总范数掩盖左右声道或参考行的变化</caption>
+        <thead><tr><th scope="col">受保护组 / 原 ID</th><th scope="col">attention 误差</th><th scope="col">整块误差</th><th scope="col">attention 变化</th><th scope="col">整块变化</th></tr></thead>
+        <tbody>{groups.map(({ key, label }) => {
+          const group = row.groups[key];
+          return <tr
+            data-group={key}
+            data-original-protected-row-ids={JSON.stringify(group.original_protected_row_ids)}
+            data-attention-error={group.attention_dense_error_norm}
+            data-block-error={group.block_dense_error_norm}
+            data-attention-change={group.attention_change_norm}
+            data-block-change={group.block_change_norm}
+          >
+            <th scope="row">{label}<small>{ids(group.original_protected_row_ids)}</small></th>
+            <td>{number(group.attention_dense_error_norm)}</td><td>{number(group.block_dense_error_norm)}</td>
+            <td>{number(group.attention_change_norm)}</td><td>{number(group.block_change_norm)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    <p class="rle-note">左右声道是本合成例中的角色分组，未解码真实音频。加性 ΔZ / ΔU 账本与完整重算的最大差：attention 为 {number(row.ledger_attention_recompute_max_abs_error)}，整块状态为 {number(row.ledger_block_recompute_max_abs_error)}。</p>
+  </section>)}
+
+  <details class="rle-details">
+    <summary>核查提前读取与加性恢复的数值证据</summary>
+    <div class="rle-table-scroll" role="region" tabindex="0" aria-label="六项结构恒等式检查，可横向滚动">
+      <table>
+        <thead><tr><th scope="col">同一个当前入口下的检查</th><th scope="col">记录值</th></tr></thead>
+        <tbody>{invariantRows.map((row) => <tr data-check={row.id} data-recorded-value={row.value}><th scope="row">{row.label}</th><td>{number(row.value)}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <p>这些误差支持本例的代数实现。它们没有证明稀疏模型的媒体质量，也没有证明前面各层已近似时仍等于原始 dense 轨迹。</p>
+  </details>
+
+  <details class="rle-details">
+    <summary>查看 effect 不等于 benefit 的反例</summary>
+    <p>两个源以相同概率被读取，dense value 为 1、−1，临时 value 都为 0。两种状态的读出都是 0；只精修第一个源后，读出变为 0.5。精修确实改变了结果，却增加了此时的 dense 误差。若后续概率变成 0.9、0.1，先前相消的差异会产生 0.8 的读出。</p>
+    <div class="rle-table-scroll" role="region" tabindex="0" aria-label="非单调精修反例的保存数值，可横向滚动">
+      <table>
+        <thead><tr><th scope="col">读出</th><th scope="col">记录值</th></tr></thead>
+        <tbody>
+          <tr data-counterexample="dense" data-recorded-value={checks.cancellation_and_nonmonotone_repair.dense_output}><th scope="row">局部 dense</th><td>{number(checks.cancellation_and_nonmonotone_repair.dense_output)}</td></tr>
+          <tr data-counterexample="provisional" data-recorded-value={checks.cancellation_and_nonmonotone_repair.provisional_output}><th scope="row">未精修</th><td>{number(checks.cancellation_and_nonmonotone_repair.provisional_output)}</td></tr>
+          <tr data-counterexample="single-repair" data-recorded-value={checks.cancellation_and_nonmonotone_repair.after_repairing_only_first_row}><th scope="row">只精修第一个源</th><td>{number(checks.cancellation_and_nonmonotone_repair.after_repairing_only_first_row)}</td></tr>
+          <tr data-counterexample="later-readout" data-recorded-value={checks.cancellation_and_nonmonotone_repair.later_readout_of_the_previously_cancelling_difference}><th scope="row">后续读取权重改变</th><td>{number(checks.cancellation_and_nonmonotone_repair.later_readout_of_the_previously_cancelling_difference)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details class="rle-details">
+    <summary>核查正权训练能量，并区分无偏分量与有偏比值</summary>
+    <p>固定局部输入，将 teacher 与采样概率从梯度中分离，以单个 head 的接收者输出为优化变量。逐源正权二次能量允许采样损失及其输出坐标梯度无偏；这不表示随机比值 U / Z 无偏。</p>
+    <div class="rle-table-scroll" role="region" tabindex="0" aria-label="正权训练能量与比值偏差，可横向滚动">
+      <table>
+        <thead><tr><th scope="col">检查对象</th><th scope="col">记录值</th></tr></thead>
+        <tbody>{energyRows.map((row) => <tr data-energy-check={row.id} data-recorded-value={row.value}><th scope="row">{row.label}</th><td>{number(row.value)}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <p class="rle-note" data-negative-denominator-outcomes={JSON.stringify(checks.negative_denominator_counterexample.cv_Z_possible_outcomes)}>另一个记录中的无偏控制变量分母会取 {checks.negative_denominator_counterexample.cv_Z_possible_outcomes.map(number).join(' 或 ')}，其中一个为负。逐项正权损失保留正曲率，但这里没有验证完整模型参数梯度或训练后的质量。</p>
+  </details>
+
+  <footer class="rle-provenance">
+    <strong>记录来源</strong>
+    <span>NumPy {evidence.numpy_version} · {evidence.dtype} · seed {evidence.seed}</span>
+    <span>源计算脚本 SHA-256：<code>{evidence.source_sha256}</code></span>
+    <span>模型结构参考：<a href="https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py">固定 diffusers 源码</a>。数值由独立合成脚本产生，源代码身份不代表 H3 checkpoint 实测。</span>
+  </footer>
+</receiver-lookahead-evidence>
+
+<style>
+  receiver-lookahead-evidence { --rle-ink: var(--ink); --rle-blue: var(--pen-blue); display: block; min-width: 0; margin: 2.2rem 0; padding: clamp(.85rem, 3vw, 1.6rem); color: var(--rle-ink); background: var(--paper-sheet); border: 1px solid var(--rule); border-radius: var(--radius-soft); }
+  receiver-lookahead-evidence [hidden] { display: none !important; }
+  .rle-header h3 { margin: .45rem 0 .7rem; font-size: 1.3rem; line-height: 1.4; }
+  .rle-kicker { font-size: .78rem; font-weight: 700; letter-spacing: .04em; color: var(--rle-blue); }
+  .rle-header p, .rle-scope p, .rle-note, .rle-details p { line-height: 1.7; }
+  .rle-scope { margin: 1rem 0; padding: .85rem 1rem; border-left: 3px solid var(--pen-amber); background: var(--paper-2); }
+  .rle-scope p { margin: .3rem 0 0; font-size: .9rem; }
+  .rle-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem 1.4rem; margin: 1.25rem 0 .6rem; }
+  .rle-controls label { display: grid; gap: .4rem; max-width: 100%; font-size: .87rem; font-weight: 650; }
+  .rle-controls select { min-width: 13rem; max-width: 100%; padding: .65rem .75rem; color: var(--rle-ink); background: var(--paper-sheet); border: 1px solid var(--rule); border-radius: 5px; font: inherit; }
+  .rle-controls select:focus-visible, .rle-details summary:focus-visible, .rle-table-scroll:focus-visible { outline: 3px solid var(--pen-blue); outline-offset: 3px; }
+  .rle-controls output { flex: 1 1 14rem; padding-bottom: .65rem; font-size: .86rem; color: var(--ink-2); }
+  .rle-chart { margin: 1rem 0 1.25rem; }
+  .rle-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .rle-grid line { stroke: var(--rule-soft); stroke-width: 1; }
+  .rle-grid text { fill: var(--ink-2); font-size: 11px; }
+  .rle-axis-title { fill: var(--ink-2); font-size: 12px; }
+  .rle-dot { fill: var(--rle-blue); }
+  .rle-point-label { fill: var(--ink-2); font-size: 11px; font-weight: 650; }
+  .rle-selected { fill: none; stroke: var(--pen-amber); stroke-width: 2; }
+  .rle-chart figcaption { font-size: .8rem; line-height: 1.6; color: var(--ink-2); }
+  .rle-panel { padding: 1.1rem 0 .3rem; border-top: 1px solid var(--rule); }
+  .rle-panel h4 { margin: 0 0 .7rem; font-size: 1.08rem; }
+  .rle-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin: 1rem 0; }
+  .rle-metrics div { padding: .8rem; border: 1px solid var(--rule); border-radius: var(--radius-soft); background: var(--paper-2); }
+  .rle-metrics dt { min-height: 2.6em; font-size: .77rem; line-height: 1.4; color: var(--ink-2); }
+  .rle-metrics dd { margin: .45rem 0 0; font-size: 1.22rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .rle-table-scroll { max-width: 100%; overflow-x: auto; margin: 1rem 0 .65rem; }
+  .rle-table-scroll table { width: 100%; border-collapse: collapse; font-size: .84rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .rle-table-scroll caption { text-align: left; padding: 0 0 .55rem; color: var(--ink-2); font-size: .8rem; }
+  .rle-table-scroll th, .rle-table-scroll td { padding: .6rem .65rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule-soft); }
+  .rle-table-scroll thead th { background: var(--paper-2); font-weight: 650; }
+  .rle-table-scroll tbody th { font-weight: 550; }
+  .rle-table-scroll td { white-space: nowrap; }
+  .rle-group-table { min-width: 560px; }
+  .rle-group-table small { display: block; margin-top: .12rem; color: var(--ink-2); font-weight: 400; }
+  .rle-note { margin: .65rem 0 1.1rem; font-size: .81rem; color: var(--ink-2); }
+  .rle-details { padding: .95rem 0; border-top: 1px solid var(--rule); }
+  .rle-details summary { cursor: pointer; font-size: .9rem; font-weight: 650; line-height: 1.6; }
+  .rle-details p { font-size: .87rem; }
+  .rle-provenance { display: grid; gap: .45rem; margin-top: .5rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: .77rem; line-height: 1.7; color: var(--ink-2); }
+  .rle-provenance code { font-size: .73rem; overflow-wrap: anywhere; }
+  .rle-provenance a { color: var(--rle-blue); }
+  @media (max-width: 560px) { .rle-metrics { grid-template-columns: 1fr; } .rle-metrics dt { min-height: 0; } .rle-metrics dd { font-size: 1.12rem; } }
+  @media (max-width: 420px) { .rle-controls label { width: 100%; } .rle-controls select { width: 100%; min-width: 0; } .rle-table-scroll th, .rle-table-scroll td { padding: .55rem; } }
+
+  .rle-controls select:disabled { color: var(--ink-3); background: var(--paper-2); border-color: var(--rule); border-style: dashed; }
+</style>
+
+<script>
+  class ReceiverLookaheadEvidence extends HTMLElement {
+    events?: AbortController;
+
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const select = this.querySelector<HTMLSelectElement>('[data-refinement-select]');
+      if (!select) return;
+      select.disabled = false;
+      select.addEventListener('change', () => this.showSelection(), { signal: this.events.signal });
+      this.showSelection();
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+      const select = this.querySelector<HTMLSelectElement>('[data-refinement-select]');
+      if (select) select.disabled = true;
+    }
+
+    showSelection() {
+      const select = this.querySelector<HTMLSelectElement>('[data-refinement-select]');
+      if (!select) return;
+      const index = select.value;
+      this.querySelectorAll('[data-refinement-panel], [data-refinement-marker]').forEach((node) => {
+        node.toggleAttribute('hidden', node.getAttribute('data-refinement-index') !== index);
+      });
+      const status = this.querySelector<HTMLOutputElement>('[data-refinement-status]');
+      if (status) status.textContent = `当前显示：${select.selectedOptions[0]?.textContent ?? ''}`;
+    }
+  }
+
+  if (!customElements.get('receiver-lookahead-evidence')) {
+    customElements.define('receiver-lookahead-evidence', ReceiverLookaheadEvidence);
+  }
+</script>

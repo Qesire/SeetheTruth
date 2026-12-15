@@ -1,0 +1,15 @@
+---
+import Portal from '../../../layouts/Portal.astro';
+import FunctionalTimeline from '../../../notes/multimodal-functional-timeline.mdx';
+import { portalPath } from '../../../lib/catalog.js';
+---
+<Portal title="沿源码切分运行时间轴">
+  <article class="reader">
+    <header class="intro">
+      <a href={portalPath('questions/multimodal-diffusion-blocks/')}>返回单流扩散专题</a>
+      <h1>沿源码切分运行时间轴</h1>
+      <p class="lede">选定要得到的中间张量，沿读写关系找到它所需的输入。目标跨过一次采样写回时，所需计算也会随之改变。</p>
+    </header>
+    <FunctionalTimeline />
+  </article>
+</Portal>

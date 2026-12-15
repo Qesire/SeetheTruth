@@ -1,0 +1,63 @@
+---
+const { stage, name, number, local = false } = Astro.props;
+---
+<figure class="wa-pane" data-stage={stage}>
+  <figcaption>
+    <span>{number}　{name}</span>
+    <small data-linkage={local ? 'local' : 'main'}>{local ? '独立对照' : '跟随上方选择'}</small>
+  </figcaption>
+  {stage === 'input' && <div class="wa-options">
+    <button data-preset="channel">只改通道 0</button><button data-preset="row">整行平移</button>
+    <button data-preset="zero">不加偏移</button>
+  </div>}
+  {stage === 'projection' && <div class="wa-options">
+    <label>展开投影<select data-branch>
+      <option value="q">Q · 查询</option><option value="k" selected>K · 键</option><option value="v">V · 值</option>
+    </select></label>
+    <label>输入通道 c<select data-factor>{[0,1,2,3,4,5].map(x => <option value={x}>{x}</option>)}</select></label>
+  </div>}
+  {stage === 'heads' && <label class="wa-range">第二头的两个分量
+    <input data-amplitude type="range" min="0" max="5" value="3" step=".25" />
+    <output data-amp>3</output>
+  </label>}
+  {stage === 'rotation' && <div class="wa-options">
+    <label>观察轴<select data-axis>
+      <option value="0">时间 f</option><option value="1" selected>高度 h</option><option value="2">宽度 w</option>
+    </select></label>
+    <label>两次前向<select data-rotation>
+      <option value="on">使用 RoPE</option><option value="off">关闭 RoPE</option>
+    </select></label>
+  </div>}
+  {stage === 'routing' && <div class="wa-options">
+    <button data-observe="self">观察被改位置</button><button data-observe="other">观察其他位置</button>
+    <label>矩阵<select data-view>
+      <option value="delta">新值减原值</option><option value="before">原值</option><option value="after">新值</option>
+    </select></label>
+  </div>}
+  {stage === 'readout' && <div class="wa-options">
+    <label>逐项追踪<select data-key-focus><option value="j">跟随 j</option>
+      {[0,1,2,3,4,5,6,7].map(x => <option value={x}>位置 {x}</option>)}
+    </select></label>
+    <label>分解顺序<select data-order>
+      <option value="weights">先换权重</option><option value="values">先换内容</option>
+    </select></label>
+  </div>}
+  {stage === 'write' && <div class="wa-options">
+    <label>输出门控<select data-gate>
+      <option value="1">原门控 g</option><option value="0">置零</option><option value="-1">反号 −g</option>
+    </select></label>
+    <label>展开来源通道<select data-mix>{[0,1,2,3,4,5].map(x => <option value={x} selected={x===5}>{x}</option>)}</select></label>
+    <button data-observe="self">观察旁路 · i = j，d = 0</button>
+  </div>}
+  {stage === 'merge' && <div class="wa-options">
+    <label>合并对象<select data-merge>
+      <option value="equal">三位置 · 等分数</option><option value="skew">三位置 · 同质量、不同分数</option>
+      <option value="live">当前行 · 位置 j 与水平邻居</option>
+    </select></label>
+  </div>}
+  <div data-plot></div>
+  {stage === 'routing' && <details class="course">
+    <summary>核对整行的分数、指数与权重</summary>
+    <div data-numbers></div>
+  </details>}
+</figure>

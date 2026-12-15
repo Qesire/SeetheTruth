@@ -1,0 +1,42 @@
+---
+const { title, subtitle, floors = [], source, order = 'ascending' } = Astro.props;
+const ordered = order === 'descending' ? [...floors].reverse() : floors;
+---
+<details class="layer-ledger" data-evidence="pinned-source-structure">
+  <summary><strong>{title}</strong><span>{floors.length} 个可展开条目</span></summary>
+  {subtitle && <p class="ll-intro">{subtitle}</p>}
+  {source && <a href={source} target="_blank" rel="noreferrer">查看该层栈源码 ↗</a>}
+  <ol class="ll-stack" aria-label={title}>
+    {ordered.map((floor, ordinal) => <li>
+      <details data-ledger-layer={floor.index ?? ordinal}>
+        <summary><span>{floor.label || ('block ' + (floor.index ?? ordinal))}</span><code>{floor.path}</code></summary>
+        <div class="ll-body">
+          {floor.input && <p><b>输入：</b>{floor.input}</p>}
+          {floor.operation && <p>{floor.operation}</p>}
+          {floor.output && <p><b>交给后续：</b>{floor.output}</p>}
+          {floor.note && <p class="ll-note">{floor.note}</p>}
+          {floor.source && <a href={floor.source} target="_blank" rel="noreferrer">核对本层 ↗</a>}
+        </div>
+      </details>
+    </li>)}
+  </ol>
+</details>
+<style>
+  .layer-ledger { margin:1.4rem 0; padding:.7rem .9rem; border:1px solid var(--rule); border-left:3px solid var(--pen-blue); background:var(--paper-sheet); font:.87rem/1.7 var(--font-ui); min-width:0; }
+  .layer-ledger > summary { cursor:pointer; display:flex; flex-wrap:wrap; gap:.2rem 1rem; align-items:baseline; }
+  .layer-ledger > summary > span { font-size:.74rem; color:var(--ink-2); }
+  .layer-ledger > summary::before { content:'＋'; color:var(--pen-blue); }
+  .layer-ledger[open] > summary::before { content:'−'; }
+  .ll-intro { color:var(--ink-2); margin:.7rem 0; }
+  .ll-stack { list-style:none; margin:.8rem 0 0; padding:0; max-height:36rem; overflow:auto; overscroll-behavior:contain; }
+  .ll-stack li { margin:0; padding:0; }
+  .ll-stack li > details { border-top:1px solid var(--rule); }
+  .ll-stack li summary { cursor:pointer; padding:.5rem .2rem; display:flex; flex-wrap:wrap; gap:.2rem .7rem; min-height:2.3rem; align-items:center; }
+  .ll-stack li summary > span { font-weight:600; color:var(--pen-blue); }
+  .ll-stack code { font-size:.74rem; overflow-wrap:anywhere; }
+  .ll-body { padding:.2rem .6rem .7rem; background:var(--paper-2); }
+  .ll-body p { margin:.45rem 0; font-size:.83rem; overflow-wrap:anywhere; }
+  .ll-body a,.layer-ledger > a { font-size:.75rem; }
+  .ll-note { color:var(--ink-2); }
+  @media(max-width:480px) { .layer-ledger { padding:.6rem; } .ll-stack { max-height:29rem; } }
+</style>

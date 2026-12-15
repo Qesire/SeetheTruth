@@ -1,0 +1,3993 @@
+{
+  "schema": "seethetruth-research-tree-v1",
+  "generatedAt": "2026-12-15T13:55:18.505Z",
+  "source": {
+    "repo": "https://github.com/Qesire/FFNDS",
+    "branch": "research/wan-learning-tree",
+    "path": "research/learning_tree",
+    "commit": "d8cd237a5157d7c4b5b74d5e9c43af4b14424271",
+    "tree": "/workspace/scratch/594f4fbf1a80/receiver-tree-snapshot-d8cd237a/research/learning_tree"
+  },
+  "root": {
+    "title": "按真实计算流程拆解两座模型",
+    "summary": "同一辆红车与同一盏路灯：沿执行顺序自上而下拆解，每个节点向外挂到门户讲义、知识库关系与证据文件。"
+  },
+  "trees": [
+    {
+      "id": "wan",
+      "title": "Wan2.2 I2V A14B",
+      "summary": "学习主线按输入、采样、入口、块、注意力、前馈写回、全层栈的顺序推进。",
+      "stages": [
+        {
+          "id": "wan-01",
+          "order": "01",
+          "title": "输入构造：VAE、noise、UMT5、image、mask",
+          "detail": "已学；第一讲",
+          "nodes": [
+            {
+              "id": "01_INPUT_BRANCHES",
+              "file": "01_INPUT_BRANCHES.md",
+              "title": "第一讲 · 输入",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/01_INPUT_BRANCHES.md",
+              "portal": "question:wan-information-flow",
+              "fix": "照片、初始噪声和网格相同，只换提示词",
+              "earliest": "文本编码可变，Wan 的首次分块投影保持原样",
+              "internal": [
+                {
+                  "file": "README.md",
+                  "title": "FFNDS 四步配置"
+                },
+                {
+                  "file": "05_CROSS_ATTENTION.md",
+                  "title": "第五讲"
+                },
+                {
+                  "file": "MECHANISM_REVIEW.md",
+                  "title": "机制回顾"
+                },
+                {
+                  "file": "LITERATURE_AUDIT_20261211.md",
+                  "title": "文献清查"
+                },
+                {
+                  "file": "RESEARCH_PRIORITY_QUEUE.md",
+                  "title": "机会优先队列"
+                },
+                {
+                  "file": "03_INFORMATION_DEPENDENCY.md",
+                  "title": "共同根：信息依赖分解"
+                },
+                {
+                  "file": "RESEARCH_OPPORTUNITIES.md",
+                  "title": "完整研究机会与独立文献初查"
+                },
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "第二讲 · 每次去噪究竟往哪里走？"
+                },
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "H3 的输入与采样"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "Wan 技术报告图 5 与第 5.1 节",
+                  "href": "https://arxiv.org/html/2503.20314v2"
+                },
+                {
+                  "label": "条件构造",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/runners/wan/wan_runner.py#L627-L675"
+                },
+                {
+                  "label": "通道拼接",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L96-L134"
+                },
+                {
+                  "label": "整份状态更新",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49"
+                },
+                {
+                  "label": "历史端到端计算图",
+                  "href": "https://github.com/Qesire/FFNDS/blob/22d60b645e070ed528b3b435ec0cbe4b26467108/docs/98_端到端计算图与证据注解_20261025.md"
+                },
+                {
+                  "label": "Wan2.2 I2V 入口",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/image2video.py#L280-L323"
+                },
+                {
+                  "label": "主干投影",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L426-L487"
+                },
+                {
+                  "label": "FLUX 生产级预计算案例",
+                  "href": "https://a-r-r-o-w.github.io/blog/3_blossom/00002_productionizing_diffusion-2/index.html"
+                },
+                {
+                  "label": "官方 Wan patch embedding",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py"
+                },
+                {
+                  "label": "Diffusers TextKVCache",
+                  "href": "https://huggingface.co/docs/diffusers/main/optimization/cache"
+                },
+                {
+                  "label": "PAB, ICLR 2025",
+                  "href": "https://arxiv.org/abs/2408.12588"
+                },
+                {
+                  "label": "TGATE, TMLR 2025",
+                  "href": "https://arxiv.org/abs/2404.02747"
+                }
+              ]
+            }
+          ],
+          "research": [
+            "R01",
+            "R05",
+            "R02a"
+          ],
+          "researchNote": ""
+        },
+        {
+          "id": "wan-02",
+          "order": "02",
+          "title": "生成外循环：Flow Matching、Scheduler、蒸馏、CFG",
+          "detail": "已学；第二讲",
+          "nodes": [
+            {
+              "id": "02_FLOW_MATCHING_AND_SAMPLING",
+              "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+              "title": "第二讲 · 采样",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/02_FLOW_MATCHING_AND_SAMPLING.md",
+              "portal": "question:wan-information-flow",
+              "fix": "让两个提示词各走完第一次更新",
+              "earliest": "经交叉注意力和速度预测，两份潜视频可以分开",
+              "internal": [
+                {
+                  "file": "01_INPUT_BRANCHES.md",
+                  "title": "第一讲"
+                },
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "H3"
+                },
+                {
+                  "file": "MECHANISM_REVIEW.md",
+                  "title": "机制回顾"
+                },
+                {
+                  "file": "LITERATURE_AUDIT_20261211.md",
+                  "title": "文献清查"
+                },
+                {
+                  "file": "RESEARCH_PRIORITY_QUEUE.md",
+                  "title": "机会优先队列"
+                },
+                {
+                  "file": "RESEARCH_OPPORTUNITIES.md",
+                  "title": "研究机会总表"
+                },
+                {
+                  "file": "03_INFORMATION_DEPENDENCY.md",
+                  "title": "下一讲 · 同一张照片为什么每一步都能产生新影响？"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "Flow Matching 原文",
+                  "href": "https://arxiv.org/abs/2210.02747"
+                },
+                {
+                  "label": "Diffusion Meets Flow Matching 的交互图",
+                  "href": "https://diffusionflow.github.io/"
+                },
+                {
+                  "label": "CMU 对平均速度的讲解图 2",
+                  "href": "https://www.cs.cmu.edu/~csd-phd-blog/2026/mean-flows/"
+                },
+                {
+                  "label": "实际调度器",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49"
+                },
+                {
+                  "label": "Wan2.2 作者的架构说明",
+                  "href": "https://github.com/Wan-Video/Wan2.2#introduction-of-wan22"
+                },
+                {
+                  "label": "LightX2V 的蒸馏说明",
+                  "href": "https://lightx2v-en.readthedocs.io/en/latest/method_tutorials/step_distill.html"
+                },
+                {
+                  "label": "上游 main scheduler",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/main/lightx2v/models/schedulers/wan/step_distill/scheduler.py"
+                },
+                {
+                  "label": "源码与轨迹审计",
+                  "href": "https://github.com/Qesire/FFNDS/blob/22d60b645e070ed528b3b435ec0cbe4b26467108/research/20261022/R12_E0_runtime_reconstruction.json"
+                },
+                {
+                  "label": "固定 LightX2V 版本的调度器源码",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py"
+                },
+                {
+                  "label": "UB1 历史验证",
+                  "href": "https://github.com/Qesire/FFNDS/blob/22d60b645e070ed528b3b435ec0cbe4b26467108/docs/28_固定步间计算预算对照.md"
+                },
+                {
+                  "label": "官方 Wan2.2 I2V",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/image2video.py"
+                },
+                {
+                  "label": "CFG",
+                  "href": "https://arxiv.org/abs/2207.12598"
+                }
+              ]
+            }
+          ],
+          "research": [
+            "R07",
+            "R08",
+            "R09"
+          ],
+          "researchNote": ""
+        },
+        {
+          "id": "wan-03",
+          "order": "03",
+          "title": "DiT 入口：Patch、text、time embedding",
+          "detail": "已学；第一讲、阶段回顾",
+          "nodes": [
+            {
+              "id": "01_INPUT_BRANCHES",
+              "file": "01_INPUT_BRANCHES.md",
+              "title": "第一讲 · 输入",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/01_INPUT_BRANCHES.md",
+              "portal": "question:wan-information-flow",
+              "fix": "照片、初始噪声和网格相同，只换提示词",
+              "earliest": "文本编码可变，Wan 的首次分块投影保持原样",
+              "internal": [
+                {
+                  "file": "README.md",
+                  "title": "FFNDS 四步配置"
+                },
+                {
+                  "file": "05_CROSS_ATTENTION.md",
+                  "title": "第五讲"
+                },
+                {
+                  "file": "MECHANISM_REVIEW.md",
+                  "title": "机制回顾"
+                },
+                {
+                  "file": "LITERATURE_AUDIT_20261211.md",
+                  "title": "文献清查"
+                },
+                {
+                  "file": "RESEARCH_PRIORITY_QUEUE.md",
+                  "title": "机会优先队列"
+                },
+                {
+                  "file": "03_INFORMATION_DEPENDENCY.md",
+                  "title": "共同根：信息依赖分解"
+                },
+                {
+                  "file": "RESEARCH_OPPORTUNITIES.md",
+                  "title": "完整研究机会与独立文献初查"
+                },
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "第二讲 · 每次去噪究竟往哪里走？"
+                },
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "H3 的输入与采样"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "Wan 技术报告图 5 与第 5.1 节",
+                  "href": "https://arxiv.org/html/2503.20314v2"
+                },
+                {
+                  "label": "条件构造",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/runners/wan/wan_runner.py#L627-L675"
+                },
+                {
+                  "label": "通道拼接",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L96-L134"
+                },
+                {
+                  "label": "整份状态更新",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49"
+                },
+                {
+                  "label": "历史端到端计算图",
+                  "href": "https://github.com/Qesire/FFNDS/blob/22d60b645e070ed528b3b435ec0cbe4b26467108/docs/98_端到端计算图与证据注解_20261025.md"
+                },
+                {
+                  "label": "Wan2.2 I2V 入口",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/image2video.py#L280-L323"
+                },
+                {
+                  "label": "主干投影",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L426-L487"
+                },
+                {
+                  "label": "FLUX 生产级预计算案例",
+                  "href": "https://a-r-r-o-w.github.io/blog/3_blossom/00002_productionizing_diffusion-2/index.html"
+                },
+                {
+                  "label": "官方 Wan patch embedding",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py"
+                },
+                {
+                  "label": "Diffusers TextKVCache",
+                  "href": "https://huggingface.co/docs/diffusers/main/optimization/cache"
+                },
+                {
+                  "label": "PAB, ICLR 2025",
+                  "href": "https://arxiv.org/abs/2408.12588"
+                },
+                {
+                  "label": "TGATE, TMLR 2025",
+                  "href": "https://arxiv.org/abs/2404.02747"
+                }
+              ]
+            },
+            {
+              "id": "MECHANISM_REVIEW",
+              "file": "MECHANISM_REVIEW.md",
+              "title": "Wan 机制学习 · 阶段回顾（2026-12-11）",
+              "kind": "阶段回顾",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/MECHANISM_REVIEW.md",
+              "portal": null,
+              "fix": "",
+              "earliest": "",
+              "internal": [
+                {
+                  "file": "04_SELF_ATTENTION.md",
+                  "title": "第四讲 · 自注意力与门控写回"
+                },
+                {
+                  "file": "RESEARCH_PRIORITY_QUEUE.md",
+                  "title": "研究队列"
+                },
+                {
+                  "file": "MECHANISM_LITERATURE_MATRIX.md",
+                  "title": "机制位点—文献—效果矩阵"
+                },
+                {
+                  "file": "LITERATURE_AUDIT_20261211.md",
+                  "title": "文献清查"
+                },
+                {
+                  "file": "01_INPUT_BRANCHES.md",
+                  "title": "第一讲"
+                },
+                {
+                  "file": "RESEARCH_OPPORTUNITIES.md",
+                  "title": "机会索引"
+                },
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "第二讲"
+                },
+                {
+                  "file": "03_INFORMATION_DEPENDENCY.md",
+                  "title": "信息依赖方法及推导"
+                },
+                {
+                  "file": "README.md",
+                  "title": "严格复现报告"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "G0–G6 固定提交",
+                  "href": "https://github.com/Qesire/FFNDS/blob/22d60b645e070ed528b3b435ec0cbe4b26467108/docs/98_端到端计算图与证据注解_20261025.md"
+                },
+                {
+                  "label": "AutoTarget",
+                  "href": "https://arxiv.org/abs/2610.03577"
+                },
+                {
+                  "label": "历史 UB1",
+                  "href": "https://github.com/Qesire/FFNDS/blob/22d60b645e070ed528b3b435ec0cbe4b26467108/docs/28_固定步间计算预算对照.md"
+                }
+              ]
+            }
+          ],
+          "research": [
+            "R01",
+            "R02a",
+            "R03",
+            "R04",
+            "R10"
+          ],
+          "researchNote": ""
+        },
+        {
+          "id": "wan-04",
+          "order": "04",
+          "title": "Block 与 residual：LayerNorm、AdaLN、门控",
+          "detail": "已定位实际顺序；第三讲与推导，接第四讲的投影与读出",
+          "nodes": [
+            {
+              "id": "03_INFORMATION_DEPENDENCY",
+              "file": "03_INFORMATION_DEPENDENCY.md",
+              "title": "第三讲 · 状态与时间",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/03_INFORMATION_DEPENDENCY.md",
+              "portal": "question:wan-information-flow",
+              "fix": "把第二次调用的入口视频换回相同状态，保持两条不同的指令",
+              "earliest": "首层自注意力重新一致，当前文字稍后再进入视频",
+              "internal": [
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "第二讲"
+                },
+                {
+                  "file": "04_SELF_ATTENTION.md",
+                  "title": "第四讲"
+                },
+                {
+                  "file": "RESEARCH_OPPORTUNITIES.md",
+                  "title": "RESEARCH_OPPORTUNITIES"
+                },
+                {
+                  "file": "MECHANISM_REVIEW.md",
+                  "title": "阶段回顾及可复现 NumPy 代码"
+                },
+                {
+                  "file": "05_CROSS_ATTENTION.md",
+                  "title": "第五讲 · 拍摄要求在哪里改变画面？"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "Wan 报告的共享调制消融",
+                  "href": "https://arxiv.org/html/2503.20314v2"
+                },
+                {
+                  "label": "实际 Block",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L229-L256"
+                },
+                {
+                  "label": "TeaCache 图 4 与表 2",
+                  "href": "https://arxiv.org/html/2411.19108v1"
+                },
+                {
+                  "label": "TeaCache",
+                  "href": "https://arxiv.org/abs/2411.19108"
+                },
+                {
+                  "label": "Chipmunk",
+                  "href": "https://arxiv.org/abs/2506.03275"
+                },
+                {
+                  "label": "官方 Wan2.2 model.py",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L88-L244"
+                },
+                {
+                  "label": "固定 LightX2V infer_block/pre_process/self-attn/cross-attn/FFN/post_process",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L175-L445"
+                },
+                {
+                  "label": "锚点原文",
+                  "href": "https://github.com/Qesire/FFNDS/blob/2c4aa753761194994ee25ea8caba76a29445912d/reports/20261121/anchored_video_experiments/outputs/FFNDS_anchor_scale24/保留锚点方法总结.md"
+                },
+                {
+                  "label": "实数 Euler 更新",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49"
+                },
+                {
+                  "label": "分块投影",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L96-L134"
+                }
+              ]
+            }
+          ],
+          "research": [
+            "R03c",
+            "R06",
+            "R10"
+          ],
+          "researchNote": ""
+        },
+        {
+          "id": "wan-05a",
+          "order": "05a",
+          "title": "QKV、Q/K RMSNorm、3D RoPE、Self-Attention 与写回",
+          "detail": "第四讲，已到 G15",
+          "nodes": [
+            {
+              "id": "04_SELF_ATTENTION",
+              "file": "04_SELF_ATTENTION.md",
+              "title": "第四讲 · 跨帧",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/04_SELF_ATTENTION.md",
+              "portal": "question:wan-self-attention",
+              "fix": "在首层入口只改车身附近的一行，再关掉自注意力门控",
+              "earliest": "远处可以读到差异，写回时又被挡住",
+              "internal": [
+                {
+                  "file": "03_INFORMATION_DEPENDENCY.md",
+                  "title": "第三讲 · 从条件到视频特征"
+                },
+                {
+                  "file": "04_SELF_ATTENTION_LAB.md",
+                  "title": "计算图与实验附录"
+                },
+                {
+                  "file": "01_INPUT_BRANCHES.md",
+                  "title": "第一讲"
+                },
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "第二讲"
+                },
+                {
+                  "file": "MECHANISM_LITERATURE_MATRIX.md",
+                  "title": "位置合并与注意力文献"
+                },
+                {
+                  "file": "RESEARCH_PRIORITY_QUEUE.md",
+                  "title": "研究排序与成本"
+                },
+                {
+                  "file": "05_CROSS_ATTENTION.md",
+                  "title": "进入第五讲 · 文本交叉注意力"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "Wan 技术报告的图 5",
+                  "href": "https://arxiv.org/html/2503.20314v2"
+                },
+                {
+                  "label": "Wan2.2 I2V A14B 的配置",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/configs/wan_i2v_A14B.py#L16-L28"
+                },
+                {
+                  "label": "自注意力的可见范围",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/attention.py#L24-L48"
+                },
+                {
+                  "label": "官方实现",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L136-L154"
+                },
+                {
+                  "label": "四步推理使用的 LightX2V 实现",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L248-L257"
+                },
+                {
+                  "label": "Hugging Face 对旋转位置编码的图解",
+                  "href": "https://huggingface.co/blog/designing-positional-encoding"
+                },
+                {
+                  "label": "Wan 的三维 RoPE",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L36-L65"
+                },
+                {
+                  "label": "相对位移",
+                  "href": "https://arxiv.org/abs/2104.09864"
+                },
+                {
+                  "label": "FlashAttention 作者的分块演示",
+                  "href": "https://hazyresearch.stanford.edu/blog/2023-07-17-flash2"
+                },
+                {
+                  "label": "HeFT 的图 9 与表 4",
+                  "href": "https://arxiv.org/html/2512.04619v2"
+                },
+                {
+                  "label": "ToMe 的比例注意力",
+                  "href": "https://arxiv.org/pdf/2210.09461#page=3"
+                },
+                {
+                  "label": "源码定位 · 视频注意力",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L119-L155"
+                }
+              ]
+            }
+          ],
+          "research": [
+            "R04",
+            "R05",
+            "R06",
+            "R10"
+          ],
+          "researchNote": ""
+        },
+        {
+          "id": "wan-05b",
+          "order": "05b",
+          "title": "LN3、文本 Cross-Attention 与残差",
+          "detail": "第五讲，已到 G17",
+          "nodes": [
+            {
+              "id": "05_CROSS_ATTENTION",
+              "file": "05_CROSS_ATTENTION.md",
+              "title": "第五讲 · 文字",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05_CROSS_ATTENTION.md",
+              "portal": "question:wan-cross-attention",
+              "fix": "比较车头相对灯杆和相对画框的两条轨迹",
+              "earliest": "过灯时刻可相同，路灯相对画框的运动能区分拍法",
+              "internal": [
+                {
+                  "file": "04_SELF_ATTENTION.md",
+                  "title": "第四讲 · 视频内部的联系"
+                },
+                {
+                  "file": "05_CROSS_ATTENTION_LAB.md",
+                  "title": "计算图与实验附录"
+                },
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "第二讲的采样过程"
+                },
+                {
+                  "file": "MECHANISM_LITERATURE_MATRIX.md",
+                  "title": "复用与压缩文献"
+                },
+                {
+                  "file": "RESEARCH_PRIORITY_QUEUE.md",
+                  "title": "研究优先级"
+                },
+                {
+                  "file": "06_FFN.md",
+                  "title": "第六讲"
+                },
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "H3 的音视频生成"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "同层的联合读取"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "万相的图生视频提示指南",
+                  "href": "https://help.aliyun.com/zh/model-studio/text-to-video-prompt"
+                },
+                {
+                  "label": "Wan2.2 I2V A14B 的四步蒸馏配置",
+                  "href": "https://github.com/Qesire/FFNDS/blob/f753f35d2c7a671079e40c8f739f0b9c49150b1c/research/method_discussion/discoveries/E0/s2-a100-sm120-dense-recipe-metadata-audit-20261029.json#L120-L149"
+                },
+                {
+                  "label": "提示词扩写",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/generate.py#L380-L400"
+                },
+                {
+                  "label": "分块投影",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L107-L126"
+                },
+                {
+                  "label": "调制、门控与查询的顺序",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L237-L258"
+                },
+                {
+                  "label": "Wan 技术报告第 5.1 节",
+                  "href": "https://arxiv.org/html/2503.20314v1#S5.SS1"
+                },
+                {
+                  "label": "Wan2.1 图生视频代码",
+                  "href": "https://github.com/Wan-Video/Wan2.1/blob/9737cba9c1c3c4d04b33fcad41c111989865d315/wan/modules/model.py#L187-L229"
+                },
+                {
+                  "label": "交叉注意力入口",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L307-L359"
+                },
+                {
+                  "label": "Wan2.2 团队",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/README.md#1-mixture-of-experts-moe-architecture"
+                },
+                {
+                  "label": "Aryan V S 的 Wan 文生视频工程实践",
+                  "href": "https://a-r-r-o-w.github.io/blog/3_blossom/00004_productionizing_diffusion-4/index.html"
+                },
+                {
+                  "label": "Diffusers 的 Text KV Cache",
+                  "href": "https://huggingface.co/docs/diffusers/main/optimization/cache#text-kv-cache"
+                }
+              ]
+            }
+          ],
+          "research": [
+            "R02a"
+          ],
+          "researchNote": ""
+        },
+        {
+          "id": "wan-06",
+          "order": "06",
+          "title": "逐行前馈、门控与残差",
+          "detail": "第六讲到 G20，附篇区分量化与锚点缓存",
+          "nodes": [
+            {
+              "id": "06_FFN",
+              "file": "06_FFN.md",
+              "title": "第六讲 · 前馈写回",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/06_FFN.md",
+              "portal": "question:wan-ffn",
+              "fix": "先复制车头收到的文字更新，再复制加完更新的整行",
+              "earliest": "前者保留两处原有差异，后者在相同时间调制下使本层的两行输出一致",
+              "internal": [
+                {
+                  "file": "05_CROSS_ATTENTION.md",
+                  "title": "第五讲 · 文字怎样进入视频"
+                },
+                {
+                  "file": "03_INFORMATION_DEPENDENCY.md",
+                  "title": "第三讲 · 状态与时间"
+                },
+                {
+                  "file": "04_SELF_ATTENTION.md",
+                  "title": "第四讲"
+                },
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "第二讲的状态更新"
+                },
+                {
+                  "file": "06_FFN_LAB.md",
+                  "title": "第六讲实验附录"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "H3 的前馈网络"
+                },
+                {
+                  "file": "06C_FFN_INTERVENTIONS.md",
+                  "title": "三个模型的干预对照"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "Wan 技术报告图 10",
+                  "href": "https://arxiv.org/html/2503.20314v1#S4.SS2.SSS1"
+                },
+                {
+                  "label": "DiT 作者的图解",
+                  "href": "https://www.wpeebles.com/DiT"
+                },
+                {
+                  "label": "GELU",
+                  "href": "https://arxiv.org/abs/1606.08415"
+                },
+                {
+                  "label": "双曲正切近似",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L211-L214"
+                },
+                {
+                  "label": "Wan 的实际写回",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L249-L258"
+                },
+                {
+                  "label": "原始 Transformer 论文第 3.3 节",
+                  "href": "https://arxiv.org/html/1706.03762v7#S3.SS3"
+                },
+                {
+                  "label": "Geva 等人",
+                  "href": "https://aclanthology.org/2021.emnlp-main.446/"
+                },
+                {
+                  "label": "LightX2V 调用顺序",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L175-L215"
+                },
+                {
+                  "label": "`infer_ffn` 入口",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L366-L429"
+                },
+                {
+                  "label": "FFNDS 的四步实现",
+                  "href": "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/agent_protocol/CURRENT_CONTEXT_PACKET.md#L9-L15"
+                }
+              ]
+            },
+            {
+              "id": "06_FFN_LAB",
+              "file": "06_FFN_LAB.md",
+              "title": "第六讲实验附录 · 拿掉同一组通道，车身两侧会一起变吗？",
+              "kind": "实验附录",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/06_FFN_LAB.md",
+              "portal": "question:wan-ffn",
+              "fix": "",
+              "earliest": "",
+              "internal": [
+                {
+                  "file": "06_FFN.md",
+                  "title": "第六讲正文"
+                },
+                {
+                  "file": "README.md",
+                  "title": "FFNDS 四步默认实现"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "第五讲的输入",
+                  "file": "check_cross_attention.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/check_cross_attention.py"
+                },
+                {
+                  "label": "本讲复算脚本",
+                  "file": "check_ffn.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/check_ffn.py"
+                }
+              ],
+              "external": [
+                {
+                  "label": "仓库计算图 G17–G20",
+                  "href": "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/docs/98_端到端计算图与证据注解_20261025.md#L72-L85"
+                },
+                {
+                  "label": "Wan2.2 的模块定义",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L202-L217"
+                },
+                {
+                  "label": "六组调制量中的后三组",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L237-L256"
+                },
+                {
+                  "label": "GELU 原论文给出的双曲正切近似",
+                  "href": "https://arxiv.org/pdf/1606.08415#page=2"
+                },
+                {
+                  "label": "固定版本 LightX2V",
+                  "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L359-L429"
+                },
+                {
+                  "label": "历史 HiF4 实现",
+                  "href": "https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/upstream_audit/source_deltas/HiF4_Sp/files/HiFloat4/ptq/adapters/lightx2v_wan_distill.py#L652-L692"
+                },
+                {
+                  "label": "组内共享的尺度",
+                  "href": "https://arxiv.org/html/2602.11287v1"
+                }
+              ]
+            }
+          ],
+          "research": [],
+          "researchNote": "跨模型干预与 FFNDS 的相邻关系"
+        },
+        {
+          "id": "wan-07",
+          "order": "07",
+          "title": "全层栈、跨层/跨步变化与闭环生成",
+          "detail": "完整楼层图、Wan 续讲、H3 续讲已贯通结构；真实层功能与历史研究谱系继续按证据归位",
+          "nodes": [
+            {
+              "id": "07_WAN_H3_COMPLETE_TOWERS",
+              "file": "07_WAN_H3_COMPLETE_TOWERS.md",
+              "title": "Wan 与 H3 全模型逐层讲义",
+              "kind": "全模型",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md",
+              "portal": "question:wan-h3-tower",
+              "fix": "",
+              "earliest": "",
+              "internal": [
+                {
+                  "file": "01_INPUT_BRANCHES.md",
+                  "title": "四步实例与输入依赖"
+                },
+                {
+                  "file": "07A_WAN_WHOLE_MODEL.md",
+                  "title": "Wan：从照片走完 40 层，再返回采样器"
+                },
+                {
+                  "file": "07B_H3_WHOLE_MODEL.md",
+                  "title": "H3：声音与画面怎样走完 50 层"
+                },
+                {
+                  "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+                  "title": "执行机制与原生几何"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "Wan 逐层来源数据",
+                  "file": "assets/model_towers/wan_source_facts.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/model_towers/wan_source_facts.json"
+                },
+                {
+                  "label": "H3 逐层来源数据",
+                  "file": "assets/model_towers/h3_source_facts.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/model_towers/h3_source_facts.json"
+                }
+              ],
+              "external": [
+                {
+                  "label": "Wan 官方配置",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/configs/wan_i2v_A14B.py"
+                },
+                {
+                  "label": "Wan 专家选择",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/image2video.py"
+                },
+                {
+                  "label": "H3 官方配置",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/config.json"
+                },
+                {
+                  "label": "wan-h3-tower 讲义",
+                  "href": "https://github.com/Qesire/SeetheTruth/blob/feat/research-portal-paper-detail/portal/src/notes/wan-h3-tower.mdx"
+                },
+                {
+                  "label": "H3 写回",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py"
+                },
+                {
+                  "label": "Wan block 顺序",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py"
+                },
+                {
+                  "label": "H3 block 顺序",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+                },
+                {
+                  "label": "Wan UMT5",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/t5.py"
+                },
+                {
+                  "label": "Wan VAE",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/vae2_1.py"
+                },
+                {
+                  "label": "H3 条件编码配置",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/text_encoder/config.json"
+                },
+                {
+                  "label": "H3 条件取层逻辑",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py"
+                }
+              ]
+            },
+            {
+              "id": "07A_WAN_WHOLE_MODEL",
+              "file": "07A_WAN_WHOLE_MODEL.md",
+              "title": "Wan：从四十层主干到完整生成闭环",
+              "kind": "全模型",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md",
+              "portal": "question:wan-model-tower",
+              "fix": "",
+              "earliest": "",
+              "internal": [],
+              "evidence": [
+                {
+                  "label": "Wan 完整索引",
+                  "file": "assets/model_towers/wan_source_facts.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/model_towers/wan_source_facts.json"
+                }
+              ],
+              "external": [
+                {
+                  "label": "配置",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/configs/wan_i2v_A14B.py#L20-L37"
+                },
+                {
+                  "label": "两个独立模型",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/image2video.py#L103-L120"
+                },
+                {
+                  "label": "四步执行边界",
+                  "href": "https://github.com/Qesire/FFNDS/blob/504fb9020eef462f3e6f9e9fe622b2f24856038b/research/learning_tree/02_FLOW_MATCHING_AND_SAMPLING.md"
+                },
+                {
+                  "label": "层的建立",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L388-L395"
+                },
+                {
+                  "label": "实际循环",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L489-L497"
+                },
+                {
+                  "label": "QKV 与旋转",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L119-L155"
+                },
+                {
+                  "label": "完整层顺序",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L202-L258"
+                },
+                {
+                  "label": "压缩与 patch",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/configs/wan_i2v_A14B.py#L15-L20"
+                },
+                {
+                  "label": "首帧与后续时间块",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/vae2_1.py#L516-L542"
+                },
+                {
+                  "label": "展平顺序",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L448-L457"
+                },
+                {
+                  "label": "三轴位置展开",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L38-L66"
+                },
+                {
+                  "label": "输出头",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L262-L291"
+                }
+              ]
+            }
+          ],
+          "research": [],
+          "researchNote": "把干预接到具体参数、残差版本与采样状态"
+        }
+      ],
+      "extra": [
+        {
+          "id": "04_SELF_ATTENTION_LAB",
+          "file": "04_SELF_ATTENTION_LAB.md",
+          "title": "第四讲 · 自注意力实验附录",
+          "kind": "实验附录",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/04_SELF_ATTENTION_LAB.md",
+          "portal": "question:wan-self-attention",
+          "fix": "",
+          "earliest": "",
+          "internal": [
+            {
+              "file": "04_SELF_ATTENTION.md",
+              "title": "返回本讲"
+            },
+            {
+              "file": "03_INFORMATION_DEPENDENCY.md",
+              "title": "上一讲 · 归一化与时间调制"
+            },
+            {
+              "file": "MECHANISM_LITERATURE_MATRIX.md",
+              "title": "已有注意力文献矩阵"
+            },
+            {
+              "file": "RESEARCH_PRIORITY_QUEUE.md",
+              "title": "现有研究顺序"
+            },
+            {
+              "file": "05_CROSS_ATTENTION.md",
+              "title": "继续第五讲"
+            },
+            {
+              "file": "05_CROSS_ATTENTION_LAB.md",
+              "title": "沿同一算例复核文本读出"
+            }
+          ],
+          "evidence": [
+            {
+              "label": "门户例子独立复算",
+              "file": "check_portal_attention.py",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/check_portal_attention.py"
+            },
+            {
+              "label": "双头与紧凑表示核查",
+              "file": "check_self_attention.py",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/check_self_attention.py"
+            }
+          ],
+          "external": [
+            {
+              "label": "SeetheTruth 交互讲义",
+              "href": "https://github.com/Qesire/SeetheTruth/blob/feat/research-portal-paper-detail/portal/src/notes/wan-self-attention.mdx"
+            },
+            {
+              "label": "宽度 $C=5120$，40 个头",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/configs/wan_i2v_A14B.py#L21-L29"
+            },
+            {
+              "label": "官方投影与拆头顺序",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L119-L155"
+            },
+            {
+              "label": "固定 LightX2V 执行顺序",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L217-L306"
+            },
+            {
+              "label": "建表",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L399-L405"
+            },
+            {
+              "label": "网格索引与旋转",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L27-L66"
+            },
+            {
+              "label": "LightX2V 对应表",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L33-L69"
+            },
+            {
+              "label": "RoFormer",
+              "href": "https://arxiv.org/abs/2104.09864"
+            },
+            {
+              "label": "FlashAttention",
+              "href": "https://arxiv.org/abs/2205.14135"
+            },
+            {
+              "label": "官方 Block",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L237-L255"
+            },
+            {
+              "label": "LightX2V 在交叉注意力开头完成写回",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L307-L328"
+            },
+            {
+              "label": "Chipmunk",
+              "href": "https://arxiv.org/abs/2506.03275"
+            }
+          ]
+        },
+        {
+          "id": "05_CROSS_ATTENTION_LAB",
+          "file": "05_CROSS_ATTENTION_LAB.md",
+          "title": "第五讲 · 文本交叉注意力实验附录",
+          "kind": "实验附录",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05_CROSS_ATTENTION_LAB.md",
+          "portal": "question:wan-cross-attention",
+          "fix": "",
+          "earliest": "",
+          "internal": [
+            {
+              "file": "05_CROSS_ATTENTION.md",
+              "title": "返回本讲"
+            },
+            {
+              "file": "04_SELF_ATTENTION_LAB.md",
+              "title": "第四讲 · 复算"
+            },
+            {
+              "file": "RESEARCH_PRIORITY_QUEUE.md",
+              "title": "主矩阵乘法口径"
+            }
+          ],
+          "evidence": [
+            {
+              "label": "独立复算",
+              "file": "check_cross_attention.py",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/check_cross_attention.py"
+            }
+          ],
+          "external": [
+            {
+              "label": "SeetheTruth 联动实验",
+              "href": "https://github.com/Qesire/SeetheTruth/blob/feat/research-portal-paper-detail/portal/src/notes/wan-cross-attention.mdx"
+            },
+            {
+              "label": "官方 Block",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L242-L258"
+            },
+            {
+              "label": "LightX2V 的对应实现",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L307-L375"
+            },
+            {
+              "label": "官方实现",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L158-L180"
+            },
+            {
+              "label": "Wan 文本入口",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L471-L487"
+            },
+            {
+              "label": "T5 截取",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/input_encoders/hf/wan/t5/model.py#L861-L869"
+            },
+            {
+              "label": "重新补齐",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/runners/wan/wan_runner.py#L470-L490"
+            },
+            {
+              "label": "映射",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L167-L172"
+            },
+            {
+              "label": "长度设置",
+              "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L90-L104"
+            },
+            {
+              "label": "预设种子",
+              "href": "https://github.com/Qesire/SeetheTruth/blob/7a4ff7f717e83663dc0181cc90b7d6637457e2cd/learning_lab.js#L370-L450"
+            }
+          ]
+        },
+        {
+          "id": "08B_WAN_WHOLE_SYSTEM",
+          "file": "08B_WAN_WHOLE_SYSTEM.md",
+          "title": "Wan 与完整生成闭环：从依赖和寿命导出的研究机会",
+          "kind": "全模型",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/08B_WAN_WHOLE_SYSTEM.md",
+          "portal": "question:wan-h3-research-spectrum",
+          "fix": "",
+          "earliest": "",
+          "internal": [],
+          "evidence": [
+            {
+              "label": "系统文献证据",
+              "file": "assets/research_spectrum/system-evidence.json",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/system-evidence.json"
+            }
+          ],
+          "external": [
+            {
+              "label": "`1ea34ff48f87168174e12956e200b1d908b1c5ff`",
+              "href": "https://github.com/Wan-Video/Wan2.2/tree/1ea34ff48f87168174e12956e200b1d908b1c5ff"
+            },
+            {
+              "label": "实际采样状态",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/utils/fm_solvers_unipc.py#L691-L737"
+            },
+            {
+              "label": "文本入口",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L471-L490"
+            },
+            {
+              "label": "重复时间映射",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L459-L469"
+            },
+            {
+              "label": "官方 I2V 标量时间",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/image2video.py#L382-L397"
+            },
+            {
+              "label": "decoder 与拼接",
+              "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/vae2_1.py#L544-L568"
+            },
+            {
+              "label": "原表",
+              "href": "https://arxiv.org/html/2411.19108v1"
+            },
+            {
+              "label": "表1、2",
+              "href": "https://arxiv.org/html/2503.06923v2"
+            },
+            {
+              "label": "表1、图7",
+              "href": "https://arxiv.org/html/2408.12588v3"
+            },
+            {
+              "label": "表3与Efficiency Profiling",
+              "href": "https://arxiv.org/html/2410.10733v1"
+            },
+            {
+              "label": "原文",
+              "href": "https://arxiv.org/html/2602.24208v2"
+            },
+            {
+              "label": "原表和训练成本",
+              "href": "https://arxiv.org/html/2610.10524v1"
+            }
+          ]
+        }
+      ],
+      "research": []
+    },
+    {
+      "id": "h3",
+      "title": "MiniMax-H3-Base-FL2VA",
+      "summary": "按执行位点阅读：请求准备、每层前向、可选插入、联合核读出、层间与步间传播。",
+      "stages": [
+        {
+          "id": "h3-site-1",
+          "order": "H1",
+          "title": "请求准备",
+          "detail": "原信号与目标噪声、原 token、角色和坐标",
+          "nodes": [
+            {
+              "id": "02B_H3_INPUT_AND_LOOP",
+              "file": "02B_H3_INPUT_AND_LOOP.md",
+              "title": "H3 · 输入",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/02B_H3_INPUT_AND_LOOP.md",
+              "portal": "question:h3-input-loop",
+              "fix": "加一句“过灯时鸣笛”，单独替换音频或视频",
+              "earliest": "本层直接读取、下一层经文字中转、下一步经采样保留是三个观察点",
+              "internal": [
+                {
+                  "file": "01_INPUT_BRANCHES.md",
+                  "title": "Wan 第一讲 · 输入与条件"
+                },
+                {
+                  "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+                  "title": "Wan 第二讲 · 模型与采样器"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "进入 H3 的单流主干"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "MiniMax H3-Base-FL2VA 的单首帧模式",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#L80-L85"
+                },
+                {
+                  "label": "作者的提示词指南",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/skills/h3-prompt-writing/references/base-en.txt#L3-L20"
+                },
+                {
+                  "label": "另一套 Ref2VA 权重",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#L184-L191"
+                },
+                {
+                  "label": "MiniMax 的技术博客",
+                  "href": "https://www.minimax.io/blog/minimax-h3"
+                },
+                {
+                  "label": "作者的推理指南",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/skills/h3-prompt-writing/references/base-en.txt#L36-L56"
+                },
+                {
+                  "label": "官方完整工作流",
+                  "href": "https://www.minimax.io/news/minimax-h3-open-source"
+                },
+                {
+                  "label": "查看图文如何一起编码",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py#L279-L314"
+                },
+                {
+                  "label": "首帧编码",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py#L364-L380"
+                },
+                {
+                  "label": "初次加噪与分块",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L962-L974"
+                },
+                {
+                  "label": "同一个起始时刻和空间网格",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L320-L359"
+                },
+                {
+                  "label": "实际时长确定音频的长度",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L399-L426"
+                },
+                {
+                  "label": "带有位置的噪声",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L861-L895"
+                }
+              ]
+            },
+            {
+              "id": "05G_H3_EXECUTION_MECHANISM_REVIEW",
+              "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "title": "H3 · 执行机制总复盘",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "portal": null,
+              "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
+              "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
+              "internal": [
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "02B"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "05B"
+                },
+                {
+                  "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+                  "title": "05C"
+                },
+                {
+                  "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+                  "title": "05D"
+                },
+                {
+                  "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+                  "title": "05E"
+                },
+                {
+                  "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+                  "title": "05F"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "06B"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "功能响应 oracle",
+                  "file": "h3_functional_sparse_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_functional_sparse_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                },
+                {
+                  "label": "边界补全 oracle",
+                  "file": "h3_border_completion_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_border_completion_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle_results.json"
+                },
+                {
+                  "label": "布局 oracle",
+                  "file": "h3_geometry_layout_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_layout_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                },
+                {
+                  "label": "张量积 oracle",
+                  "file": "h3_geometry_tensor_product_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_tensor_product_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                }
+              ],
+              "external": []
+            }
+          ],
+          "research": [],
+          "researchNote": ""
+        },
+        {
+          "id": "h3-site-2",
+          "order": "H2",
+          "title": "每次前向与每层",
+          "detail": "输入投影/refiner、AdaLN、QKV、每头 QK-Norm、原 RoPE",
+          "nodes": [
+            {
+              "id": "05B_H3_SINGLE_STREAM",
+              "file": "05B_H3_SINGLE_STREAM.md",
+              "title": "联合读取",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05B_H3_SINGLE_STREAM.md",
+              "portal": "question:h3-single-stream",
+              "fix": "加一句“过灯时鸣笛”，单独替换音频或视频",
+              "earliest": "本层直接读取、下一层经文字中转、下一步经采样保留是三个观察点",
+              "internal": [
+                {
+                  "file": "05_CROSS_ATTENTION.md",
+                  "title": "回到 Wan 的文本交叉注意力"
+                },
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "从 H3 的输入与采样读起"
+                },
+                {
+                  "file": "04_SELF_ATTENTION.md",
+                  "title": "第四讲"
+                },
+                {
+                  "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+                  "title": "联合注意力的稀疏、RoPE 与解释性迁移"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "车头刚得到的更新，声音什么时候能读到"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "MiniMax-H3-Base-FL2VA 的单首帧模式",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#L82-L86"
+                },
+                {
+                  "label": "先拆头，再在每个头内部归一化 Q 和 K",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L181-L237"
+                },
+                {
+                  "label": "StripeAttn 的联合注意力设计",
+                  "href": "https://arxiv.org/html/2612.12344v1#S3.SS4"
+                },
+                {
+                  "label": "原版 HunyuanVideo 13B 的技术报告",
+                  "href": "https://arxiv.org/html/2412.03603v1#S4.SS2"
+                },
+                {
+                  "label": "MM-DiT 论文图 2b",
+                  "href": "https://arxiv.org/html/2403.03206v1#S4.F2"
+                },
+                {
+                  "label": "全局调制",
+                  "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/models.py#L608-L639"
+                },
+                {
+                  "label": "联合注意力",
+                  "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/models.py#L161-L252"
+                },
+                {
+                  "label": "有效文本与视频在同一个可见序列里",
+                  "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/attenion.py#L34-L73"
+                },
+                {
+                  "label": "单流段",
+                  "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/models.py#L336-L393"
+                },
+                {
+                  "label": "只取视频行预测",
+                  "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/models.py#L655-L695"
+                },
+                {
+                  "label": "默认采样循环",
+                  "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/diffusion/pipelines/pipeline_hunyuan_video.py#L961-L1035"
+                },
+                {
+                  "label": "StripeAttn 图 5",
+                  "href": "https://arxiv.org/html/2612.12344v1#S3.SS1"
+                }
+              ]
+            },
+            {
+              "id": "05G_H3_EXECUTION_MECHANISM_REVIEW",
+              "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "title": "H3 · 执行机制总复盘",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "portal": null,
+              "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
+              "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
+              "internal": [
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "02B"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "05B"
+                },
+                {
+                  "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+                  "title": "05C"
+                },
+                {
+                  "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+                  "title": "05D"
+                },
+                {
+                  "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+                  "title": "05E"
+                },
+                {
+                  "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+                  "title": "05F"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "06B"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "功能响应 oracle",
+                  "file": "h3_functional_sparse_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_functional_sparse_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                },
+                {
+                  "label": "边界补全 oracle",
+                  "file": "h3_border_completion_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_border_completion_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle_results.json"
+                },
+                {
+                  "label": "布局 oracle",
+                  "file": "h3_geometry_layout_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_layout_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                },
+                {
+                  "label": "张量积 oracle",
+                  "file": "h3_geometry_tensor_product_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_tensor_product_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                }
+              ],
+              "external": []
+            }
+          ],
+          "research": [],
+          "researchNote": ""
+        },
+        {
+          "id": "h3-site-3",
+          "order": "H3",
+          "title": "可选执行插入",
+          "detail": "原 row 重排、逻辑分组、摘要评分与路由",
+          "nodes": [
+            {
+              "id": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT",
+              "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+              "title": "H3 · 原生坐标、布局与张量积候选",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+              "portal": null,
+              "fix": "先固定原 Q/K/V、逻辑边与位置，再分开考察评分摘要与内容投影",
+              "earliest": "独立 Q/K 置换、条件成立时的满矩阵秩/低分离秩与完整 Value 收缩；两个合成 oracle 和平滑 RMS 反例分别登记",
+              "internal": [
+                {
+                  "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+                  "title": "05E 的模态边界补全候选"
+                },
+                {
+                  "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+                  "title": "05G：H3 执行机制复盘"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "布局与共同归一化验证",
+                  "file": "h3_geometry_layout_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_layout_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                },
+                {
+                  "label": "张量积核验证",
+                  "file": "h3_geometry_tensor_product_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_tensor_product_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                }
+              ],
+              "external": [
+                {
+                  "label": "原 token 与噪声构造",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py"
+                },
+                {
+                  "label": "固定音频 VAE",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/autoencoders/autoencoder_kl_minimax_h3_audio.py"
+                },
+                {
+                  "label": "backend",
+                  "href": "https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py"
+                },
+                {
+                  "label": "实际调用",
+                  "href": "https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/minimax_h3/stages/denoising.py"
+                },
+                {
+                  "label": "音频行与原坐标",
+                  "href": "https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/minimax_h3/packed_sequence.py"
+                },
+                {
+                  "label": "64,128) 还会混合 L 的 64…99 与 R 的 0…27，它们不是同步配对。\n\n## 3. 哪些重排严格保持 attention\n\n令 A(Q,K,V;M) 表示携带可见性 mask M 的 attention，Q/K 已使用原坐标完成 RoPE。对任意 query 与 key 置换 P_Q、P_K：\n\n$$\n\\boxed{\nA(P_QQ,P_KK,P_KV;P_QMP_K^\\top)=P_QA(Q,K,V;M).\n}\n$$\n\n所以 query 与 key 可以分别采用最适合各自关系的排列。输出通过 P_Q 的逆映射返回原 query 身份。实数等价不保证不同归约顺序逐 bit 一致。\n\n若先排列再执行 RoPE，原 position IDs 必须同行排列：\n\n$$\nR(Pp)(PX)=P(R(p)X).\n$$\n\n新地址不能取代原 p。K 与 V 必须共享 key 映射，mask、有效长度、实例、声道、角色、逐行调制和量化分组等也要随各自轴正确映射。任意重复 gather 还会重复进入 softmax，除非用边所有权或明确权重消除重复。\n\n因此需区分三种改动：置换地址；在新排列下重新分组；根据新分组重新选边。只有第一种在上述条件下自动等价。后两种分别改变路由表示和模型实际读取的支持集合。\n\n## 4. 一个立方体布局仍可能无法紧凑表达多种关系\n\n设一个合成视频网格为 64×8×8，共 4096 token。固定要保留的语义边为“同帧全部空间”与“同空间位置全部时间”的并集。该并集恰有\n\n$$\n4096\\times64+4096\\times64-4096=520192\n$$\n\n条边。按 64×64 执行 tile，只要 tile 内有保留边就执行整个 tile，并用内部 mask 保证原支持。\n\n| 布局 | 活跃 tile 数 | 执行 pair 容量 | 相对有效边的膨胀 |\n| --- | ---: | ---: | ---: |\n| frame-major 单视图 | 4096 | 16777216 | 32.252× |\n| time-fiber-major 单视图 | 4096 | 16777216 | 32.252× |\n| 4×4×4 cube-major 单视图 | 1216 | 4980736 | 9.575× |\n| 空间关系和时间关系各用自己的布局 | 128 | 524288 | 1.008× |\n\n双视图中的时间分支屏蔽 4096 条已由空间分支计算的自边。相同边集合的 tile 容量相对 cube 布局减少 9.5 倍；这是静态精确计数，不是 GPU 加速实测，也没有证明所有可能的单一置换都无法改进。\n\n这个例子说明，布局应根据需要执行的关系选择。对单流多模态，关系还包括 video query/audio key、audio query/video key、条件 query/媒体 key，以及每个模态内部不同的读取模式。相同 token 可以参加多个执行视图，而逻辑身份只保留一份。\n\n## 5. 多视图通过同一个 softmax 合并\n\n将每条 query 的 key 域划分为互斥集合 J_r(i)，不同集合可以用不同的 Q/K 布局执行。每个分支返回未归一化 Z_ir、U_ir，最后\n\n$$\no_i=\\frac{\\sum_rU_{ir}}{\\sum_rZ_{ir}}.\n$$\n\n如果接口返回局部输出 o_ir 与 LSE ℓ_ir=log Z_ir，则\n\n$$\no_i=\\sum_r e^{\\ell_{ir}-\\operatorname{LSE}_s\\ell_{is}}o_{ir}.\n$$\n\n执行时各分支用原 query ID 对齐，并以稳定 max/LSE 状态合并。分支独立归一化后直接相加或平均，会改变源模态份额；重叠边未去重会改变计数测度。顺序执行空间 attention 和时间 attention 则一般构成另外一个算子。\n\n这部分是可以复用的成熟执行自由度。[GNA",
+                  "href": "https://arxiv.org/html/2504.16922v1"
+                },
+                {
+                  "label": "FlashInfer merge_state",
+                  "href": "https://docs.flashinfer.ai/generated/flashinfer.cascade.merge_state.html"
+                },
+                {
+                  "label": "固定 attention processor",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+                },
+                {
+                  "label": "Axial Attention",
+                  "href": "https://arxiv.org/abs/1912.12180"
+                },
+                {
+                  "label": "FactFormer / Scalable Transformer for PDE Surrogate Modeling",
+                  "href": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/590daf74f99ee85df3d8c007df9c8187-Abstract-Conference.html"
+                },
+                {
+                  "label": "Attention Tensorization",
+                  "href": "https://aclanthology.org/2024.findings-emnlp.858/"
+                }
+              ]
+            },
+            {
+              "id": "05G_H3_EXECUTION_MECHANISM_REVIEW",
+              "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "title": "H3 · 执行机制总复盘",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "portal": null,
+              "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
+              "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
+              "internal": [
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "02B"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "05B"
+                },
+                {
+                  "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+                  "title": "05C"
+                },
+                {
+                  "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+                  "title": "05D"
+                },
+                {
+                  "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+                  "title": "05E"
+                },
+                {
+                  "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+                  "title": "05F"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "06B"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "功能响应 oracle",
+                  "file": "h3_functional_sparse_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_functional_sparse_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                },
+                {
+                  "label": "边界补全 oracle",
+                  "file": "h3_border_completion_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_border_completion_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle_results.json"
+                },
+                {
+                  "label": "布局 oracle",
+                  "file": "h3_geometry_layout_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_layout_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                },
+                {
+                  "label": "张量积 oracle",
+                  "file": "h3_geometry_tensor_product_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_tensor_product_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                }
+              ],
+              "external": []
+            }
+          ],
+          "research": [],
+          "researchNote": ""
+        },
+        {
+          "id": "h3-site-4",
+          "order": "H4",
+          "title": "联合核与读出",
+          "detail": "共同分母、删边、背景核与精算替换",
+          "nodes": [
+            {
+              "id": "05C_H3_SPARSE_ROPE_TRANSFER",
+              "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+              "title": "H3 · 稀疏与 RoPE",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05C_H3_SPARSE_ROPE_TRANSFER.md",
+              "portal": "question:multimodal-diffusion-blocks",
+              "fix": "同一层入口与候选名单固定，分别恢复各来源份额和组内读出",
+              "earliest": "区分分母变化、内容损失及其交互，并核对位置等价操作",
+              "internal": [
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "联合读取与层间中转"
+                },
+                {
+                  "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+                  "title": "功能稳定与响应指导稀疏方法"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "逐行 FFN 写回"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "SeetheTruth 的块稀疏说明",
+                  "href": "https://github.com/Qesire/SeetheTruth/blob/feat/research-portal-paper-detail/portal/src/notes/multimodal-block-attention.mdx"
+                },
+                {
+                  "label": "H3 官方模型卡",
+                  "href": "https://huggingface.co/MiniMaxAI/MiniMax-H3#h3-omni-transformer"
+                },
+                {
+                  "label": "H3 固定 attention/block/forward",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+                },
+                {
+                  "label": "采样器目标写回",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py"
+                },
+                {
+                  "label": "Wan 源码",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py"
+                },
+                {
+                  "label": "打包与标签",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py"
+                },
+                {
+                  "label": "编码器",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py"
+                },
+                {
+                  "label": "StripeAttn",
+                  "href": "https://arxiv.org/html/2612.12344v1"
+                },
+                {
+                  "label": "Token2Tile",
+                  "href": "https://arxiv.org/html/2611.17930v1"
+                },
+                {
+                  "label": "SGLang 的 SubBlock 部署测量",
+                  "href": "https://www.lmsys.org/blog/2026-08-27-minimax-h3-h200"
+                },
+                {
+                  "label": "RoFormer §3",
+                  "href": "https://arxiv.org/html/2104.09864v5"
+                },
+                {
+                  "label": "Hedra mINT，2026-11-18",
+                  "href": "https://www.hedra.com/blog/mechanistic-interpretability-framework-world-models"
+                }
+              ]
+            },
+            {
+              "id": "05E_H3_NATIVE_BORDER_COMPLETION",
+              "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+              "title": "H3 · 原生边界重构与残差精算",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05E_H3_NATIVE_BORDER_COMPLETION.md",
+              "portal": null,
+              "fix": "固定原始 Q/K/V，用真实模态行列重构 VV 基底",
+              "earliest": "四角交互、小字典跨块共享、共同分母与误差界；五组数学验证及必要反例已运行",
+              "internal": [
+                {
+                  "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+                  "title": "05D"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "oracle 结果",
+                  "file": "h3_border_completion_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle_results.json"
+                },
+                {
+                  "label": "独立合成验证",
+                  "file": "h3_border_completion_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle.py"
+                }
+              ],
+              "external": [
+                {
+                  "label": "H3 模型说明",
+                  "href": "https://huggingface.co/MiniMaxAI/MiniMax-H3#h3-omni-transformer"
+                },
+                {
+                  "label": "固定 Transformer 源码",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+                },
+                {
+                  "label": "Agent Attention",
+                  "href": "https://arxiv.org/html/2312.08874v3"
+                },
+                {
+                  "label": "固定输入坐标源码",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py"
+                },
+                {
+                  "label": "GlanceAttn",
+                  "href": "https://arxiv.org/abs/2612.08952"
+                },
+                {
+                  "label": "Spark-H3",
+                  "href": "https://arxiv.org/abs/2611.24256"
+                },
+                {
+                  "label": "作者实现",
+                  "href": "https://github.com/zechengtang/Spark-H3/blob/main/h3_sparse_attention/README.md"
+                },
+                {
+                  "label": "PISA",
+                  "href": "https://arxiv.org/html/2602.01077v1"
+                },
+                {
+                  "label": "Nyströmformer",
+                  "href": "https://arxiv.org/html/2102.03902v3"
+                },
+                {
+                  "label": "Learning to Read Contextual Tokens",
+                  "href": "https://arxiv.org/html/2610.06844v1"
+                },
+                {
+                  "label": "The Attention Triangle",
+                  "href": "https://sagipolaczek.github.io/The-Attention-Triangle/"
+                }
+              ]
+            },
+            {
+              "id": "05G_H3_EXECUTION_MECHANISM_REVIEW",
+              "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "title": "H3 · 执行机制总复盘",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "portal": null,
+              "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
+              "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
+              "internal": [
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "02B"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "05B"
+                },
+                {
+                  "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+                  "title": "05C"
+                },
+                {
+                  "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+                  "title": "05D"
+                },
+                {
+                  "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+                  "title": "05E"
+                },
+                {
+                  "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+                  "title": "05F"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "06B"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "功能响应 oracle",
+                  "file": "h3_functional_sparse_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_functional_sparse_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                },
+                {
+                  "label": "边界补全 oracle",
+                  "file": "h3_border_completion_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_border_completion_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle_results.json"
+                },
+                {
+                  "label": "布局 oracle",
+                  "file": "h3_geometry_layout_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_layout_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                },
+                {
+                  "label": "张量积 oracle",
+                  "file": "h3_geometry_tensor_product_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_tensor_product_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                }
+              ],
+              "external": []
+            }
+          ],
+          "research": [],
+          "researchNote": ""
+        },
+        {
+          "id": "h3-site-5",
+          "order": "H5",
+          "title": "层间与步间传播",
+          "detail": "WO、门控残差、SwiGLU、输出头、采样和解码",
+          "nodes": [
+            {
+              "id": "06B_H3_FFN",
+              "file": "06B_H3_FFN.md",
+              "title": "H3 · 逐行写回",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/06B_H3_FFN.md",
+              "portal": "question:h3-ffn",
+              "fix": "只改视频的本层读出，换到末层再试",
+              "earliest": "本层视频 FFN 可以响应，声音最快等到下一次联合读取",
+              "internal": [
+                {
+                  "file": "06_FFN.md",
+                  "title": "Wan 第六讲 · 车头和灯杆的不同反应"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "H3 上一讲 · 一声喇叭怎样与画面对上"
+                },
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "同一张首帧和同一句要求"
+                },
+                {
+                  "file": "06C_FFN_INTERVENTIONS.md",
+                  "title": "三种结构的 FFN 干预实验"
+                }
+              ],
+              "evidence": [],
+              "external": [
+                {
+                  "label": "单个请求的全注意力路径",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L161-L212"
+                },
+                {
+                  "label": "Wan 的 GELU",
+                  "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L211-L214"
+                },
+                {
+                  "label": "SwiGLU",
+                  "href": "https://arxiv.org/abs/2002.05202"
+                },
+                {
+                  "label": "MiniMax 的技术说明",
+                  "href": "https://www.minimax.io/news/minimax-h3-open-source"
+                },
+                {
+                  "label": "每层的调制表",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L104-L132"
+                },
+                {
+                  "label": "按行取用和两次写回",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L339-L376"
+                },
+                {
+                  "label": "行时间的来源",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L1238-L1273"
+                },
+                {
+                  "label": "FL2VA 原始配置",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/config.json#L4-L11"
+                },
+                {
+                  "label": "逐层权重索引",
+                  "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/model.safetensors.index.json#L8-L27"
+                },
+                {
+                  "label": "FFN 的投影和激活",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/attention.py#L1726-L1737"
+                },
+                {
+                  "label": "Diffusers 的 SwiGLU",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/activations.py#L126-L146"
+                },
+                {
+                  "label": "SGLang 的原生实现",
+                  "href": "https://github.com/sgl-project/sglang/blob/becf4828b38fcccb307a2a71155218c7bf2b05b2/python/sglang/multimodal_gen/runtime/models/dits/minimax_h3.py#L1967-L1988"
+                }
+              ]
+            },
+            {
+              "id": "05D_H3_FUNCTIONAL_SPARSE_METHOD",
+              "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+              "title": "H3 · 功能稳定与响应诊断",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+              "portal": null,
+              "fix": "当前值与跨模态边固定，改变条件和 VV 块门",
+              "earliest": "观察后续有向响应，区分选边误差与表示适配，六项合成验证已运行",
+              "internal": [
+                {
+                  "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+                  "title": "05E：原生跨模态行列重构与交互残差精算"
+                },
+                {
+                  "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+                  "title": "共享分母、RoPE 与稀疏误差"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "合成验证脚本",
+                  "file": "h3_functional_sparse_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle.py"
+                },
+                {
+                  "label": "同目录 JSON",
+                  "file": "h3_functional_sparse_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                }
+              ],
+              "external": [
+                {
+                  "label": "H3 固定源码",
+                  "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+                },
+                {
+                  "label": "H3 官方卡",
+                  "href": "https://huggingface.co/MiniMaxAI/MiniMax-H3"
+                },
+                {
+                  "label": "StripeAttn, arXiv:2612.12344v1",
+                  "href": "https://arxiv.org/html/2612.12344v1"
+                },
+                {
+                  "label": "Token2Tile, arXiv:2611.17930v1",
+                  "href": "https://arxiv.org/html/2611.17930v1"
+                },
+                {
+                  "label": "SparsePR, arXiv:2608.18484v2",
+                  "href": "https://arxiv.org/abs/2608.18484v2"
+                },
+                {
+                  "label": "Veda, arXiv:2605.30325v1",
+                  "href": "https://arxiv.org/html/2605.30325v1"
+                },
+                {
+                  "label": "H3 predictor 模型卡",
+                  "href": "https://huggingface.co/Veda-Sparse/Minimax-H3-T2VA-Veda-8NFE-600Step-Preview"
+                },
+                {
+                  "label": "VDN-H3, arXiv:2609.20744v3",
+                  "href": "https://arxiv.org/html/2609.20744v3"
+                },
+                {
+                  "label": "STA, arXiv:2502.04507v3",
+                  "href": "https://arxiv.org/html/2502.04507v3"
+                },
+                {
+                  "label": "VSA, arXiv:2505.13389v2",
+                  "href": "https://arxiv.org/html/2505.13389v2"
+                },
+                {
+                  "label": "ALLOT, arXiv:2610.29441",
+                  "href": "https://arxiv.org/abs/2610.29441"
+                },
+                {
+                  "label": "Knowledge Transfer with Jacobian Matching, ICML 2018",
+                  "href": "https://proceedings.mlr.press/v80/srinivas18a.html"
+                }
+              ]
+            },
+            {
+              "id": "05G_H3_EXECUTION_MECHANISM_REVIEW",
+              "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "title": "H3 · 执行机制总复盘",
+              "kind": "讲义",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "portal": null,
+              "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
+              "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
+              "internal": [
+                {
+                  "file": "02B_H3_INPUT_AND_LOOP.md",
+                  "title": "02B"
+                },
+                {
+                  "file": "05B_H3_SINGLE_STREAM.md",
+                  "title": "05B"
+                },
+                {
+                  "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
+                  "title": "05C"
+                },
+                {
+                  "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+                  "title": "05D"
+                },
+                {
+                  "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
+                  "title": "05E"
+                },
+                {
+                  "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+                  "title": "05F"
+                },
+                {
+                  "file": "06B_H3_FFN.md",
+                  "title": "06B"
+                }
+              ],
+              "evidence": [
+                {
+                  "label": "功能响应 oracle",
+                  "file": "h3_functional_sparse_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_functional_sparse_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                },
+                {
+                  "label": "边界补全 oracle",
+                  "file": "h3_border_completion_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_border_completion_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_border_completion_oracle_results.json"
+                },
+                {
+                  "label": "布局 oracle",
+                  "file": "h3_geometry_layout_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_layout_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                },
+                {
+                  "label": "张量积 oracle",
+                  "file": "h3_geometry_tensor_product_oracle.py",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                },
+                {
+                  "label": "结果",
+                  "file": "h3_geometry_tensor_product_oracle_results.json",
+                  "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                }
+              ],
+              "external": []
+            }
+          ],
+          "research": [],
+          "researchNote": ""
+        }
+      ],
+      "extra": [
+        {
+          "id": "07B_H3_WHOLE_MODEL",
+          "file": "07B_H3_WHOLE_MODEL.md",
+          "title": "H3 的整座楼：红车怎样经过五十层，最后带着喇叭声离开？",
+          "kind": "全模型",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md",
+          "portal": "question:h3-model-tower",
+          "fix": "",
+          "earliest": "",
+          "internal": [],
+          "evidence": [
+            {
+              "label": "H3 完整索引",
+              "file": "assets/model_towers/h3_source_facts.json",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/model_towers/h3_source_facts.json"
+            }
+          ],
+          "external": [
+            {
+              "label": "主干配置",
+              "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/config.json"
+            },
+            {
+              "label": "视觉 VAE 配置",
+              "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/video_vae/source/config.json"
+            },
+            {
+              "label": "Qwen3-VL 配置",
+              "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/text_encoder/config.json"
+            },
+            {
+              "label": "视觉层与中间读出",
+              "href": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen3_vl/modeling_qwen3_vl.py#L737-L753"
+            },
+            {
+              "label": "前三层的视觉补入",
+              "href": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen3_vl/modeling_qwen3_vl.py#L849-L869"
+            },
+            {
+              "label": "条件读出端口与截断说明",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py#L31-L97"
+            },
+            {
+              "label": "六级编码与残差单元",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/autoencoders/autoencoder_kl_minimax_h3.py#L83-L276"
+            },
+            {
+              "label": "条件采样与归一化",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py#L100-L139"
+            },
+            {
+              "label": "实际切块与尾部处理",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/autoencoders/autoencoder_kl_minimax_h3.py#L777-L802"
+            },
+            {
+              "label": "投影与两层 refiner",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L260-L324"
+            },
+            {
+              "label": "实际行写入",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L668-L689"
+            },
+            {
+              "label": "本层调制表",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L100-L123"
+            }
+          ]
+        },
+        {
+          "id": "08A_H3_CAUSAL_LIFECYCLE",
+          "file": "08A_H3_CAUSAL_LIFECYCLE.md",
+          "title": "H3：从数据寿命与实际读出推导研究机会",
+          "kind": "讲义",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/08A_H3_CAUSAL_LIFECYCLE.md",
+          "portal": "question:wan-h3-research-spectrum",
+          "fix": "",
+          "earliest": "",
+          "internal": [],
+          "evidence": [
+            {
+              "label": "完整条目",
+              "file": "assets/research_spectrum/h3-causal-opportunities.json",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/h3-causal-opportunities.json"
+            }
+          ],
+          "external": [
+            {
+              "label": "H3 Transformer",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+            },
+            {
+              "label": "H3 条件编码端口",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py"
+            },
+            {
+              "label": "Qwen3-VL 模型",
+              "href": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen3_vl/modeling_qwen3_vl.py"
+            },
+            {
+              "label": "H3 循环前准备",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py"
+            },
+            {
+              "label": "H3 scheduler",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py"
+            },
+            {
+              "label": "H3 denoise",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py"
+            },
+            {
+              "label": "H3 视频 VAE",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/autoencoders/autoencoder_kl_minimax_h3.py"
+            },
+            {
+              "label": "H3 decoder 管线",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/decoders.py"
+            },
+            {
+              "label": "H3 音频 VAE",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/autoencoders/autoencoder_kl_minimax_h3_audio.py"
+            },
+            {
+              "label": "H3 模块常数",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/modular_pipeline.py"
+            },
+            {
+              "label": "官方 H3 FL2VA 主干配置",
+              "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/config.json"
+            }
+          ]
+        },
+        {
+          "id": "10_H3_CAUSAL_RECEIVER_SPARSITY",
+          "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+          "title": "第十讲：从 H3 的因果执行顺序导出跨模态稀疏方法",
+          "kind": "讲义",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+          "portal": "question:h3-receiver-lookahead",
+          "fix": "",
+          "earliest": "",
+          "internal": [
+            {
+              "file": "08A_H3_CAUSAL_LIFECYCLE.md",
+              "title": "08A 的因果与生命周期"
+            },
+            {
+              "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+              "title": "05F 的原坐标与重排"
+            },
+            {
+              "file": "09_CONSTRUCTIVE_PHASE_RECOVERY.md",
+              "title": "09 的恢复构造"
+            },
+            {
+              "file": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+              "title": "10A"
+            },
+            {
+              "file": "10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md",
+              "title": "10B"
+            }
+          ],
+          "evidence": [
+            {
+              "label": "双层 oracle",
+              "file": "assets/receiver_lookahead/dynamics_oracle.py",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/receiver_lookahead/dynamics_oracle.py"
+            },
+            {
+              "label": "原始 JSON",
+              "file": "assets/receiver_lookahead/dynamics-oracle-results.json",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/receiver_lookahead/dynamics-oracle-results.json"
+            },
+            {
+              "label": "块门梯度程序",
+              "file": "assets/receiver_lookahead/fine_block_gradient_oracle.py",
+              "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/receiver_lookahead/fine_block_gradient_oracle.py"
+            }
+          ],
+          "external": [
+            {
+              "label": "7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+            }
+          ]
+        },
+        {
+          "id": "11_H3_METHOD_CORE_AND_MODAL_GEOMETRY",
+          "file": "11_H3_METHOD_CORE_AND_MODAL_GEOMETRY.md",
+          "title": "第十一讲：收束接收者方法，并重新判断模态分块",
+          "kind": "讲义",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/11_H3_METHOD_CORE_AND_MODAL_GEOMETRY.md",
+          "portal": "question:h3-receiver-lookahead",
+          "fix": "",
+          "earliest": "",
+          "internal": [
+            {
+              "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+              "title": "第十讲"
+            },
+            {
+              "file": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+              "title": "训练目标"
+            }
+          ],
+          "evidence": [],
+          "external": [
+            {
+              "label": "7e46c94",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+            },
+            {
+              "label": "Test-time regression, JMLR 2026",
+              "href": "https://jmlr.org/papers/volume27/25-0903/25-0903.pdf"
+            },
+            {
+              "label": "Sparse Logit Sampling, ACL 2025",
+              "href": "https://aclanthology.org/2025.acl-long.885.pdf"
+            },
+            {
+              "label": "SAS",
+              "href": "https://arxiv.org/html/2609.13141v1"
+            },
+            {
+              "label": "Value-aware Approximate Attention, EMNLP 2021",
+              "href": "https://aclanthology.org/2021.emnlp-main.753.pdf"
+            },
+            {
+              "label": "SSA",
+              "href": "https://arxiv.org/html/2511.20102v2"
+            },
+            {
+              "label": "MSA2",
+              "href": "https://arxiv.org/html/2612.07395v1"
+            },
+            {
+              "label": "EarlySelectKV",
+              "href": "https://aclanthology.org/2026.emnlp-main.229.pdf"
+            },
+            {
+              "label": "SparDA",
+              "href": "https://arxiv.org/html/2606.04511v1"
+            },
+            {
+              "label": "PRR",
+              "href": "https://arxiv.org/pdf/2606.30389v1"
+            },
+            {
+              "label": "FlashInfer",
+              "href": "https://docs.flashinfer.ai/tutorials/recursive_attention.html"
+            },
+            {
+              "label": "SparsePR 作者页",
+              "href": "https://pardistaghavi.github.io/SparsePR-website/"
+            }
+          ]
+        }
+      ],
+      "research": [
+        {
+          "id": "H3-C01",
+          "title": "在 Qwen 被读取的隐藏态处停止",
+          "detail": "conditioner.language.blocks[0:50] → hidden_states[50]",
+          "status": "source_derived_exact_semantics",
+          "mechanism": "执行至原 block 49 输出；只收集被读取的状态，跳过后 14 block 与 final norm。"
+        },
+        {
+          "id": "H3-C02",
+          "title": "缓存请求内固定的 refiner 与几何",
+          "detail": "context_embedder → token_refiner; rope(position_ids); fixed reference input projections",
+          "status": "source_derived_exact_semantics",
+          "mechanism": "每个固定父节点的子图在采样循环前执行一次。"
+        },
+        {
+          "id": "H3-C03",
+          "title": "按时间与角色识别第 0 层可缓存的条件 QKV",
+          "detail": "block[0].norm1/AdaLN/QKV/head RMSNorm/RoPE",
+          "status": "conditional_exact_semantics",
+          "mechanism": "固定参考内容仅在实际时间/模态调制也匹配时产生相同 QKV；上下文时间随视频 schedule 变化。"
+        },
+        {
+          "id": "H3-C04",
+          "title": "预计算已知 schedule 的调制控制路径",
+          "detail": "time embedding → each layer adaln_proj.linear",
+          "status": "exact_precomputation_plus_approximation_hypothesis",
+          "mechanism": "对真实使用的 (t, modality) 批处理调制投影，或对已知时间表建立低秩基底。"
+        },
+        {
+          "id": "H3-C05",
+          "title": "末层按目标读出裁剪 query/FFN/head",
+          "detail": "DiT block[49], norm_out, proj_out, audio_proj_out",
+          "status": "source_derived_exact_semantics",
+          "mechanism": "全序列 K/V 保留，只有生成目标行计算 Q、注意力写回、FFN 和对应 head。"
+        },
+        {
+          "id": "H3-C06",
+          "title": "按所请求的末端结果裁剪回路",
+          "detail": "last denoiser call → schedulers → codec; final decoder block",
+          "status": "conditional_exact_semantics",
+          "mechanism": "仅视频请求的最后调用只需视频 query/head，但仍需旧音频 K/V；末次音频写回/解码可省；视频 decoder 最末层追加 token 只保留 KV。"
+        },
+        {
+          "id": "H3-C07",
+          "title": "在写回商空间设计 attention 与 FFN 近似",
+          "detail": "attention 7168→5376 output projection; SwiGLU 14336→5376 down projection",
+          "status": "proved_error_freedom_plus_method_hypothesis",
+          "mechanism": "以 gated W_O δo 或 gated W_D δh 衡量近似，允许跨头/通道的补偿误差，再连接后缀功能读出。"
+        },
+        {
+          "id": "H3-C08",
+          "title": "用动态条件的有限深度响应压缩中转状态",
+          "detail": "coupled target/condition state across blocks",
+          "status": "conditional_linearization_and_unverified_reduction",
+          "mechanism": "对块 Jacobian 消去条件中间态，得到 B_l Φ_D C_j 的跨层记忆核；探索保留可激励且可观测方向的低阶状态。"
+        },
+        {
+          "id": "H3-C09",
+          "title": "用双噪声时钟控制跨步缓存与多速率更新",
+          "detail": "joint velocity → paired video/audio scheduler loop",
+          "status": "coupled_dynamics_hypothesis",
+          "mechanism": "保留对同一旧配对状态的读取；依据 Δt_V J_VA δA 与反向项控制刷新或同步点。"
+        },
+        {
+          "id": "H3-C10",
+          "title": "按最早因果到达与剩余深度分配通信",
+          "detail": "cross-modal attention → row FFN → next QKV",
+          "status": "source_derived_causality_plus_routing_hypothesis",
+          "mechanism": "层 20 音频 FFN 干预先改变音频 QKV21，再可能改变视频 attention21，随后改变视频 QKV22。"
+        },
+        {
+          "id": "H3-C11",
+          "title": "把 decoder 纳入误差目标与复用判定",
+          "detail": "final latent → 36-layer ViT video decoder → tile/chunk blend",
+          "status": "decoder_sensitive_approximation_hypothesis",
+          "mechanism": "使用 decoder 读出敏感度选择潜变量误差方向；重叠区域只有父输入/坐标/邻居一致才可复用深层状态。"
+        },
+        {
+          "id": "H3-C12",
+          "title": "按声道独立与有限支撑安排音频解码",
+          "detail": "audio latent unpatchify → shared mono BigVGAN",
+          "status": "source_derived_independence_and_pending_halo_derivation",
+          "mechanism": "左右作为两个 batch 项可独立调度；分块音频需要完整卷积/转置卷积/抗混叠 halo。"
+        },
+        {
+          "id": "H3-C13",
+          "title": "按真实 cast 与影响路径制定精度预算",
+          "detail": "FP32 projection/time modules → BF16 main stack → FP32 heads",
+          "status": "source_derived_precision_contract_plus_approximation_hypothesis",
+          "mechanism": "区分输入、控制、短寿命激活与读出误差；控制偏差跨层相关，不能按独立噪声处理。"
+        },
+        {
+          "id": "H3-C14",
+          "title": "用最小充分切口构造因果重放",
+          "detail": "selected layer boundary plus paired scheduler state",
+          "status": "source_derived_replay_contract",
+          "mechanism": "保存选定 X_n,l、当前 V/A、固定条件、layout、schedule和 sampler 状态即可重放后缀；按用途逐层保存摘要或方向而非所有 attention 矩阵。"
+        }
+      ]
+    }
+  ],
+  "band": {
+    "compare": [
+      {
+        "id": "compare-1",
+        "question": "哪些量跨步保留？",
+        "wan": {
+          "text": "输入和采样沿视频状态更新",
+          "file": "01_INPUT_BRANCHES.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/01_INPUT_BRANCHES.md"
+        },
+        "h3": {
+          "text": "输入与两套时间表分别写回目标音频和视频",
+          "file": "02B_H3_INPUT_AND_LOOP.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+        }
+      },
+      {
+        "id": "compare-2",
+        "question": "换掉文字后，视频最早何时读到？",
+        "wan": {
+          "text": "视频自注意力后，由交叉注意力接入",
+          "file": "04_SELF_ATTENTION.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/04_SELF_ATTENTION.md"
+        },
+        "h3": {
+          "text": "首轮联合注意力就能读取",
+          "file": "05B_H3_SINGLE_STREAM.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+        }
+      },
+      {
+        "id": "compare-3",
+        "question": "视频能否通过文字再影响别处？",
+        "wan": {
+          "text": "这一层使用外部文本表。视频状态在后续视频注意力里继续传递",
+          "file": null,
+          "href": null
+        },
+        "h3": {
+          "text": "文字隐藏行本层可读视频，下一层能提供新键值。HunyuanVideo 的双流阶段也有这条路径",
+          "file": null,
+          "href": null
+        }
+      }
+    ],
+    "shared": [
+      {
+        "id": "06C_FFN_INTERVENTIONS",
+        "file": "06C_FFN_INTERVENTIONS.md",
+        "title": "三模型对照",
+        "kind": "对照实验",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/06C_FFN_INTERVENTIONS.md",
+        "portal": "question:ffn-interventions",
+        "fix": "清空前馈激活，再试关写回门",
+        "earliest": "混元单流的总门也会挡住注意力，Wan 的输出偏置让两次干预有区别",
+        "internal": [
+          {
+            "file": "06_FFN.md",
+            "title": "第六讲的 Wan"
+          },
+          {
+            "file": "06B_H3_FFN.md",
+            "title": "MiniMax H3"
+          },
+          {
+            "file": "06_FFN_LAB.md",
+            "title": "第六讲的实验附篇"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "MiniMax 的开源说明",
+            "href": "https://www.minimax.io/news/minimax-h3-open-source"
+          },
+          {
+            "label": "混元技术报告 §4.2",
+            "href": "https://arxiv.org/html/2412.03603v1#S4.SS2"
+          },
+          {
+            "label": "Transformer Circuits 的残差分解",
+            "href": "https://transformer-circuits.pub/2021/framework/index.html"
+          },
+          {
+            "label": "两层线性变换与残差",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L211-L256"
+          },
+          {
+            "label": "输出头",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L262-L291"
+          },
+          {
+            "label": "前馈投影无偏置，注意力和前馈各有外门",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L339-L376"
+          },
+          {
+            "label": "末端归一化",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L135-L158"
+          },
+          {
+            "label": "输出行索引",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L699-L708"
+          },
+          {
+            "label": "单流块与联合投影",
+            "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/models.py#L286-L393"
+          },
+          {
+            "label": "最后的 LayerNorm",
+            "href": "https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/mlp_layers.py#L85-L118"
+          },
+          {
+            "label": "Layer Normalization",
+            "href": "https://arxiv.org/abs/1607.06450"
+          },
+          {
+            "label": "Root Mean Square Layer Normalization",
+            "href": "https://arxiv.org/abs/1910.07467"
+          }
+        ]
+      },
+      {
+        "id": "08C_LITERATURE_AUDIT",
+        "file": "08C_LITERATURE_AUDIT.md",
+        "title": "H3/Wan 注意力文献机制审计",
+        "kind": "文献清查",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/08C_LITERATURE_AUDIT.md",
+        "portal": "question:wan-h3-literature-audit",
+        "fix": "",
+        "earliest": "",
+        "internal": [],
+        "evidence": [
+          {
+            "label": "结构化注意力证据",
+            "file": "assets/research_spectrum/attention-evidence.json",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/attention-evidence.json"
+          },
+          {
+            "label": "系统文献结构化证据",
+            "file": "assets/research_spectrum/system-evidence.json",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/system-evidence.json"
+          }
+        ],
+        "external": [
+          {
+            "label": "FastH3 Preview v1",
+            "href": "https://haoailab.com/blogs/fasth3-preview/"
+          },
+          {
+            "label": "Frame Attention v1",
+            "href": "https://arxiv.org/html/2612.16349v1"
+          },
+          {
+            "label": "QUASAR v1",
+            "href": "https://arxiv.org/html/2612.14231v1"
+          },
+          {
+            "label": "VDN-H3 v3",
+            "href": "https://arxiv.org/html/2609.20744v3"
+          },
+          {
+            "label": "StripeAttn v1",
+            "href": "https://arxiv.org/html/2612.12344v1"
+          },
+          {
+            "label": "SLA2 v1",
+            "href": "https://arxiv.org/html/2602.12675v1"
+          },
+          {
+            "label": "Token2Tile v1",
+            "href": "https://arxiv.org/html/2611.17930v1"
+          },
+          {
+            "label": "TASC",
+            "href": "https://arxiv.org/abs/2612.09221"
+          },
+          {
+            "label": "Hedra mINT",
+            "href": "https://www.hedra.com/blog/mechanistic-interpretability-framework-world-models"
+          },
+          {
+            "label": "ALLOT v1",
+            "href": "https://arxiv.org/html/2610.29441v1"
+          },
+          {
+            "label": "ReSS 作者代码",
+            "href": "https://github.com/libary753/ReSS"
+          },
+          {
+            "label": "STA v3",
+            "href": "https://arxiv.org/html/2502.04507v3"
+          }
+        ]
+      },
+      {
+        "id": "08D_CONDITIONAL_RELAY",
+        "file": "08D_CONDITIONAL_RELAY.md",
+        "title": "补遗：H3 动态条件状态与层间中继的有限机制查新",
+        "kind": "讲义",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/08D_CONDITIONAL_RELAY.md",
+        "portal": "question:wan-h3-research-spectrum",
+        "fix": "",
+        "earliest": "",
+        "internal": [],
+        "evidence": [],
+        "external": [
+          {
+            "label": "FlashOmni v1，2509.25401",
+            "href": "https://arxiv.org/html/2509.25401v1"
+          },
+          {
+            "label": "DiTFastAttnV2 v1，2503.22796",
+            "href": "https://arxiv.org/html/2503.22796v1"
+          },
+          {
+            "label": "ICCV2025正式论文",
+            "href": "https://openaccess.thecvf.com/content/ICCV2025/papers/Zhang_DiTFastAttnV2_Head-wise_Attention_Compression_for_Multi-Modality_Diffusion_Transformers_ICCV_2025_paper.pdf"
+          },
+          {
+            "label": "DifFRACT v2，2606.15796",
+            "href": "https://arxiv.org/html/2606.15796v2"
+          },
+          {
+            "label": "Farhood & Dullerud, On the Balanced Truncation of LTV Systems，IEEE TAC2006",
+            "href": "https://farhood.aoe.vt.edu/IEEETAC_LTVred.pdf"
+          },
+          {
+            "label": "Son等，Online balanced truncation for linear time-varying systems，2019",
+            "href": "https://sites.uclouvain.be/absil/2019-01/revisedCODIT19_0360_MS.pdf"
+          },
+          {
+            "label": "Diffusers官方缓存文档",
+            "href": "https://huggingface.co/docs/diffusers/main/en/optimization/cache"
+          }
+        ]
+      },
+      {
+        "id": "08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS",
+        "file": "08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
+        "title": "整模型研究机会的优先级与区分性检验",
+        "kind": "研究谱",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
+        "portal": "question:wan-h3-research-spectrum",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+            "title": "主讲"
+          },
+          {
+            "file": "08A_H3_CAUSAL_LIFECYCLE.md",
+            "title": "H3 生命周期"
+          },
+          {
+            "file": "08C_LITERATURE_AUDIT.md",
+            "title": "文献审计"
+          },
+          {
+            "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+            "title": "第十讲"
+          }
+        ],
+        "evidence": [],
+        "external": []
+      },
+      {
+        "id": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM",
+        "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+        "title": "第八讲：从完整结构、因果与数据寿命展开研究机会谱",
+        "kind": "研究谱",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+        "portal": "question:wan-h3-research-spectrum",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "09_CONSTRUCTIVE_PHASE_RECOVERY.md",
+            "title": "相位与功能恢复构造"
+          },
+          {
+            "file": "09A_CONSTRUCTION_LITERATURE.md",
+            "title": "构造性文献谱"
+          },
+          {
+            "file": "09B_FULL_SPECTRUM_SOLUTIONS.md",
+            "title": "24项完整解法表"
+          },
+          {
+            "file": "07_WAN_H3_COMPLETE_TOWERS.md",
+            "title": "完整楼层图"
+          },
+          {
+            "file": "08A_H3_CAUSAL_LIFECYCLE.md",
+            "title": "H3因果与生命周期推导"
+          },
+          {
+            "file": "08B_WAN_WHOLE_SYSTEM.md",
+            "title": "Wan与完整生成闭环"
+          },
+          {
+            "file": "08C_LITERATURE_AUDIT.md",
+            "title": "文献机制审计"
+          },
+          {
+            "file": "08D_CONDITIONAL_RELAY.md",
+            "title": "条件中继的有限查新与数学构造"
+          },
+          {
+            "file": "08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
+            "title": "优先级与区分性检验"
+          }
+        ],
+        "evidence": [
+          {
+            "label": "结构化机会谱",
+            "file": "assets/research_spectrum/model-research-spectrum.json",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/model-research-spectrum.json"
+          },
+          {
+            "label": "独立CPU见证脚本",
+            "file": "assets/research_spectrum/source_math_witnesses.py",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/source_math_witnesses.py"
+          },
+          {
+            "label": "结果",
+            "file": "assets/research_spectrum/source_math_witnesses.json",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/source_math_witnesses.json"
+          },
+          {
+            "label": "H3形状与依赖数学例",
+            "file": "assets/research_spectrum/h3_causal_oracle.py",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/h3_causal_oracle.py"
+          },
+          {
+            "label": "结果",
+            "file": "assets/research_spectrum/causal-oracle-results.json",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/research_spectrum/causal-oracle-results.json"
+          }
+        ],
+        "external": [
+          {
+            "label": "时间装配",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py"
+          },
+          {
+            "label": "H3 scheduler",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py"
+          },
+          {
+            "label": "H3 block",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+          },
+          {
+            "label": "Wan block",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py"
+          },
+          {
+            "label": "条件取层",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py"
+          },
+          {
+            "label": "目标读出与写回",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py"
+          },
+          {
+            "label": "ReSS 固定源码",
+            "href": "https://github.com/libary753/ReSS/blob/19fafe1f5769a98fa06c8813a49f366e6822bbde/src/ress/scoring/projected.py"
+          },
+          {
+            "label": "非线性经验降阶",
+            "href": "https://arxiv.org/abs/math/0606430"
+          },
+          {
+            "label": "增量平衡降阶",
+            "href": "https://doi.org/10.1109/TAC.2014.2326548"
+          },
+          {
+            "label": "FlashOmni",
+            "href": "https://arxiv.org/html/2509.25401v1"
+          }
+        ]
+      },
+      {
+        "id": "09A_CONSTRUCTION_LITERATURE",
+        "file": "09A_CONSTRUCTION_LITERATURE.md",
+        "title": "从相位约束到可执行恢复：八类数学构造及其来源",
+        "kind": "文献清查",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/09A_CONSTRUCTION_LITERATURE.md",
+        "portal": "question:wan-h3-phase-recovery",
+        "fix": "",
+        "earliest": "",
+        "internal": [],
+        "evidence": [],
+        "external": [
+          {
+            "label": "RoFormer v5",
+            "href": "https://arxiv.org/html/2104.09864v5"
+          },
+          {
+            "label": "DyMU v2",
+            "href": "https://arxiv.org/html/2504.17040v2"
+          },
+          {
+            "label": "作者实现，固定 3770d6a",
+            "href": "https://github.com/MikeWangWZHL/dymu/tree/3770d6add8fd9b972ae611f3f3b16a552dea13cc"
+          },
+          {
+            "label": "llava_llama.py",
+            "href": "https://github.com/MikeWangWZHL/dymu/blob/3770d6add8fd9b972ae611f3f3b16a552dea13cc/LLaVA/llava/model/language_model/llava_llama.py"
+          },
+          {
+            "label": "llava_llama_w_exact_vtu_attn.py",
+            "href": "https://github.com/MikeWangWZHL/dymu/blob/3770d6add8fd9b972ae611f3f3b16a552dea13cc/LLaVA/llava/model/language_model/llava_llama_w_exact_vtu_attn.py"
+          },
+          {
+            "label": "RACE v1",
+            "href": "https://arxiv.org/html/2610.28385v1"
+          },
+          {
+            "label": "Performer v4",
+            "href": "https://arxiv.org/html/2009.14794v4"
+          },
+          {
+            "label": "TaylorShift v2",
+            "href": "https://arxiv.org/html/2403.02920v2"
+          },
+          {
+            "label": "Bayer–Teichmann，Tchakaloff 定理证明 v2",
+            "href": "https://arxiv.org/pdf/math/0502473"
+          },
+          {
+            "label": "Nearly Optimal Attention Coresets v1",
+            "href": "https://arxiv.org/html/2605.05602v1"
+          },
+          {
+            "label": "Query-Oblivious Coresets for Softmax Attention",
+            "href": "https://arxiv.org/abs/2609.06327"
+          },
+          {
+            "label": "Greengard–Strain，The Fast Gauss Transform，Yale 原报告",
+            "href": "https://engineering.yale.edu/application/files/8217/3713/8235/tr718.pdf"
+          }
+        ]
+      },
+      {
+        "id": "09B_FULL_SPECTRUM_SOLUTIONS",
+        "file": "09B_FULL_SPECTRUM_SOLUTIONS.md",
+        "title": "全结构研究机会的后果、恢复过程与数学结构",
+        "kind": "研究谱",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/09B_FULL_SPECTRUM_SOLUTIONS.md",
+        "portal": "question:wan-h3-phase-recovery",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "09_CONSTRUCTIVE_PHASE_RECOVERY.md",
+            "title": "完整恢复推导"
+          },
+          {
+            "file": "09A_CONSTRUCTION_LITERATURE.md",
+            "title": "文献操作清查"
+          },
+          {
+            "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+            "title": "原研究谱"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "1",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py"
+          },
+          {
+            "label": "1",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+          },
+          {
+            "label": "1",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py"
+          },
+          {
+            "label": "2",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py"
+          },
+          {
+            "label": "1",
+            "href": "https://github.com/Qesire/FFNDS/blob/76edab7ed88e6a39c06799851443acd8c1e5dbbe/research/learning_tree/03_INFORMATION_DEPENDENCY.md"
+          },
+          {
+            "label": "1",
+            "href": "https://github.com/Qesire/FFNDS/blob/76edab7ed88e6a39c06799851443acd8c1e5dbbe/research/learning_tree/05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md"
+          },
+          {
+            "label": "1",
+            "href": "https://github.com/Qesire/FFNDS/blob/76edab7ed88e6a39c06799851443acd8c1e5dbbe/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md"
+          },
+          {
+            "label": "1",
+            "href": "https://arxiv.org/html/2612.16349v1"
+          }
+        ]
+      },
+      {
+        "id": "09_CONSTRUCTIVE_PHASE_RECOVERY",
+        "file": "09_CONSTRUCTIVE_PHASE_RECOVERY.md",
+        "title": "RoPE 聚合之后怎样恢复读取：从相位联合矩到正权块求积",
+        "kind": "构造解法",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/09_CONSTRUCTIVE_PHASE_RECOVERY.md",
+        "portal": "question:wan-h3-phase-recovery",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+            "title": "整模型研究谱"
+          }
+        ],
+        "evidence": [
+          {
+            "label": "math_checks.py",
+            "file": "assets/phase_recovery/math_checks.py",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/phase_recovery/math_checks.py"
+          },
+          {
+            "label": "math_checks.json",
+            "file": "assets/phase_recovery/math_checks.json",
+            "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/assets/phase_recovery/math_checks.json"
+          }
+        ],
+        "external": [
+          {
+            "label": "原文 v2，Corollary 2",
+            "href": "https://arxiv.org/pdf/math/0502473"
+          },
+          {
+            "label": "DLMF 10.35.1–2",
+            "href": "https://dlmf.nist.gov/10.35"
+          },
+          {
+            "label": "transformer_minimax_h3.py，7e46c94c",
+            "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+          },
+          {
+            "label": "DEIM 出版页与摘要",
+            "href": "https://doi.org/10.1137/090766498"
+          },
+          {
+            "label": "全结构解法表",
+            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/09B_FULL_SPECTRUM_SOLUTIONS.md"
+          }
+        ]
+      },
+      {
+        "id": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING",
+        "file": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+        "title": "从可查询来源到可训练块选择：正权接收者能量",
+        "kind": "讲义",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+        "portal": "question:h3-receiver-lookahead",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+            "title": "10"
+          }
+        ],
+        "evidence": [],
+        "external": []
+      },
+      {
+        "id": "10B_RECEIVER_METHOD_LITERATURE_BOUNDARY",
+        "file": "10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md",
+        "title": "第十讲的针对性查新边界",
+        "kind": "文献清查",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md",
+        "portal": "question:h3-receiver-lookahead",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+            "title": "10的具体构造"
+          },
+          {
+            "file": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+            "title": "10A的训练目标"
+          },
+          {
+            "file": "11_H3_METHOD_CORE_AND_MODAL_GEOMETRY.md",
+            "title": "第十一讲"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "Test-time regression, JMLR 2026",
+            "href": "https://jmlr.org/papers/volume27/25-0903/25-0903.pdf"
+          },
+          {
+            "label": "Sparse Logit Sampling, ACL 2025",
+            "href": "https://aclanthology.org/2025.acl-long.885.pdf"
+          },
+          {
+            "label": "SAS",
+            "href": "https://arxiv.org/html/2609.13141v1"
+          },
+          {
+            "label": "Value-aware Approximate Attention",
+            "href": "https://aclanthology.org/2021.emnlp-main.753.pdf"
+          },
+          {
+            "label": "SSA",
+            "href": "https://arxiv.org/html/2511.20102v2"
+          },
+          {
+            "label": "PRR",
+            "href": "https://arxiv.org/pdf/2606.30389v1"
+          },
+          {
+            "label": "FlashInfer",
+            "href": "https://docs.flashinfer.ai/tutorials/recursive_attention.html"
+          },
+          {
+            "label": "SparsePR 作者方法页",
+            "href": "https://pardistaghavi.github.io/SparsePR-website/"
+          },
+          {
+            "label": "MSA2",
+            "href": "https://arxiv.org/html/2612.07395v1"
+          },
+          {
+            "label": "EarlySelectKV, EMNLP 2026",
+            "href": "https://aclanthology.org/2026.emnlp-main.229.pdf"
+          },
+          {
+            "label": "SparDA",
+            "href": "https://arxiv.org/html/2606.04511v1"
+          },
+          {
+            "label": "Efficient Attention via Control Variates, ICLR 2023",
+            "href": "https://arxiv.org/pdf/2302.04542"
+          }
+        ]
+      },
+      {
+        "id": "LITERATURE_AUDIT_20261211",
+        "file": "LITERATURE_AUDIT_20261211.md",
+        "title": "阶段性文献清查（2026-12-11）",
+        "kind": "文献清查",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/LITERATURE_AUDIT_20261211.md",
+        "portal": null,
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "MECHANISM_LITERATURE_MATRIX.md",
+            "title": "机制位点—文献—效果矩阵"
+          },
+          {
+            "file": "RESEARCH_PRIORITY_QUEUE.md",
+            "title": "研究机会优先队列"
+          },
+          {
+            "file": "MECHANISM_REVIEW.md",
+            "title": "MECHANISM_REVIEW"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "Wan: Open and Advanced Large-Scale Video Generative Models",
+            "href": "https://arxiv.org/abs/2503.20314"
+          },
+          {
+            "label": "Wan2.2 官方 model.py",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/main/wan/modules/model.py"
+          },
+          {
+            "label": "I2V",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/main/wan/image2video.py"
+          },
+          {
+            "label": "Scalable Diffusion Models with Transformers",
+            "href": "https://arxiv.org/abs/2212.09748"
+          },
+          {
+            "label": "Flow Matching for Generative Modeling",
+            "href": "https://arxiv.org/abs/2210.02747"
+          },
+          {
+            "label": "Rectified Flow",
+            "href": "https://arxiv.org/abs/2209.03003"
+          },
+          {
+            "label": "Classifier-Free Diffusion Guidance",
+            "href": "https://arxiv.org/abs/2207.12598"
+          },
+          {
+            "label": "UniPC",
+            "href": "https://arxiv.org/abs/2302.04867"
+          },
+          {
+            "label": "DPM-Solver++",
+            "href": "https://arxiv.org/abs/2211.01095"
+          },
+          {
+            "label": "DMD2",
+            "href": "https://arxiv.org/abs/2405.14867"
+          },
+          {
+            "label": "LightX2V@ed146db pre_infer",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py"
+          },
+          {
+            "label": "transformer_infer",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py"
+          }
+        ]
+      },
+      {
+        "id": "MECHANISM_LITERATURE_MATRIX",
+        "file": "MECHANISM_LITERATURE_MATRIX.md",
+        "title": "机制位点—文献—效果矩阵（2026-12-12）",
+        "kind": "文献清查",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/MECHANISM_LITERATURE_MATRIX.md",
+        "portal": null,
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+            "title": "整模型24项机会谱"
+          },
+          {
+            "file": "08C_LITERATURE_AUDIT.md",
+            "title": "最新机制文献审计"
+          },
+          {
+            "file": "08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
+            "title": "本轮优先级"
+          },
+          {
+            "file": "LITERATURE_AUDIT_20261211.md",
+            "title": "原清查台账（2026-12-11）"
+          },
+          {
+            "file": "03_INFORMATION_DEPENDENCY.md",
+            "title": "FFNDS R10"
+          },
+          {
+            "file": "RESEARCH_OPPORTUNITIES.md",
+            "title": "旧机会表"
+          },
+          {
+            "file": "MECHANISM_REVIEW.md",
+            "title": "FFNDS P/N与逐位置证据"
+          },
+          {
+            "file": "RESEARCH_PRIORITY_QUEUE.md",
+            "title": "优先队列"
+          },
+          {
+            "file": "05_CROSS_ATTENTION.md",
+            "title": "第五讲"
+          },
+          {
+            "file": "05_CROSS_ATTENTION_LAB.md",
+            "title": "实验附录"
+          },
+          {
+            "file": "02B_H3_INPUT_AND_LOOP.md",
+            "title": "H3-Base-FL2VA"
+          },
+          {
+            "file": "05B_H3_SINGLE_STREAM.md",
+            "title": "H3 密集主干"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "G0–G6 固定版本",
+            "href": "https://github.com/Qesire/FFNDS/blob/22d60b645e070ed528b3b435ec0cbe4b26467108/docs/98_端到端计算图与证据注解_20261025.md"
+          },
+          {
+            "label": "LightX2V pre_infer",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py"
+          },
+          {
+            "label": "transformer_infer",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py"
+          },
+          {
+            "label": "scheduler",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py"
+          },
+          {
+            "label": "LTX-Video",
+            "href": "https://arxiv.org/abs/2501.00103"
+          },
+          {
+            "label": "GRACE",
+            "href": "https://cvlab-kaist.github.io/GRACE/"
+          },
+          {
+            "label": "arXiv",
+            "href": "https://arxiv.org/abs/2610.10524"
+          },
+          {
+            "label": "DLFR-Gen, ICCV 2025",
+            "href": "https://mlanthology.org/iccv/2025/yuan2025iccv-dlfrgen/"
+          },
+          {
+            "label": "DOI",
+            "href": "https://doi.org/10.1109/ICCV51701.2025.01523"
+          },
+          {
+            "label": "ADAPTOR, CVPRW 2025",
+            "href": "https://doi.org/10.1109/CVPRW67362.2025.00632"
+          },
+          {
+            "label": "PostDiff, ICCV 2025",
+            "href": "https://arxiv.org/html/2508.06160v1"
+          },
+          {
+            "label": "SDTM, CVPR 2025",
+            "href": "https://arxiv.org/abs/2505.11707"
+          }
+        ]
+      },
+      {
+        "id": "PORTAL_REVIEW",
+        "file": "PORTAL_REVIEW.md",
+        "title": "首帧固定，Wan 每一步还要重算什么？",
+        "kind": "门户回顾",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/PORTAL_REVIEW.md",
+        "portal": "question:wan-information-flow",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+            "title": "四步调度"
+          },
+          {
+            "file": "MECHANISM_REVIEW.md",
+            "title": "公式复核"
+          },
+          {
+            "file": "MECHANISM_LITERATURE_MATRIX.md",
+            "title": "按作用位置查文献"
+          },
+          {
+            "file": "01_INPUT_BRANCHES.md",
+            "title": "第一讲"
+          },
+          {
+            "file": "03_INFORMATION_DEPENDENCY.md",
+            "title": "第三讲"
+          },
+          {
+            "file": "04_SELF_ATTENTION.md",
+            "title": "第四讲"
+          },
+          {
+            "file": "05_CROSS_ATTENTION.md",
+            "title": "第五讲"
+          },
+          {
+            "file": "02B_H3_INPUT_AND_LOOP.md",
+            "title": "H3 的两条轨迹"
+          },
+          {
+            "file": "05B_H3_SINGLE_STREAM.md",
+            "title": "联合注意力"
+          },
+          {
+            "file": "RESEARCH_PRIORITY_QUEUE.md",
+            "title": "优先队列"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "SeetheTruth 交互讲义源码",
+            "href": "https://github.com/Qesire/SeetheTruth/blob/feat/research-portal-paper-detail/portal/src/notes/wan-information-flow.mdx"
+          },
+          {
+            "label": "实际调度器",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L53"
+          }
+        ]
+      },
+      {
+        "id": "RESEARCH_OPPORTUNITIES",
+        "file": "RESEARCH_OPPORTUNITIES.md",
+        "title": "从这里已经能够推导哪些研究机会？（G00–G09）",
+        "kind": "研究队列",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/RESEARCH_OPPORTUNITIES.md",
+        "portal": null,
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+            "title": "整模型24项机会谱"
+          },
+          {
+            "file": "08C_LITERATURE_AUDIT.md",
+            "title": "最新机制文献审计"
+          },
+          {
+            "file": "08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
+            "title": "本轮优先级"
+          },
+          {
+            "file": "01_INPUT_BRANCHES.md",
+            "title": "输入与条件"
+          },
+          {
+            "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
+            "title": "Flow Matching 与采样"
+          },
+          {
+            "file": "RESEARCH_PRIORITY_QUEUE.md",
+            "title": "研究机会优先队列（2026-12-12）"
+          },
+          {
+            "file": "MECHANISM_LITERATURE_MATRIX.md",
+            "title": "机制位点—文献—效果矩阵"
+          },
+          {
+            "file": "LITERATURE_AUDIT_20261211.md",
+            "title": "2026-12-11 清查"
+          },
+          {
+            "file": "MECHANISM_REVIEW.md",
+            "title": "阶段回顾"
+          },
+          {
+            "file": "03_INFORMATION_DEPENDENCY.md",
+            "title": "信息依赖分解"
+          },
+          {
+            "file": "README.md",
+            "title": "FFNDS 原复现"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "官方 Wan2.2 I2V generate",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/main/wan/image2video.py"
+          },
+          {
+            "label": "官方 Wan2.2 model.py",
+            "href": "https://github.com/Wan-Video/Wan2.2/blob/main/wan/modules/model.py"
+          },
+          {
+            "label": "pre_infer.py L94–220",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L94-L220"
+          },
+          {
+            "label": "transformer_infer.py infer_cross_attn",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/transformer_infer.py#L306-L365"
+          },
+          {
+            "label": "step_distill scheduler",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py"
+          },
+          {
+            "label": "scheduler.step_pre",
+            "href": "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/scheduler.py#L353-L357"
+          },
+          {
+            "label": "FLUX precomputations 工程案例",
+            "href": "https://a-r-r-o-w.github.io/blog/3_blossom/00002_productionizing_diffusion-2/index.html"
+          },
+          {
+            "label": "Diffusers TextKVCache API",
+            "href": "https://huggingface.co/docs/diffusers/main/api/cache"
+          },
+          {
+            "label": "缓存实现说明",
+            "href": "https://huggingface.co/docs/diffusers/main/optimization/cache"
+          }
+        ]
+      },
+      {
+        "id": "RESEARCH_PRIORITY_QUEUE",
+        "file": "RESEARCH_PRIORITY_QUEUE.md",
+        "title": "研究机会优先队列（2026-12-12，机制位点与潜力修订）",
+        "kind": "研究队列",
+        "href": "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md",
+        "portal": null,
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+            "title": "整模型24项机会谱"
+          },
+          {
+            "file": "08C_LITERATURE_AUDIT.md",
+            "title": "最新机制文献审计"
+          },
+          {
+            "file": "08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
+            "title": "本轮优先级"
+          },
+          {
+            "file": "04_SELF_ATTENTION.md",
+            "title": "第四讲 · 自注意力与门控写回"
+          },
+          {
+            "file": "MECHANISM_REVIEW.md",
+            "title": "学习主线"
+          },
+          {
+            "file": "MECHANISM_LITERATURE_MATRIX.md",
+            "title": "机制位点—文献—效果矩阵"
+          },
+          {
+            "file": "RESEARCH_OPPORTUNITIES.md",
+            "title": "R01–R10原推导"
+          },
+          {
+            "file": "05_CROSS_ATTENTION.md",
+            "title": "查询变化与填充重数"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "旧排序",
+            "href": "https://github.com/Qesire/FFNDS/blob/d69639ec57b070bbfc4bacb229d9ccc5b222929a/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md"
+          }
+        ]
+      }
+    ],
+    "spectrum": {
+      "portal": "question:wan-h3-research-spectrum",
+      "stages": [
+        {
+          "id": "encode",
+          "name": "条件编码",
+          "question": "模型实际读取编码器的哪一层？",
+          "opportunities": [
+            {
+              "id": "S01",
+              "title": "只执行条件读出所依赖的编码前缀",
+              "models": [
+                "H3"
+              ],
+              "kind": "exact",
+              "status": "工程对照"
+            },
+            {
+              "id": "S02",
+              "title": "缓存固定条件的入口计算",
+              "models": [
+                "H3",
+                "Wan"
+              ],
+              "kind": "exact",
+              "status": "工程对照"
+            }
+          ]
+        },
+        {
+          "id": "entry",
+          "name": "入口与坐标",
+          "question": "固定内容怎样和本步时间、原位置组合？",
+          "opportunities": [
+            {
+              "id": "S03",
+              "title": "按真实读者区分固定 K/V 与动态条件状态",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "观察优先"
+            },
+            {
+              "id": "S04",
+              "title": "按唯一时间类计算调制",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "exact",
+              "status": "工程对照"
+            },
+            {
+              "id": "S05",
+              "title": "在入口紧凑坐标上折叠投影",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "exact",
+              "status": "低优先候选"
+            },
+            {
+              "id": "S06",
+              "title": "保持逻辑位置地改变执行布局",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "exact",
+              "status": "共同基础"
+            }
+          ]
+        },
+        {
+          "id": "attention",
+          "name": "联合读取",
+          "question": "哪条边改变了谁的读出？",
+          "opportunities": [
+            {
+              "id": "S07",
+              "title": "让路由摘要识别 RoPE 相位分散",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "拥挤候选"
+            },
+            {
+              "id": "S08",
+              "title": "在共同分母中保留遗漏区域贡献",
+              "models": [
+                "H3",
+                "Wan"
+              ],
+              "kind": "hypothesis",
+              "status": "必备对照"
+            },
+            {
+              "id": "S09",
+              "title": "保持跨层音画通信的响应",
+              "models": [
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "主研究候选"
+            },
+            {
+              "id": "S10",
+              "title": "按原媒体时间约束细粒度支持",
+              "models": [
+                "H3",
+                "Wan"
+              ],
+              "kind": "hypothesis",
+              "status": "主研究子问题"
+            }
+          ]
+        },
+        {
+          "id": "write",
+          "name": "残差与 FFN",
+          "question": "读出的差异有多少真正写回？",
+          "opportunities": [
+            {
+              "id": "S11",
+              "title": "在输出投影后的空间衡量注意力误差",
+              "models": [
+                "H3",
+                "Wan"
+              ],
+              "kind": "hypothesis",
+              "status": "主研究子问题"
+            },
+            {
+              "id": "S12",
+              "title": "把 FFN 增量接到后续通信",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "连接 FFNDS"
+            },
+            {
+              "id": "S13",
+              "title": "联合检查量化与稀疏的误差方向",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "组合研究"
+            },
+            {
+              "id": "S14",
+              "title": "区分残差表示差异与可观察差异",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "解释与度量"
+            }
+          ]
+        },
+        {
+          "id": "loop",
+          "name": "输出与采样",
+          "question": "本次改动怎样进入下一步？",
+          "opportunities": [
+            {
+              "id": "S15",
+              "title": "按输出目标剪去末层无读者计算",
+              "models": [
+                "H3"
+              ],
+              "kind": "exact",
+              "status": "工程对照"
+            },
+            {
+              "id": "S16",
+              "title": "在联合采样状态中传播误差",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "主研究支撑"
+            },
+            {
+              "id": "S17",
+              "title": "按专家与 CFG 的真实分叉复用",
+              "models": [
+                "Wan"
+              ],
+              "kind": "exact",
+              "status": "工程对照"
+            },
+            {
+              "id": "S18",
+              "title": "让缓存保存后续实际需要的状态",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "连接 FFNDS"
+            },
+            {
+              "id": "S19",
+              "title": "联合比较调用次数与每次计算预算",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "总预算对照"
+            },
+            {
+              "id": "S22",
+              "title": "训练模型适应受限通信图",
+              "models": [
+                "H3",
+                "Wan"
+              ],
+              "kind": "trainable",
+              "status": "主研究可训练分支"
+            }
+          ]
+        },
+        {
+          "id": "decode",
+          "name": "解码与执行",
+          "question": "最后的读者需要什么，总代价在哪里？",
+          "opportunities": [
+            {
+              "id": "S20",
+              "title": "把视频解码器纳入压缩与误差目标",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "独立高覆盖分支"
+            },
+            {
+              "id": "S21",
+              "title": "沿左右声道解码检查同步损失",
+              "models": [
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "核心验收维度"
+            },
+            {
+              "id": "S23",
+              "title": "用因果干预决定观测预算",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "共同观测基础"
+            },
+            {
+              "id": "S24",
+              "title": "按整片临界路径核算收益",
+              "models": [
+                "Wan",
+                "H3"
+              ],
+              "kind": "hypothesis",
+              "status": "总验收基础"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-15",
+  "ffnds_evidence_commit": "a3b9e9fcb081c29213bc43ac3de5508eb199e7c0",
+  "source_model_commit": "7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9",
+  "build": {
+    "command": "ASTRO_TELEMETRY_DISABLED=1 npm run build",
+    "status": "passed",
+    "pages": 82
+  },
+  "contracts": {
+    "portal_registry": "passed",
+    "unified_learning_core": "passed",
+    "gradient_inspection": "passed",
+    "python_codegen_tensor_parity_checks": 138,
+    "teaching_build_tests": 35,
+    "teaching_build_tests_failed": 0,
+    "export_and_browser_test_python_compile": "passed"
+  },
+  "browser_interaction": {
+    "status": "not_run",
+    "reason": "Existing automatic approval denial of local preview remains in force; no alternate browser or hosting workaround was attempted."
+  },
+  "synthetic_evidence": {
+    "h3_checkpoint": false,
+    "gpu_speed": false,
+    "media_quality": false,
+    "trained_router": false,
+    "source_sha256": "b1b497b4445768075f0935b2acf2b48da1e27291304cd7af46ec2b7d0ac655d2",
+    "gate_source_sha256": "917fd0548865f73cc248a6cec4e10b8f0ef2d264275e776465250cf4df9b3d94"
+  },
+  "concurrent_integration": {
+    "preserved_remote_head": "f174238b5beb19a9b50966eb5ba51a498935be59",
+    "original_changed_path_overlap": 0,
+    "research_tree_source_commit": "a3b9e9fcb081c29213bc43ac3de5508eb199e7c0",
+    "remote_snapshot_files_blob_verified": 78,
+    "research_tree_unique_lecture_nodes": 39,
+    "research_tree_fixed_source_check": "passed"
+  }
+}

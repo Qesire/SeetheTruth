@@ -1,0 +1,22 @@
+---
+const { id } = Astro.props;
+---
+<label data-concept-marker={id}><input type="checkbox" /> 标记已掌握<span role="status"></span></label>
+
+<script>
+  import { onReadingChange, readingState, recordConcept } from '../lib/reading-state.js';
+
+  for (const marker of document.querySelectorAll('[data-concept-marker]')) {
+    const id = marker.dataset.conceptMarker;
+    const input = marker.querySelector('input');
+    const status = marker.querySelector('[role="status"]');
+    const refresh = () => { input.checked = readingState().concepts[id] === 'mastered'; };
+    recordConcept(id);
+    refresh();
+    onReadingChange(refresh);
+    window.addEventListener('pageshow', refresh);
+    input.addEventListener('change', () => {
+      status.textContent = recordConcept(id, input.checked) ? '' : ' 浏览器无法保存阅读记录。';
+    });
+  }
+</script>

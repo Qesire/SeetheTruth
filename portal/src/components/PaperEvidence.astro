@@ -1,0 +1,238 @@
+---
+import { portalPath } from '../lib/catalog.js';
+
+const { paper } = Astro.props;
+---
+<paper-evidence data-paper={paper.id} data-runtime={portalPath('runtime/micro-graph.js')}>
+  <section class="record-import" aria-labelledby="import-title">
+    <h2 id="import-title">导入记录</h2>
+    <label class="file-picker primary">
+      选择 JSON 文件
+      <input type="file" accept=".json,application/json" aria-describedby="import-help" disabled />
+    </label>
+    <p id="import-help">记录保存在此浏览器。请选择 5 MB 以内的 SeetheTruth 模型采集、Profiler 记录或观测快照。</p>
+    <p data-status role="status"></p>
+  </section>
+
+  <div class="record-layout">
+    <section aria-labelledby="saved-title">
+      <h2 id="saved-title">已存记录</h2>
+      <p data-empty hidden>这篇论文还没有本地记录。</p>
+      <ul class="record-list" data-list></ul>
+    </section>
+
+    <section class="record-detail" data-detail aria-labelledby="record-title" hidden>
+      <h2 id="record-title" tabindex="-1"></h2>
+      <div data-reading></div>
+      <div class="record-actions">
+        <button type="button" data-export>导出论文记录</button>
+        <button type="button" data-export-original>导出原始 JSON</button>
+        <button type="button" data-remove>移除记录</button>
+      </div>
+    </section>
+  </div>
+
+  <dialog data-remove-dialog aria-labelledby="remove-title">
+    <h2 id="remove-title">移除记录</h2>
+    <p data-remove-name></p>
+    <form method="dialog" class="record-actions">
+      <button type="submit" value="cancel" autofocus>取消</button>
+      <button type="submit" value="remove">移除</button>
+    </form>
+  </dialog>
+</paper-evidence>
+
+<script>
+  import { MAX_EVIDENCE_BYTES, evidenceDigest, readPaperEvidence } from '../lib/paper-evidence.js';
+  import { getEvidence, listEvidence, removeEvidence, saveEvidence } from '../lib/paper-evidence-store.js';
+  import { recordTypes, renderEvidence } from '../lib/paper-evidence-view.js';
+
+  function saveJson(packet, name) {
+    const blob = new Blob([JSON.stringify(packet)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  class PaperEvidence extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const { signal } = this.events;
+      const paperId = this.dataset.paper;
+      const fileInput = this.querySelector('input[type=file]');
+      const status = this.querySelector('[data-status]');
+      const empty = this.querySelector('[data-empty]');
+      const list = this.querySelector('[data-list]');
+      const detail = this.querySelector('[data-detail]');
+      const heading = this.querySelector('#record-title');
+      const reading = this.querySelector('[data-reading]');
+      const remove = this.querySelector('[data-remove]');
+      const confirmation = this.querySelector('[data-remove-dialog]');
+      let runtime;
+      let selected;
+      let busy = false;
+
+      const say = text => { status.textContent = text; };
+      const openRuntime = async () => (runtime ??= await import(/* @vite-ignore */ this.dataset.runtime));
+
+      const show = async summary => {
+        const entry = summary && await getEvidence(paperId, summary.digest);
+        selected = entry;
+        detail.hidden = !entry;
+        reading.replaceChildren();
+        for (const button of list.querySelectorAll('button')) {
+          button.setAttribute('aria-pressed', String(button.dataset.digest === entry?.digest));
+        }
+        if (!entry) {
+          if (summary) say('此记录已从本地记录库移除。');
+          return;
+        }
+        heading.textContent = entry.packet.name;
+        try {
+          const source = await openRuntime();
+          const { view } = readPaperEvidence(source, entry.packet, paperId);
+          if (!signal.aborted) renderEvidence(reading, view, source);
+        } catch (error) {
+          reading.textContent = '此版本无法核对这份记录。可导出原始文件。';
+          say(error.message);
+        }
+      };
+
+      const refresh = async digest => {
+        const records = await listEvidence(paperId);
+        if (signal.aborted) return;
+        empty.hidden = records.length > 0;
+        list.replaceChildren();
+        for (const entry of records) {
+          const row = document.createElement('li');
+          const button = document.createElement('button');
+          const secondary = document.createElement('small');
+          button.type = 'button';
+          button.dataset.digest = entry.digest;
+          button.textContent = entry.name;
+          secondary.textContent = recordTypes[entry.kind];
+          button.addEventListener('click', () => perform(async () => {
+            say('');
+            await show(entry);
+            if (!detail.hidden) heading.focus();
+          }, '无法打开记录。'), { signal });
+          row.append(button, secondary);
+          list.append(row);
+        }
+        await show(records.find(entry => entry.digest === digest) ?? records[0]);
+      };
+
+      const perform = async (action, errorText) => {
+        if (busy || signal.aborted) return;
+        busy = fileInput.disabled = true;
+        this.setAttribute('aria-busy', 'true');
+        try {
+          await action();
+          return true;
+        } catch (error) {
+          say(`${errorText} ${error.message}`);
+        } finally {
+          busy = fileInput.disabled = false;
+          this.removeAttribute('aria-busy');
+        }
+      };
+
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0];
+        fileInput.value = '';
+        if (!file) return;
+        await perform(async () => {
+          say('正在核对记录…');
+          if (file.size > MAX_EVIDENCE_BYTES) throw Error('文件超过 5 MB。');
+          let input;
+          try { input = JSON.parse(await file.text()); }
+          catch { throw Error('请选择可解析的 JSON 文件。'); }
+          const source = await openRuntime();
+          const { packet, view } = readPaperEvidence(source, input, paperId, file.name);
+          const digest = await evidenceDigest(packet.record);
+          await saveEvidence(packet, digest, view.kind);
+          say('记录已关联到这篇论文。');
+          await refresh(digest);
+        }, '导入失败。');
+      }, { signal });
+
+      this.querySelector('[data-export]').addEventListener('click', () => {
+        if (selected) saveJson(selected.packet, `${paperId.split(':')[1]}-evidence.json`);
+      }, { signal });
+      this.querySelector('[data-export-original]').addEventListener('click', () => {
+        if (selected) saveJson(selected.packet.record, `${selected.packet.name}.json`);
+      }, { signal });
+
+      remove.addEventListener('click', () => {
+        if (!selected || busy) return;
+        confirmation.returnValue = 'cancel';
+        confirmation.querySelector('[data-remove-name]').textContent =
+          `从此浏览器移除「${selected.packet.name}」？`;
+        confirmation.showModal();
+      }, { signal });
+      confirmation.addEventListener('close', async () => {
+        if (confirmation.returnValue !== 'remove' || !selected) return;
+        const removed = await perform(async () => {
+          await removeEvidence(paperId, selected.digest);
+          await refresh();
+          say('已移除记录。');
+        }, '移除失败。');
+        if (removed) (list.querySelector('[aria-pressed=true]') ?? fileInput).focus();
+      }, { signal });
+
+      perform(refresh, '无法打开此浏览器的记录库。');
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+
+  customElements.define('paper-evidence', PaperEvidence);
+</script>
+
+<style>
+  paper-evidence { display: block; }
+  .record-import { max-width: 48rem; }
+  .file-picker { position: relative; cursor: pointer; }
+  .file-picker:focus-within { outline: 2px dashed var(--pen-red); outline-offset: 3px; }
+  .file-picker:has(input:disabled) { opacity: .6; cursor: wait; }
+  .file-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
+  #import-help { font-size: .92rem; color: var(--muted); }
+  [data-status]:not(:empty) { border-inline-start: 3px solid var(--pen-blue); padding-inline-start: .6rem; }
+  .record-layout { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 1.5rem; }
+  .record-list { list-style: none; padding: 0; max-height: 18rem; overflow: auto; }
+  .record-list :global(li) { border-bottom: 1px solid var(--rule); padding-block: .5rem; }
+  .record-list :global(button) { display: block; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+  .record-list :global(button[aria-pressed=true]) { border-color: var(--pen-red); background: var(--highlight); }
+  button, .record-list :global(button) { color: var(--ink); background: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-sm); padding: .3rem .7rem; }
+  .record-list :global(small) { display: block; margin: .22rem .55rem; }
+  .record-detail { min-width: 0; overflow-wrap: anywhere; }
+  .record-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .85rem; }
+  [data-reading] :global(.evidence-facts) { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .8rem; margin: 0 0 1rem; }
+  [data-reading] :global(dd) { margin: 0; font-variant-numeric: tabular-nums; }
+  [data-reading] :global(.evidence-label) { font-weight: 650; color: var(--muted); }
+  [data-reading] :global(.evidence-samples) { border-block: 1px solid var(--rule); padding-block: .55rem; }
+  [data-reading] :global(h4) { margin-bottom: .15rem; }
+  [data-reading] :global(summary) { cursor: pointer; }
+  [data-reading] :global(table) { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+  [data-reading] :global(caption) { text-align: start; color: var(--muted); }
+  [data-reading] :global(th), [data-reading] :global(td) { border-bottom: 1px solid var(--rule); text-align: left; padding: .32rem; }
+  [data-reading] :global(.evidence-state) { background: var(--paper-2); color: var(--ink); padding: .7rem; border: 1.5px dashed var(--ink-3); border-radius: var(--radius-sketch-sm); margin-bottom: .6rem; font-size: .88rem; }
+  [data-reading] :global(.sm-step), [data-reading] :global(.sm-meta small) { color: var(--ink); }
+  [data-reading] :global(.sm-step) { background: var(--paper-sheet); border-color: var(--edge); font-size: .78rem; }
+  [data-reading] :global(.sm-step[aria-current=step]) { background: var(--highlight); border-color: var(--pen-red); }
+  [data-reading] :global(.sm-hint), [data-reading] :global(.sm-warning) { color: var(--muted); font-size: .78rem; }
+  [data-reading] :global(.sm-row), [data-reading] :global(.sm-surface details), [data-reading] :global(.sm-warning) { border-color: var(--rule); }
+  [data-reading] :global(.sm-row pre) { background: var(--paper-2); font-size: .72rem; }
+  @media (max-width: 650px) {
+    .record-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    [data-reading] :global(table) { font-size: .8rem; }
+  }
+</style>

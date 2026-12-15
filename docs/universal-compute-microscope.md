@@ -192,13 +192,16 @@ Pinned reference: [Wan-Video/Wan2.2 `1ea34ff48f87168174e12956e200b1d908b1c5ff`](
 splits the **D/2 complex frequency channels** into
 `[D/2-2*floor((D/2)/3), floor((D/2)/3), floor((D/2)/3)]` for
 **frames, height, width**, and multiplies each complex channel by the
-corresponding video-grid frequency. Frequency exponents preserve the
-**global pair index**, including across F/H/W group boundaries.
+corresponding video-grid frequency. [Model construction](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L399-L405)
+calls `rope_params` once per axis. Each table starts with frequency 1.
+A 128-channel head splits into 22, 21 and 21 complex pairs.
 
 The general N-D teaching graph uses explicit `[B,Head,Token,D]` and
 offers `nd_wan_rope3d` on that view. For a grid `[F,H,W]`,
 `t=f·H·W+h·W+w`, global complex pair `p=floor(d/2)` and axis
-`a(p)`, `θ=position_{a(p)}/base^(2p/D)`.
+`a(p)`, let `j` be the pair index within that axis and `m` its pair count.
+The phase is `θ=position_{a(p)}/base^(j/m)`. The global index selects
+the real channel pair. For six channels each axis uses one pair.
 For even/odd real channels, the complex multiplication is:
 
 `out[...,2p]=x[...,2p]cosθ-x[...,2p+1]sinθ`;

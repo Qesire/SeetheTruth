@@ -1,0 +1,238 @@
+---
+const sources = ['A1', 'A2', 'B1', 'B2'];
+const partitions = [
+  { id: 'pure', label: '按模态分块', description: '同一块内都是 A，或都是 B。', blocks: [[0, 1], [2, 3]] },
+  { id: 'mixed', label: '跨模态分块', description: '每个块都包含一个 A 和一个 B。', blocks: [[0, 2], [1, 3]] },
+];
+const cases = [
+  { id: 'mixed-wins', label: '排列一：跨模态块更准', values: [0, 0, 2, 2], conclusion: '跨模态分块的最小误差为 0；按模态分块的最小误差为 1。' },
+  { id: 'pure-wins', label: '排列二：按模态块更准', values: [0, 2, 0, 2], conclusion: '按模态分块的最小误差为 0；跨模态分块的最小误差为 1。' },
+].map((record) => {
+  const dense = record.values.reduce((sum, value) => sum + value, 0) / sources.length;
+  return {
+    ...record,
+    dense,
+    partitions: partitions.map((partition) => {
+      const blocks = partition.blocks.map((indices) => {
+        const mean = indices.reduce((sum, index) => sum + record.values[index], 0) / indices.length;
+        return { indices, mean, error: Math.abs(mean - dense) };
+      });
+      return { ...partition, blocks, bestError: Math.min(...blocks.map((block) => block.error)) };
+    }),
+  };
+});
+const phaseMeanAmplitude = Math.abs(Math.sin(32) / (64 * Math.sin(0.5)));
+---
+
+<mixed-block-witness
+  data-evidence-type="exact_scalar_attention_counterexamples"
+  data-case-count={cases.length}
+  data-logits="0,0,0,0"
+  data-retained-block-budget="1"
+  data-retained-source-budget="2"
+>
+  <header class="mbw-header">
+    <span class="mbw-kicker">数学反例 · 固定预算</span>
+    <h3>跨过模态边界，结果一定更差吗？</h3>
+    <p>一个 query 读取 A1、A2、B1、B2 四个来源。A、B 是模态标签；四个 logit 都为 0，所以 dense attention 的四个权重都是 1/4。下面只改变 value 的排列。</p>
+  </header>
+
+  <div class="mbw-contract">
+    <strong>两种分块都只保留 1 个块，每块 2 个来源。</strong>
+    <p>保留后使用原逐 token attention，并在这两个来源上重新归一化。输出等于所选块的 value 均值；误差定义为它与 dense 输出之差的绝对值。</p>
+  </div>
+
+  <fieldset class="mbw-controls">
+    <legend>切换四个来源的 value</legend>
+    <div class="mbw-buttons">
+      {cases.map((record, index) => <button
+        type="button"
+        data-case-select
+        data-case-index={index}
+        aria-pressed={index === 0 ? 'true' : 'false'}
+        disabled
+      >{record.label}</button>)}
+    </div>
+  </fieldset>
+  <output class="mbw-status" data-case-status aria-live="polite" aria-atomic="true">{cases[0].conclusion}</output>
+  <noscript><p>当前显示排列一。启用 JavaScript 后可切换排列二，查看相反的结果。</p></noscript>
+
+  {cases.map((record, index) => <section
+    class="mbw-case"
+    data-case-panel
+    data-case-index={index}
+    data-case-id={record.id}
+    data-source-values={JSON.stringify(record.values)}
+    data-dense-output={record.dense}
+    data-case-conclusion={record.conclusion}
+    aria-label={record.label}
+    hidden={index !== 0}
+  >
+    <div class="mbw-source-heading">
+      <h4>原来源身份与数值</h4>
+      <p>dense 输出 <strong>{record.dense}</strong></p>
+    </div>
+    <dl class="mbw-sources">
+      {sources.map((source, sourceIndex) => <div data-modality={source[0]}>
+        <dt><span class="mbw-modality">模态 {source[0]}</span>{source}</dt>
+        <dd><span>value</span> {record.values[sourceIndex]}</dd>
+      </div>)}
+    </dl>
+
+    <div class="mbw-partitions">
+      {record.partitions.map((partition) => <section
+        class="mbw-partition"
+        data-partition={partition.id}
+        data-best-error={partition.bestError}
+        aria-label={partition.label}
+      >
+        <h4>{partition.label}</h4>
+        <p class="mbw-description">{partition.description}</p>
+        <ol class="mbw-blocks">
+          {partition.blocks.map((block) => <li
+            data-block-source-ids={block.indices.map((sourceIndex) => sources[sourceIndex]).join(',')}
+            data-block-mean={block.mean}
+            data-block-error={block.error}
+          >
+            <div class="mbw-members">
+              {block.indices.map((sourceIndex) => <span class="mbw-token" data-modality={sources[sourceIndex][0]}>
+                <strong>{sources[sourceIndex]}</strong><span>v = {record.values[sourceIndex]}</span>
+              </span>)}
+            </div>
+            <dl class="mbw-block-readout">
+              <div><dt>只保留此块的输出</dt><dd>{block.mean}</dd></div>
+              <div><dt>绝对误差</dt><dd>{block.error}</dd></div>
+            </dl>
+          </li>)}
+        </ol>
+        <p class="mbw-best">可选两块中的最小误差 <strong>{partition.bestError}</strong></p>
+      </section>)}
+    </div>
+  </section>)}
+
+  <p class="mbw-reading">两种排列使用相同的模态标签、logits 与计算预算，优劣却会互换。分块决定哪些来源必须一起保留；判断这种绑定是否合适，还要看它们对读出的共同作用。</p>
+
+  <aside class="mbw-phase" aria-label="纯音频块也可能发生相位抵消的解析例子">
+    <span class="mbw-kicker">再看聚合 · 单个 RoPE 频率对</span>
+    <h4>纯模态块也可能发生相位抵消</h4>
+    <p>取 H3 RoPE 的最高角频率 ω = 1。在相邻音频位置相差 1、旋转前内容相同的条件下，64 个单位相量直接平均，其模长为：</p>
+    <div class="mbw-formula" aria-label="六十四个相量的均值模长，等于 sin 三十二的绝对值除以六十四乘 sin 零点五的绝对值">
+      <span>| (1/64) ∑<sub>j=0</sub><sup>63</sup> e<sup>ij</sup> |</span>
+      <span>= |sin(32)| / (64 |sin(0.5)|)</span>
+    </div>
+    <dl class="mbw-phase-metric">
+      <div><dt>单个单位相量的模长</dt><dd>1</dd></div>
+      <div><dt>64 个相量均值的模长</dt><dd data-phase-mean-amplitude={phaseMeanAmplitude}>{phaseMeanAmplitude.toFixed(9)}</dd></div>
+    </dl>
+    <p class="mbw-note">角度采用弧度。这个值描述单个频率对的相量平均幅度；它不是 attention mass 或生成质量指标。纯音频标签本身不能保证简单池化保留读取时需要的相位关系。</p>
+  </aside>
+
+  <footer class="mbw-provenance">
+    <strong>证据范围</strong>
+    <span>上方是单 query、标量 value 的解析反例，下方是几何级数的解析结果。两者均未使用 H3 checkpoint 或真实音视频样本。</span>
+  </footer>
+</mixed-block-witness>
+
+<style>
+  mixed-block-witness { display: block; min-width: 0; margin: 2.2rem 0; padding: clamp(.85rem, 3vw, 1.6rem); color: var(--ink); background: var(--paper-sheet); border: 1px solid var(--rule); border-radius: var(--radius-soft); }
+  mixed-block-witness [hidden] { display: none !important; }
+  .mbw-kicker { color: var(--pen-blue); font-size: .78rem; font-weight: 700; letter-spacing: .04em; }
+  .mbw-header h3 { margin: .45rem 0 .7rem; font-size: 1.3rem; line-height: 1.4; }
+  .mbw-header p, .mbw-contract p, .mbw-reading, .mbw-phase p { line-height: 1.7; }
+  .mbw-contract { margin: 1rem 0; padding: .85rem 1rem; border-left: 3px solid var(--pen-amber); background: var(--paper-2); }
+  .mbw-contract p { margin: .3rem 0 0; font-size: .9rem; }
+  .mbw-controls { min-width: 0; margin: 1.15rem 0 .6rem; padding: 0; border: 0; }
+  .mbw-controls legend { margin-bottom: .55rem; padding: 0; font-size: .88rem; font-weight: 650; }
+  .mbw-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .mbw-buttons button { flex: 1 1 13rem; min-width: 0; padding: .7rem .8rem; color: var(--ink); background: var(--paper-sheet); border: 1px solid var(--rule); border-radius: 5px; font: inherit; font-size: .86rem; font-weight: 600; line-height: 1.5; text-align: left; cursor: pointer; }
+  .mbw-buttons button[aria-pressed='true'] { color: var(--pen-blue); border-color: var(--pen-blue); box-shadow: inset 3px 0 0 var(--pen-blue); }
+  .mbw-buttons button:focus-visible { outline: 3px solid var(--pen-blue); outline-offset: 3px; }
+  .mbw-buttons button:disabled { color: var(--ink-3); background: var(--paper-2); border-style: dashed; cursor: default; }
+  .mbw-status { display: block; min-height: 1.7em; margin: .6rem 0 1rem; color: var(--ink-2); font-size: .86rem; line-height: 1.7; }
+  .mbw-case { padding-top: .8rem; border-top: 1px solid var(--rule); }
+  .mbw-source-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
+  .mbw-source-heading h4 { margin: 0; font-size: .92rem; }
+  .mbw-source-heading p { margin: 0; color: var(--ink-2); font-size: .85rem; }
+  .mbw-source-heading strong { margin-left: .25rem; color: var(--ink); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .mbw-sources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem; margin: .75rem 0 1.2rem; }
+  .mbw-sources > div { padding: .6rem .7rem; border: 1px solid var(--rule); border-top: 3px solid var(--pen-blue); border-radius: 4px; }
+  .mbw-sources > div[data-modality='B'] { border-top-color: var(--pen-amber); }
+  .mbw-sources dt { font-size: .95rem; font-weight: 650; }
+  .mbw-modality { display: block; margin-bottom: .2rem; color: var(--ink-2); font-size: .7rem; font-weight: 400; }
+  .mbw-sources dd { margin: .35rem 0 0; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .mbw-sources dd > span { color: var(--ink-2); font-size: .73rem; }
+  .mbw-partitions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+  .mbw-partition { min-width: 0; padding: .85rem; background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius-soft); }
+  .mbw-partition h4 { margin: 0; font-size: 1rem; }
+  .mbw-description { margin: .4rem 0 .75rem; color: var(--ink-2); font-size: .8rem; line-height: 1.6; }
+  .mbw-blocks { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
+  .mbw-blocks li { margin: 0; padding: .7rem; background: var(--paper-sheet); border: 1px solid var(--rule-soft); border-radius: 4px; }
+  .mbw-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .mbw-token { display: grid; gap: .15rem; padding-left: .5rem; border-left: 3px solid var(--pen-blue); }
+  .mbw-token[data-modality='B'] { border-left-color: var(--pen-amber); }
+  .mbw-token strong { font-size: .9rem; }
+  .mbw-token > span { color: var(--ink-2); font-size: .78rem; font-variant-numeric: tabular-nums; }
+  .mbw-block-readout { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem .7rem; margin: .7rem 0 0; padding-top: .55rem; border-top: 1px solid var(--rule-soft); }
+  .mbw-block-readout > div { display: flex; align-items: baseline; gap: .45rem; }
+  .mbw-block-readout dt { color: var(--ink-2); font-size: .73rem; }
+  .mbw-block-readout dd { margin: 0; font-size: 1rem; font-variant-numeric: tabular-nums; }
+  .mbw-best { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem; margin: .85rem 0 0; font-size: .82rem; line-height: 1.6; }
+  .mbw-best strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  .mbw-partition[data-best-error='0'] .mbw-best strong { color: var(--pen-blue); }
+  .mbw-reading { margin: 1rem 0 1.2rem; font-size: .87rem; }
+  .mbw-phase { padding: 1.1rem 0 .3rem; border-top: 1px solid var(--rule); }
+  .mbw-phase h4 { margin: .4rem 0 .65rem; font-size: 1.05rem; }
+  .mbw-phase p { margin: .65rem 0; font-size: .87rem; }
+  .mbw-formula { display: flex; flex-wrap: wrap; gap: .5rem .8rem; margin: .8rem 0; padding: .8rem; background: var(--paper-2); font-family: Georgia, 'Times New Roman', serif; font-size: 1rem; line-height: 1.8; }
+  .mbw-formula > span { overflow-wrap: anywhere; }
+  .mbw-formula sub, .mbw-formula sup { font-size: .68em; }
+  .mbw-phase-metric { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: .8rem 0; }
+  .mbw-phase-metric > div { padding: .7rem .8rem; border: 1px solid var(--rule); border-radius: 4px; }
+  .mbw-phase-metric dt { color: var(--ink-2); font-size: .76rem; line-height: 1.5; }
+  .mbw-phase-metric dd { margin: .4rem 0 0; font-size: 1.18rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .mbw-phase p.mbw-note { color: var(--ink-2); font-size: .79rem; }
+  .mbw-provenance { display: grid; gap: .4rem; margin-top: .8rem; padding-top: .9rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: .77rem; line-height: 1.7; }
+  @media (max-width: 560px) { .mbw-partitions { grid-template-columns: 1fr; } .mbw-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 420px) { .mbw-buttons { flex-direction: column; } .mbw-buttons button { flex-basis: auto; } .mbw-phase-metric { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  class MixedBlockWitness extends HTMLElement {
+    events?: AbortController;
+
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const buttons = this.querySelectorAll<HTMLButtonElement>('[data-case-select]');
+      buttons.forEach((button) => {
+        button.disabled = false;
+        button.addEventListener('click', () => this.showCase(button.dataset.caseIndex ?? '0'), { signal: this.events?.signal });
+      });
+      const selected = this.querySelector<HTMLButtonElement>('[data-case-select][aria-pressed="true"]');
+      this.showCase(selected?.dataset.caseIndex ?? '0');
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+      this.querySelectorAll<HTMLButtonElement>('[data-case-select]').forEach((button) => { button.disabled = true; });
+    }
+
+    showCase(index: string) {
+      let conclusion = '';
+      this.querySelectorAll<HTMLElement>('[data-case-panel]').forEach((panel) => {
+        const selected = panel.dataset.caseIndex === index;
+        panel.hidden = !selected;
+        if (selected) conclusion = panel.dataset.caseConclusion ?? '';
+      });
+      this.querySelectorAll<HTMLButtonElement>('[data-case-select]').forEach((button) => {
+        button.setAttribute('aria-pressed', button.dataset.caseIndex === index ? 'true' : 'false');
+      });
+      const status = this.querySelector<HTMLOutputElement>('[data-case-status]');
+      if (status) status.textContent = conclusion;
+    }
+  }
+
+  if (!customElements.get('mixed-block-witness')) {
+    customElements.define('mixed-block-witness', MixedBlockWitness);
+  }
+</script>

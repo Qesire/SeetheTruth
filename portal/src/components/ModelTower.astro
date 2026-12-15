@@ -1,0 +1,430 @@
+---
+import { MODELS, describeFloor } from '../lib/model-tower.js';
+
+const uid = Astro.props.id || 'diffusion-tower';
+const initialModel = Astro.props.initialModel === 'wan' ? 'wan' : 'h3';
+const modelEntries = Object.entries(MODELS);
+const initialExpert = MODELS[initialModel].experts?.[0]?.id;
+const initial = describeFloor(initialModel, 0, initialExpert);
+const initialSpec = MODELS[initialModel];
+const formatNumber = (value) => Number(value).toLocaleString('en-US');
+const operatorTitle = (value) => String(value).replace(/^\d+\s*[·.]\s*/, '');
+const scopeText = (id, model) => id === 'wan'
+  ? `本次前向只进入所选专家的 ${model.layers} 层。下一次调用可以换专家，层号仍从 0 开始。`
+  : `本次前向依次经过 ${model.layers} 层主干。入口的条件精炼另外列在地基中。`;
+---
+
+<model-tower data-model={initialModel} data-instance={uid} data-evidence="pinned-source-structure">
+  <header class="mt-heading">
+    <div><span class="mt-eyebrow">一次前向 · 从入口走到输出头</span><h3>沿同一段视频，逐层向上看</h3></div>
+    <span class="mt-evidence">源码展开</span>
+  </header>
+
+  <div class="mt-models" role="group" aria-label="选择模型">
+    {modelEntries.map(([id, model]) => <button type="button" data-model-choice={id} aria-pressed={id === initialModel}>
+      <strong>{model.title}</strong><span>{model.layers} 层主干</span>
+    </button>)}
+  </div>
+
+  {modelEntries.filter(([, model]) => model.experts?.length).map(([id, model]) => <fieldset class="mt-experts" data-experts-for={id} hidden={id !== initialModel}>
+    <legend>本次调用的专家</legend>
+    {model.experts.map((expert, index) => <button type="button" data-expert={expert.id} data-expert-model={id} aria-pressed={index === 0}>{expert.title}</button>)}
+  </fieldset>)}
+
+  <p class="mt-scope" data-tower-scope>{scopeText(initialModel, initialSpec)}</p>
+  <dl class="mt-dimensions" aria-label="主干形状">
+    <div><dt>主干层数</dt><dd><b data-dimension="layers">{initialSpec.layers}</b></dd></div>
+    <div><dt>每行隐藏宽度</dt><dd><b data-dimension="hidden">{formatNumber(initialSpec.hidden)}</b></dd></div>
+    <div><dt>Q / K / V 的头</dt><dd data-dimension="heads">{initialSpec.heads} × {initialSpec.headDim} = {formatNumber(initialSpec.heads * initialSpec.headDim)}</dd></div>
+  </dl>
+
+  <div class="mt-explorer">
+    <div class="mt-building-column">
+      <div class="mt-building-caption"><strong>主干的全部楼层</strong><span>输入在下 · 输出在上</span></div>
+      {modelEntries.map(([id, model]) => {
+        const expert = model.experts?.[0]?.id;
+        const descendingFloors = Array.from({ length: model.layers }, (_, index) => model.layers - index - 1);
+        return <section class="mt-building" data-tower-for={id} hidden={id !== initialModel} aria-label={`${model.title} 的完整层栈`}>
+          <details class="mt-edge mt-roof">
+            <summary><span class="mt-edge-icon" aria-hidden="true">↑</span><span><b>输出头与离塔路径</b><small>打开查看预测怎样离开主干</small></span></summary>
+            <ol>{model.roof.map(stage => <li><strong>{stage.title}</strong><p>{stage.body}</p>{stage.sourceUrl && <a href={stage.sourceUrl} target="_blank" rel="noreferrer">查看源码</a>}</li>)}</ol>
+          </details>
+
+          <div class="mt-shaft" data-shaft={id}>
+            <span class="mt-direction" aria-hidden="true">计算向上 ↑</span>
+            <ol class="mt-floors" aria-label={`${model.layers} 个独立参数的主干 block，由高到低排列`}>
+              {descendingFloors.map(index => {
+                const floor = describeFloor(id, index, expert);
+                return <li>
+                  <button type="button" class="mt-floor" data-floor={index} data-floor-model={id} aria-pressed={id === initialModel && index === 0} tabindex={index === 0 ? 0 : -1}>
+                    <span class="mt-floor-number">{String(index + 1).padStart(2, '0')}</span>
+                    <span class="mt-floor-name"><b>block {index}</b><code data-floor-path>{floor.parameterScope}</code></span>
+                    <span class="mt-floor-mark" aria-hidden="true">←</span>
+                  </button>
+                </li>;
+              })}
+            </ol>
+          </div>
+
+          <details class="mt-edge mt-foundation">
+            <summary><span class="mt-edge-icon" aria-hidden="true">↑</span><span><b>进入 block 0 以前</b><small>打开条件编码与目标初始化</small></span></summary>
+            <ol>{model.foundation.map(stage => <li><strong>{stage.title}</strong><p>{stage.body}</p>{stage.sourceUrl && <a href={stage.sourceUrl} target="_blank" rel="noreferrer">查看源码</a>}</li>)}</ol>
+          </details>
+        </section>;
+      })}
+      <p class="mt-floor-help">楼层按钮支持 ↑ / ↓。Home 到 block 0，End 到最后一层。</p>
+    </div>
+
+    <section class="mt-inspector" aria-label="所选楼层的计算">
+      <div class="mt-inspector-head">
+        <span class="mt-eyebrow" data-floor-counter>第 1 / {initialSpec.layers} 层</span>
+        <h4 data-floor-title>{initial.title}</h4>
+        <p class="mt-floor-body" data-floor-body hidden={!initial.body}>{initial.body || ''}</p>
+      </div>
+
+      <form class="mt-navigation" data-floor-form>
+        <button type="button" data-action="previous-floor" disabled aria-label="回到上一层">↓ 上一层</button>
+        <label><span>block</span><input type="number" name="floor" min="0" max={initialSpec.layers - 1} value="0" step="1" inputmode="numeric" aria-label="输入 block 索引" /></label>
+        <button type="submit">定位</button>
+        <button type="button" data-action="next-floor" aria-label="读下一层">下一层 ↑</button>
+      </form>
+
+      <dl class="mt-boundary">
+        <div><dt>本层读入</dt><dd data-floor-input>{initial.input}</dd></div>
+        <div><dt>本层交出</dt><dd data-floor-output>{initial.output}</dd></div>
+      </dl>
+      <div class="mt-parameter"><span>这一层的参数</span><code data-floor-parameter>{initial.parameterScope}</code><a data-floor-source href={initial.sourceUrl} target="_blank" rel="noreferrer">对照源码 ↗</a></div>
+
+      <div class="mt-operator-heading"><strong>打开本层的一项计算</strong><small>按执行顺序排列</small></div>
+      <div class="mt-operators" data-floor-operators>
+        {initial.operators.map((operator, index) => <details class="mt-operator" data-operator={operator.id} open={index === 0}>
+          <summary><span>{String(index + 1).padStart(2, '0')}</span><b>{operatorTitle(operator.title)}</b></summary>
+          <div class="mt-operator-content">
+            <dl><div><dt>读取</dt><dd>{operator.reads}</dd></div><div><dt>写出</dt><dd>{operator.writes}</dd></div></dl>
+            <p>{operator.body}</p>
+            {operator.formula && <code class="mt-formula">{operator.formula}</code>}
+            {operator.sourceUrl && <a href={operator.sourceUrl} target="_blank" rel="noreferrer">查看这个算子 ↗</a>}
+          </div>
+        </details>)}
+      </div>
+
+      <div class="mt-next"><span aria-hidden="true">↑</span><p data-floor-next>{initial.next}</p></div>
+    </section>
+  </div>
+
+  <footer class="mt-footer">
+    <p>每一层按自己的参数读取当前状态；重复的结构对应不同的函数。图中展示源码规定的依赖与形状，层内激活和成片效果需要运行权重后观察。</p>
+    <a href={initialSpec.sourceUrl} data-model-source target="_blank" rel="noreferrer">核对当前模型的源码 ↗</a>
+  </footer>
+  <p class="mt-live" role="status" aria-live="polite" aria-atomic="true" data-tower-announcement></p>
+</model-tower>
+
+<script>
+  import { MODELS, describeFloor } from '../lib/model-tower.js';
+
+  const formatNumber = value => Number(value).toLocaleString('en-US');
+  const operatorTitle = value => String(value).replace(/^\d+\s*[·.]\s*/, '');
+  const scopeText = (id, model) => id === 'wan'
+    ? `本次前向只进入所选专家的 ${model.layers} 层。下一次调用可以换专家，层号仍从 0 开始。`
+    : `本次前向依次经过 ${model.layers} 层主干。入口的条件精炼另外列在地基中。`;
+  const write = (root, selector, value) => {
+    const node = root.querySelector(selector);
+    if (node) node.textContent = value == null ? '' : String(value);
+  };
+  const element = (tag, className = '', text?) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = String(text);
+    return node;
+  };
+  const sourceLink = (url, label) => {
+    const link = element('a', '', label) as HTMLAnchorElement;
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    return link;
+  };
+
+  class ModelTower extends HTMLElement {
+    events?: AbortController;
+    sizing?: ResizeObserver;
+    model = 'h3';
+    floors: Record<string, number> = {};
+    experts: Record<string, string | undefined> = {};
+
+    connectedCallback() {
+      this.events?.abort();
+      this.sizing?.disconnect();
+      this.events = new AbortController();
+      this.model = this.dataset.model === 'wan' ? 'wan' : 'h3';
+      for (const [id, model] of Object.entries(MODELS)) {
+        this.floors[id] ??= 0;
+        this.experts[id] ??= model.experts?.[0]?.id;
+      }
+      const options = { signal: this.events.signal };
+
+      this.addEventListener('click', event => {
+        const button = (event.target as Element).closest<HTMLButtonElement>('button');
+        if (!button || !this.contains(button)) return;
+        if (button.dataset.modelChoice) {
+          this.model = button.dataset.modelChoice;
+          this.render(true);
+        } else if (button.dataset.expert && button.dataset.expertModel) {
+          this.experts[button.dataset.expertModel] = button.dataset.expert;
+          this.render(true);
+        } else if (button.dataset.floor != null && button.dataset.floorModel === this.model) {
+          this.selectFloor(Number(button.dataset.floor));
+        } else if (button.dataset.action === 'previous-floor') {
+          this.selectFloor(this.floors[this.model] - 1);
+        } else if (button.dataset.action === 'next-floor') {
+          this.selectFloor(this.floors[this.model] + 1);
+        }
+      }, options);
+
+      this.addEventListener('submit', event => {
+        if (!(event.target as Element).matches('[data-floor-form]')) return;
+        event.preventDefault();
+        const input = this.querySelector<HTMLInputElement>('input[name="floor"]');
+        if (!input || !input.reportValidity()) return;
+        this.selectFloor(Number(input.value));
+      }, options);
+
+      this.addEventListener('keydown', event => {
+        const button = (event.target as Element).closest<HTMLButtonElement>('[data-floor]');
+        if (!button || button.dataset.floorModel !== this.model) return;
+        const floor = Number(button.dataset.floor);
+        const last = MODELS[this.model].layers - 1;
+        const destinations: Record<string, number> = { ArrowUp: floor + 1, ArrowDown: floor - 1, PageUp: floor + 5, PageDown: floor - 5, Home: 0, End: last };
+        if (!(event.key in destinations)) return;
+        event.preventDefault();
+        this.selectFloor(Math.max(0, Math.min(last, destinations[event.key])));
+        this.querySelector<HTMLButtonElement>(`[data-floor-model="${this.model}"][data-floor="${this.floors[this.model]}"]`)?.focus({ preventScroll: true });
+      }, options);
+
+      this.addEventListener('toggle', event => {
+        const detail = event.target as HTMLDetailsElement;
+        if (!detail.matches?.('[data-operator]') || !detail.open) return;
+        this.querySelectorAll<HTMLDetailsElement>('[data-operator]').forEach(other => {
+          if (other !== detail) other.open = false;
+        });
+      }, { ...options, capture: true });
+
+      this.render(false);
+      if (typeof ResizeObserver !== 'undefined') {
+        this.sizing = new ResizeObserver(() => this.revealFloor());
+        this.querySelectorAll<HTMLElement>('[data-shaft]').forEach(shaft => this.sizing!.observe(shaft));
+      }
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+      this.sizing?.disconnect();
+    }
+
+    selectFloor(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= MODELS[this.model].layers) return;
+      this.floors[this.model] = index;
+      this.render(true);
+    }
+
+    revealFloor() {
+      const shaft = this.querySelector<HTMLElement>(`[data-shaft="${this.model}"]`);
+      const button = this.querySelector<HTMLElement>(`[data-floor-model="${this.model}"][data-floor="${this.floors[this.model]}"]`);
+      if (!shaft || !button || shaft.clientHeight === 0) return;
+      const area = shaft.getBoundingClientRect();
+      const row = button.getBoundingClientRect();
+      const headerHeight = shaft.querySelector<HTMLElement>('.mt-direction')?.offsetHeight || 0;
+      if (row.top < area.top + headerHeight + 6) shaft.scrollTop -= area.top + headerHeight + 6 - row.top;
+      else if (row.bottom > area.bottom - 8) shaft.scrollTop += row.bottom - area.bottom + 8;
+    }
+
+    render(announce) {
+      const model = MODELS[this.model];
+      const index = this.floors[this.model];
+      const expert = this.experts[this.model];
+      const floor = describeFloor(this.model, index, expert);
+      const openOperator = this.querySelector<HTMLDetailsElement>('[data-operator][open]')?.dataset.operator;
+      this.dataset.model = this.model;
+      this.querySelectorAll<HTMLElement>('[data-tower-for]').forEach(node => { node.hidden = node.dataset.towerFor !== this.model; });
+      this.querySelectorAll<HTMLButtonElement>('[data-model-choice]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.modelChoice === this.model)));
+      this.querySelectorAll<HTMLElement>('[data-experts-for]').forEach(node => { node.hidden = node.dataset.expertsFor !== this.model; });
+      this.querySelectorAll<HTMLButtonElement>('[data-expert]').forEach(button => button.setAttribute('aria-pressed', String(this.experts[button.dataset.expertModel] === button.dataset.expert)));
+      this.querySelectorAll<HTMLButtonElement>('[data-floor]').forEach(button => {
+        const modelId = button.dataset.floorModel;
+        const layer = Number(button.dataset.floor);
+        const active = modelId === this.model && layer === index;
+        button.setAttribute('aria-pressed', String(active));
+        button.tabIndex = active ? 0 : -1;
+        if (modelId === this.model) write(button, '[data-floor-path]', describeFloor(modelId, layer, expert).parameterScope);
+      });
+
+      write(this, '[data-tower-scope]', scopeText(this.model, model));
+      write(this, '[data-dimension="layers"]', model.layers);
+      write(this, '[data-dimension="hidden"]', formatNumber(model.hidden));
+      write(this, '[data-dimension="heads"]', `${model.heads} × ${model.headDim} = ${formatNumber(model.heads * model.headDim)}`);
+      write(this, '[data-floor-counter]', `第 ${index + 1} / ${model.layers} 层`);
+      write(this, '[data-floor-title]', floor.title);
+      write(this, '[data-floor-body]', floor.body || '');
+      (this.querySelector('[data-floor-body]') as HTMLElement).hidden = !floor.body;
+      for (const name of ['input', 'output', 'parameter', 'next']) {
+        write(this, `[data-floor-${name}]`, name === 'parameter' ? floor.parameterScope : floor[name]);
+      }
+      const source = this.querySelector<HTMLAnchorElement>('[data-floor-source]');
+      if (source) source.href = floor.sourceUrl;
+      const modelSource = this.querySelector<HTMLAnchorElement>('[data-model-source]');
+      if (modelSource) modelSource.href = model.sourceUrl;
+      const input = this.querySelector<HTMLInputElement>('input[name="floor"]');
+      if (input) { input.max = String(model.layers - 1); input.value = String(index); }
+      (this.querySelector('[data-action="previous-floor"]') as HTMLButtonElement).disabled = index === 0;
+      (this.querySelector('[data-action="next-floor"]') as HTMLButtonElement).disabled = index === model.layers - 1;
+
+      const operators = this.querySelector('[data-floor-operators]');
+      const expandedId = floor.operators.some(operator => operator.id === openOperator) ? openOperator : floor.operators[0]?.id;
+      operators?.replaceChildren(...floor.operators.map((operator, position) => {
+        const detail = element('details', 'mt-operator') as HTMLDetailsElement;
+        detail.dataset.operator = operator.id;
+        detail.open = operator.id === expandedId;
+        const summary = element('summary');
+        summary.append(element('span', '', String(position + 1).padStart(2, '0')), element('b', '', operatorTitle(operator.title)));
+        const content = element('div', 'mt-operator-content');
+        const data = element('dl');
+        for (const [title, value] of [['读取', operator.reads], ['写出', operator.writes]]) {
+          const pair = element('div');
+          pair.append(element('dt', '', title), element('dd', '', value));
+          data.append(pair);
+        }
+        content.append(data, element('p', '', operator.body));
+        if (operator.formula) content.append(element('code', 'mt-formula', operator.formula));
+        if (operator.sourceUrl) content.append(sourceLink(operator.sourceUrl, '查看这个算子 ↗'));
+        detail.append(summary, content);
+        return detail;
+      }));
+      this.revealFloor();
+      if (announce) write(this, '[data-tower-announcement]', `${model.title}，${floor.title}。参数 ${floor.parameterScope}。`);
+    }
+  }
+
+  if (!customElements.get('model-tower')) customElements.define('model-tower', ModelTower);
+</script>
+
+<style>
+  model-tower { display: block; margin: 1.6rem 0; font: .91rem/1.65 var(--font-ui); color: var(--ink); --mt-accent: var(--pen-blue); --mt-wash: var(--highlight-blue); }
+  model-tower[data-model="h3"] { --mt-accent: var(--pen-violet); --mt-wash: var(--highlight-violet); }
+  model-tower :global([hidden]) { display: none !important; }
+  .mt-heading { display: flex; align-items: start; justify-content: space-between; gap: .8rem; margin-bottom: .8rem; }
+  .mt-heading h3 { margin: .12rem 0 0; font-size: 1.16rem; line-height: 1.5; }
+  .mt-eyebrow { font: .74rem/1.4 var(--font-ui); letter-spacing: .035em; color: var(--ink-2); }
+  .mt-evidence { flex-shrink: 0; color: var(--ink-2); font-size: .72rem; border: 1px solid var(--rule); border-radius: 3px; padding: .12rem .4rem; }
+  .mt-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .mt-models button { display: flex; flex-direction: column; text-align: left; gap: .1rem; padding: .58rem .8rem; border: 1px solid var(--rule); border-radius: 5px; min-height: 64px; }
+  .mt-models button strong { font-size: .92rem; }
+  .mt-models button span { font-size: .76rem; color: var(--ink-2); }
+  .mt-models button[aria-pressed="true"] { border-color: var(--mt-accent); background: var(--mt-wash); box-shadow: inset 0 -2px var(--mt-accent); }
+  .mt-experts { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; border: 0; padding: .6rem 0 0; margin: 0; }
+  .mt-experts legend { float: left; margin: .4rem .5rem 0 0; font-size: .78rem; color: var(--ink-2); }
+  .mt-experts button { padding: .28rem .6rem; font-size: .8rem; min-height: 36px; }
+  .mt-experts button[aria-pressed="true"] { border-color: var(--mt-accent); background: var(--mt-wash); color: var(--mt-accent); }
+  .mt-scope { margin: .65rem 0; color: var(--ink-2); font-size: .83rem; }
+  .mt-dimensions { display: grid; grid-template-columns: .7fr 1fr 1.8fr; gap: .65rem; padding: .55rem 0 .7rem; border-block: 1px solid var(--rule); margin: 0 0 1rem; }
+  .mt-dimensions dt { font-size: .72rem; color: var(--ink-2); }
+  .mt-dimensions dd { margin: .1rem 0 0; font: .85rem/1.4 var(--font-mono); font-variant-numeric: tabular-nums; }
+  .mt-explorer { display: grid; grid-template-columns: minmax(190px, .9fr) minmax(0, 1.55fr); gap: 1.1rem; align-items: start; }
+  .mt-building-column { min-width: 0; }
+  .mt-building-caption { display: flex; flex-direction: column; margin-bottom: .5rem; }
+  .mt-building-caption strong { font-size: .86rem; }
+  .mt-building-caption span { font-size: .73rem; color: var(--ink-2); }
+  .mt-building { position: relative; padding-inline: .45rem; }
+  .mt-edge { background: var(--paper-2); border: 1px solid var(--rule); padding: .55rem .55rem; }
+  .mt-roof { border-radius: 12px 12px 0 0; border-top: 3px solid var(--mt-accent); }
+  .mt-foundation { border-bottom: 4px double var(--ink-3); border-radius: 0 0 3px 3px; }
+  .mt-edge summary { display: flex; gap: .45rem; align-items: center; cursor: pointer; }
+  .mt-edge summary::after { content: '+'; margin-inline-start: auto; color: var(--mt-accent); font-size: 1rem; }
+  .mt-edge[open] summary::after { content: '−'; }
+  .mt-edge summary b { display: block; font-size: .82rem; }
+  .mt-edge summary small { display: block; font-size: .68rem; line-height: 1.4; }
+  .mt-edge-icon { color: var(--mt-accent); font-size: 1.1rem; }
+  .mt-edge ol { margin: .7rem 0 0; padding-inline-start: 1.2rem; font-size: .75rem; }
+  .mt-edge li { padding-block: .4rem; border-top: 1px dotted var(--rule); }
+  .mt-edge li p { margin: .15rem 0; color: var(--ink-2); font-size: .75rem; line-height: 1.65; overflow-wrap: anywhere; }
+  .mt-edge li a { font-size: .71rem; }
+  .mt-shaft { max-height: 35rem; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--ink-3) var(--paper-2); position: relative; border-inline: 2px solid var(--rule); background: var(--paper-3); }
+  .mt-direction { display: block; position: sticky; top: 0; z-index: 1; padding: .15rem .5rem; font-size: .67rem; text-align: right; background: var(--paper-2); color: var(--ink-2); border-bottom: 1px solid var(--rule); pointer-events: none; }
+  .mt-floors { list-style: none; margin: 0; padding: 0 .25rem; }
+  .mt-floors li { padding: 0; margin: 0; }
+  .mt-floor { display: grid; grid-template-columns: 1.55rem minmax(0, 1fr) .6rem; gap: .35rem; align-items: center; width: 100%; min-height: 49px; padding: .4rem .35rem; border: 0; border-bottom: 2px solid var(--paper-3); border-radius: 0; background: var(--paper-sheet); text-align: left; color: var(--ink); }
+  .mt-floor-number { align-self: start; padding-top: .12rem; font: .75rem/1.6 var(--font-mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .mt-floor-name { min-width: 0; }
+  .mt-floor-name b { display: block; font: 600 .76rem/1.4 var(--font-mono); }
+  .mt-floor-name code { display: block; padding: 0; margin: .14rem 0 0; background: transparent; color: var(--ink-2); font: .63rem/1.45 var(--font-mono); overflow-wrap: anywhere; }
+  .mt-floor-mark { opacity: 0; color: var(--mt-accent); }
+  .mt-floor[aria-pressed="true"] { background: var(--mt-wash); box-shadow: inset 3px 0 var(--mt-accent); }
+  .mt-floor[aria-pressed="true"] .mt-floor-number, .mt-floor[aria-pressed="true"] .mt-floor-name b { color: var(--mt-accent); }
+  .mt-floor[aria-pressed="true"] .mt-floor-mark { opacity: 1; }
+  .mt-floor:hover { background: var(--mt-wash); }
+  .mt-floor:focus-visible { outline: 2px solid var(--mt-accent); outline-offset: -3px; }
+  .mt-floor-help { font-size: .7rem; color: var(--ink-2); margin: .5rem .45rem 0; }
+  .mt-inspector { min-width: 0; border-top: 3px solid var(--mt-accent); padding-top: .6rem; }
+  .mt-inspector-head h4 { font-size: 1.08rem; line-height: 1.45; margin: .25rem 0 .4rem; }
+  .mt-floor-body { color: var(--ink-2); font-size: .82rem; margin: .3rem 0 .7rem; }
+  .mt-navigation { display: flex; align-items: end; gap: .28rem; flex-wrap: wrap; margin: .6rem 0 .8rem; }
+  .mt-navigation button { min-height: 36px; padding: .3rem .4rem; font-size: .76rem; flex: 1 1 auto; }
+  .mt-navigation label { display: flex; align-items: center; gap: .2rem; font: .74rem/1.5 var(--font-mono); }
+  .mt-navigation input { width: 3.2rem; min-height: 36px; padding: .25rem .2rem; font: .82rem/1.4 var(--font-mono); border: 1px solid var(--rule); border-radius: 3px; background: var(--paper-sheet); color: var(--ink); }
+  .mt-navigation button[type="submit"] { flex: 0 0 auto; }
+  .mt-navigation button:disabled { opacity: .4; cursor: default; }
+  .mt-boundary { margin: 0; }
+  .mt-boundary > div { display: grid; grid-template-columns: 4.3em minmax(0, 1fr); gap: .6rem; padding: .5rem 0; border-bottom: 1px dotted var(--rule); }
+  .mt-boundary dt { color: var(--mt-accent); font-size: .78rem; }
+  .mt-boundary dd { margin: 0; font-size: .82rem; overflow-wrap: anywhere; }
+  .mt-parameter { display: flex; flex-wrap: wrap; gap: .15rem .5rem; align-items: baseline; padding: .55rem 0 .65rem; }
+  .mt-parameter > span { font-size: .72rem; color: var(--ink-2); }
+  .mt-parameter code { font-size: .75rem; padding: .12rem .22rem; overflow-wrap: anywhere; background: var(--paper-2); }
+  .mt-parameter a { font-size: .7rem; }
+  .mt-operator-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem; padding: .4rem 0 .45rem; }
+  .mt-operator-heading strong { font-size: .83rem; }
+  .mt-operator-heading small { font-size: .7rem; }
+  .mt-operators :global(.mt-operator) { margin: 0; border-top: 1px solid var(--rule); }
+  .mt-operators :global(.mt-operator:last-child) { border-bottom: 1px solid var(--rule); }
+  .mt-operators :global(.mt-operator > summary) { display: flex; align-items: baseline; gap: .5rem; min-height: 42px; padding: .5rem .3rem; cursor: pointer; font-size: .82rem; }
+  .mt-operators :global(.mt-operator > summary::after) { content: '+'; margin-inline-start: auto; color: var(--mt-accent); }
+  .mt-operators :global(.mt-operator[open] > summary::after) { content: '−'; }
+  .mt-operators :global(.mt-operator > summary > span) { flex-shrink: 0; color: var(--ink-3); font: .71rem/1.5 var(--font-mono); }
+  .mt-operators :global(.mt-operator[open] > summary) { background: var(--mt-wash); color: var(--mt-accent); }
+  .mt-operators :global(.mt-operator-content) { padding: .55rem .6rem .75rem; background: var(--paper-sheet); }
+  .mt-operators :global(.mt-operator-content dl) { margin: 0; }
+  .mt-operators :global(.mt-operator-content dl > div) { display: grid; grid-template-columns: 2.1em minmax(0, 1fr); gap: .55rem; margin-bottom: .38rem; }
+  .mt-operators :global(.mt-operator-content dt) { font-size: .74rem; color: var(--mt-accent); }
+  .mt-operators :global(.mt-operator-content dd) { margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
+  .mt-operators :global(.mt-operator-content p) { margin: .6rem 0 .45rem; font-size: .82rem; color: var(--ink-2); }
+  .mt-operators :global(.mt-formula) { display: block; padding: .55rem .6rem; font: .76rem/1.7 var(--font-mono); background: var(--paper-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .mt-operators :global(.mt-operator-content a) { display: inline-block; font-size: .73rem; margin-top: .4rem; }
+  .mt-next { display: flex; gap: .6rem; align-items: start; margin-top: .8rem; padding: .6rem .7rem; background: var(--mt-wash); border-left: 2px solid var(--mt-accent); }
+  .mt-next > span { color: var(--mt-accent); font-size: 1.2rem; }
+  .mt-next p { margin: 0; font-size: .8rem; }
+  .mt-footer { margin: 1rem 0 0; padding-top: .7rem; border-top: 1px solid var(--rule); }
+  .mt-footer p { font-size: .77rem; color: var(--ink-2); margin: 0 0 .3rem; }
+  .mt-footer a { font-size: .75rem; }
+  .mt-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 640px) {
+    .mt-explorer { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .mt-shaft { max-height: 20rem; }
+    .mt-floor { grid-template-columns: 2rem minmax(0, 1fr) 1rem; min-height: 47px; }
+    .mt-floor-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .65rem; }
+    .mt-floor-name code { font-size: .7rem; }
+    .mt-floor-name b { min-width: 4.5rem; }
+    .mt-dimensions { gap: .35rem; }
+    .mt-dimensions dd { font-size: .77rem; }
+    .mt-navigation { gap: .4rem; }
+    .mt-navigation button, .mt-navigation input { min-height: 42px; }
+    .mt-inspector { scroll-margin-top: 4.5rem; }
+  }
+  @media (max-width: 380px) {
+    .mt-models button { padding: .5rem; }
+    .mt-models button strong { font-size: .83rem; }
+    .mt-dimensions { grid-template-columns: .7fr 1fr; }
+    .mt-dimensions > div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .6rem; }
+    .mt-heading h3 { font-size: 1.05rem; }
+    .mt-evidence { font-size: .66rem; }
+    .mt-boundary > div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+  }
+</style>

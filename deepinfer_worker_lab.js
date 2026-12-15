@@ -78,7 +78,7 @@ function chart(run,container){
  }
  graph.append(svg("text",{x:12,y:58},"CPU"));
  graph.append(svg("text",{x:12,y:98},"GPU"));
- const colors={CPU:["#277c9e","#66bfdc"],GPU:["#57549d","#a89cfa"]};
+ const colors={CPU:["#2f5d8c","#3f7355"],GPU:["#6b5b95","#b9782b"]};
  for(const e of run.events){
    const y=e.resource==="CPU"?37:77;
    const x=left+e.start/ticks*usable;
@@ -91,7 +91,7 @@ function chart(run,container){
    rect.addEventListener("click",show);
    rect.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();show();}});
    graph.append(rect);
-   if(w>47)graph.append(svg("text",{x:x+5,y:y+18,"pointer-events":"none",style:"font-size:10px;fill:white"},
+   if(w>47)graph.append(svg("text",{x:x+5,y:y+18,"pointer-events":"none",style:"font-size:10px;fill:var(--paper-sheet)"},
      e.stage.replace("launch_","↗").replace("correct_zos_metadata","correct").replace("post_","post ")));
  }
  container.replaceChildren(graph);

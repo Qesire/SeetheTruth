@@ -1,16 +1,65 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#091523"><title>SeetheTruth · Wan2.2 FFN 源码计算透视</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f2e6"><title>SeetheTruth · Wan2.2 FFN 源码计算透视</title>
+<link rel="stylesheet" href="seethetruth.css">
 <link rel="stylesheet" href="compute_microscope.css">
 <style>
-:root{color-scheme:dark;--bg:#071522;--panel:#102838;--line:#33576a;--text:#e7f5fb;--muted:#acc6d6;--mint:#73e2cd;--amber:#e5c492;--soft:#152f42}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 60% -8%,#214e61,#071522 58%);color:var(--text);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}a{color:#a6eaf2;text-decoration:none}a:hover{text-decoration:underline}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.brand{letter-spacing:.14em;font-weight:850;font-size:16px}nav{display:flex;gap:14px;flex-wrap:wrap}main{max-width:1610px;margin:auto;padding:22px 18px 55px}
-.eyebrow{color:var(--mint);letter-spacing:.12em;font:700 11px ui-monospace,monospace}h1{font-size:clamp(27px,4.3vw,39px);line-height:1.22;margin:6px 0 10px}h2{font-size:21px;line-height:1.35;margin:4px 0 12px}h3{font-size:15px;margin:9px 0}.muted{color:var(--muted)}.lede{max-width:1150px}.panel{border:1px solid var(--line);background:#102839ed;border-radius:14px;padding:17px;min-width:0}.layout{display:grid;grid-template-columns:250px minmax(380px,1fr) 325px;align-items:start;gap:13px;margin:17px 0}.left,.right{position:sticky;top:10px}.step-buttons{display:grid;gap:7px}.step{display:flex;align-items:center;gap:9px;min-height:45px;border:1px solid #36596d;background:#0c283a;color:var(--text);padding:9px;text-align:left;border-radius:10px;width:100%}.step[aria-current=step]{background:#245360;border-color:var(--mint)}.step .idx{color:var(--mint);font:12px ui-monospace,monospace;min-width:18px}.step .meta{font:10px ui-monospace,monospace;color:#a8c4d1}.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.field{display:grid;gap:4px;min-width:0;color:var(--muted);font-size:12px}.field input{width:100%;border:1px solid #527386;border-radius:8px;color:white;background:#071c2b;padding:8px;min-height:42px}
-.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.btn{border:1px solid #527588;border-radius:9px;padding:9px 12px;color:white;background:#194459;min-height:42px}.primary{border-color:#85e0d0;background:#1d7474;font-weight:700}.stat-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}.stat{background:#0c2032;border:1px solid #345367;border-radius:8px;padding:9px;overflow:hidden}.stat label{display:block;font-size:10px;color:#9dc3cb}.stat strong{display:block;white-space:normal;overflow-wrap:anywhere;font:700 13px ui-monospace,monospace;color:#caf5e7}
-.line{border-top:1px solid #2c4d5f;margin:14px 0}.diagram{display:flex;align-items:stretch;gap:7px;overflow-x:auto;padding:3px 1px 9px}.flow-node{min-width:115px;max-width:154px;flex:0 0 auto;border:1px solid #46687d;border-radius:8px;padding:8px 10px;background:#0d2c3d}.flow-node b{display:block;font-size:11px}.flow-node small{color:#a8ced5;display:block;font:10px ui-monospace,monospace}.flow-node.active{background:#1b5960;border:1px solid var(--mint)}.arrow{display:flex;align-items:center;font-size:17px;color:#8eb4bf}
-.mat{display:grid;gap:3px;margin:9px 0 13px;overflow-x:auto;max-width:100%}.mat button{border:1px solid #365c70;border-radius:5px;color:#e6f8fe;font:10px ui-monospace,monospace;min-height:31px;min-width:0;padding:3px;text-align:center}.mat button.selected{outline:2px solid #ffe0a1;outline-offset:0}.mat button:hover{border-color:var(--mint)}
-.mat-label{font:11px ui-monospace,monospace;color:#9cdbd8;margin:7px 0 0}.extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.micro-matrix .mat button{min-height:25px;font-size:9px}.code{font:12px/1.7 ui-monospace,monospace;color:#d5f6ec;white-space:pre-wrap;overflow-wrap:anywhere;background:#09202f;border:1px solid #30566a;border-radius:9px;padding:11px}.dot{width:100%;border-collapse:collapse;font:11px ui-monospace,monospace}.dot th,.dot td{padding:5px;border-bottom:1px solid #2d4d5b;text-align:right}.dot th:first-child,.dot td:first-child{text-align:left}.dot tr:last-child{color:var(--mint)}.truth{border-left:3px solid #8fe6ce;padding:8px 12px;background:#0b2b36;margin:13px 0}.warning{border-left:3px solid #e6b87b;padding:7px 11px;background:#302a2d;margin-top:12px}.dep{display:flex;gap:9px;align-items:center;border:1px solid #2d5362;background:#0a2736;padding:8px 10px;border-radius:8px;margin:6px 0;font-size:11px;color:#b4d9e0}.dep b{color:#c9f0e5;min-width:118px}.dep.current{border-color:#6adbc5;background:#1b464b}.pill{display:inline-block;padding:4px 10px;border:1px solid #3d8075;border-radius:99px;color:#8fe4d1;font:10px ui-monospace,monospace}
-#numerics{font:12px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#ddf4e8}.foot a{overflow-wrap:anywhere}.tiny{font-size:12px}.numbers{font-variant-numeric:tabular-nums}
-@media(max-width:1180px){.layout{grid-template-columns:230px minmax(330px,1fr)}.right{grid-column:2;position:static}}@media(max-width:760px){main{padding:16px 11px 34px}.layout{display:flex;flex-direction:column}.panel,.left,.right{position:static;width:100%}.step-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}.step{font-size:11px}.controls{grid-template-columns:repeat(3,minmax(0,1fr))}.stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.flow-node{min-width:95px}}
+/* 本页独有：Wan FFN 三栏书页骨架、算子步骤、张量热力格与源码批注栏；其余组件来自 seethetruth.css 与 compute_microscope.css */
+main{max-width:1610px;margin:auto;padding:22px 18px 55px;overflow:visible}
+header nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.layout{grid-template-columns:250px minmax(380px,1fr) 325px;align-items:start;gap:var(--gap);margin:17px 0;min-height:0}
+.layout > section.panel{background:var(--paper-sheet);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+.left,.right{position:sticky;top:96px;background:var(--paper-2)}
+.lede{max-width:1150px}
+.stat-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.stat-strip .stat{padding:9px 11px}
+.stat label{display:block;font:600 10px/1.4 var(--font-ui);letter-spacing:.06em;color:var(--ink-2)}
+.stat strong{display:block;white-space:normal;overflow-wrap:anywhere;font:700 13px/1.5 var(--font-mono);color:var(--ink)}
+.step-buttons{display:grid;gap:7px}
+.step{display:flex;align-items:center;gap:9px;min-height:45px;width:100%;padding:9px;text-align:left}
+.step .idx{color:var(--pen-red);font:12px/1.4 var(--font-mono);min-width:18px}
+.step .meta{font:10px/1.4 var(--font-mono);color:var(--ink-2)}
+.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.field{display:grid;gap:4px;min-width:0;font:600 12px/1.4 var(--font-ui);color:var(--ink-2)}
+.field input{width:100%;min-height:42px;font-family:var(--font-mono)}
+.line{border-top:1.5px dashed var(--rule);margin:14px 0}
+.diagram{display:flex;align-items:stretch;gap:7px;overflow-x:auto;padding:3px 1px 9px}
+.flow-node{min-width:115px;max-width:154px;flex:0 0 auto;text-align:left}
+.flow-node b{display:block;font-size:11px}
+.flow-node small{display:block;font:10px/1.4 var(--font-mono);color:var(--ink-2)}
+.arrow{display:flex;align-items:center;font-size:17px;color:var(--pen-red)}
+.mat{display:grid;gap:3px;margin:9px 0 13px;overflow-x:auto;max-width:100%}
+.mat button{min-height:31px;min-width:0;padding:3px;text-align:center;border-radius:5px;font:10px/1.25 var(--font-mono)}
+.mat button.selected{outline:2px solid var(--pen-red);outline-offset:0}
+.mat-label{margin:7px 0 0;font:11px/1.5 var(--font-mono);color:var(--pen-blue)}
+.extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.micro-matrix .mat button{min-height:25px;font-size:9px}
+.code{font:12px/1.7 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.dot{display:table;width:100%;height:auto;border-radius:0;background:none;border-collapse:collapse;font:11px/1.5 var(--font-mono)}
+.dot th,.dot td{padding:5px;text-align:right;border-bottom:1px solid var(--rule)}
+.dot th:first-child,.dot td:first-child{text-align:left}
+.dot tr:last-child{color:var(--pen-green);font-weight:700}
+.truth{margin:13px 0;padding:8px 12px;background:var(--highlight-green);border:1.5px solid var(--pen-green);border-inline-start-width:4px;border-radius:var(--radius-soft)}
+.warning{margin-top:12px;padding:7px 11px;background:var(--highlight-red);border:1.5px solid var(--pen-amber);border-inline-start-width:4px;border-radius:var(--radius-soft)}
+.dep{display:flex;gap:9px;align-items:center;margin:6px 0;padding:8px 10px;background:var(--paper-sheet);border:1.5px solid var(--rule);border-radius:var(--radius-sketch-sm);font-size:11px;color:var(--ink-2)}
+.dep b{min-width:118px;color:var(--ink)}
+.dep.current{background:var(--highlight);border-color:var(--pen-red)}
+.pill{font:10px/1.4 var(--font-mono)}
+#numerics{font:12px/1.7 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.foot a{overflow-wrap:anywhere}
+.numbers{font-variant-numeric:tabular-nums}
+@media(max-width:1180px){.layout{grid-template-columns:230px minmax(330px,1fr)}.right{grid-column:2;position:static}}
+@media(max-width:760px){main{padding:16px 11px 34px}.layout{display:flex;flex-direction:column}.panel,.left,.right{position:static;width:100%}.step-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}.step{font-size:11px}.controls{grid-template-columns:repeat(3,minmax(0,1fr))}.stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.flow-node{min-width:95px}}
+/* 共享观测面板由 unified_observation_ui.js 挂载并写入内联深色样式，此处覆盖为纸墨 */
+#unifiedObservationPanel{max-width:1180px;margin:20px auto 36px;padding:18px;background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-lg)!important;box-shadow:var(--shadow-lift);font:13px/1.7 var(--font-ui)!important}
+#unifiedObservationPanel h2{margin:0 0 8px;font:700 17px/1.4 var(--font-book);color:var(--ink)}
+#unifiedObservationPanel p{font-size:12px;color:var(--ink-2)}
+#unifiedObservationPanel label{font:600 12px/1.4 var(--font-ui);color:var(--ink-2)}
+#unifiedObservationPanel button{background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important;font:600 12px/1.4 var(--font-ui)!important;padding:8px 12px!important;min-height:36px}
+#unifiedObservationPanel button:hover:not(:disabled){background:var(--highlight-blue)!important;border-color:var(--pen-blue)!important}
+#unifiedObservationPanel button:disabled{opacity:.45;cursor:not-allowed}
+#unifiedObservationPanel select,#unifiedObservationPanel input[type=number]{background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important;font:12px/1.4 var(--font-ui)!important;padding:7px 9px!important}
+#unifiedObservationPanel input[type=file]{display:inline-block;max-width:240px;color:var(--ink-2)!important;font-size:12px}
+#unifiedObservationPanel a{color:var(--pen-blue)!important}
+#unifiedObservationPanel pre{background:var(--paper-2);color:var(--ink);border:1.5px solid var(--rule)!important;border-radius:var(--radius-soft);font:12px/1.6 var(--font-mono);padding:12px!important;max-height:440px;overflow:auto;white-space:pre-wrap;word-break:break-word}
 </style></head><body>
 <header><div><div class="brand">SEETHE TRUTH</div><div class="eyebrow">SOURCE → TENSOR → OPERATOR → DOT PRODUCT</div></div><nav><a href="teaching.html">课程中心</a><a href="learn.html?edition=teaching">自由积木</a><a href="engineering_journey.html">工程流程</a><a href="engineering_pipeline.html">训练状态机</a></nav></header>
 <main><div class="eyebrow">SOURCE-PINNED · Wan2.2 I2V A14B · FFN COMPUTE MICROSCOPE</div>
@@ -34,7 +83,7 @@ header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;justif
 <label class="field">Shift 系数<input id="shift" type="number" min="-2" max="2" step=".25" value="1"></label>
 </div><div class="row"><button class="btn primary" id="recompute">重新计算整条计算流</button><button class="btn" id="zeroGate">反事实：e5=0</button><button class="btn" id="reset">重置参数</button></div>
 <p class="tiny muted" id="stateLabel">—</p><div class="line"></div>
-<div class="eyebrow">即时可解释张量 · 点击任意格子查看坐标</div><p class="tiny muted">热力图：青绿色表示正值、暖红色表示负值，颜色深浅反映该张量内部的绝对值相对大小；不表示注意力概率或时间开销。</p><div id="mainLabel" class="mat-label"></div><div class="mat" id="mainMatrix" role="group" aria-label="当前步骤二维数值张量"></div><div class="extra" id="extraMatrices"></div>
+<div class="eyebrow">即时可解释张量 · 点击任意格子查看坐标</div><p class="tiny muted">热力图：绿色表示正值、暖红色表示负值，颜色深浅反映该张量内部的绝对值相对大小；不表示注意力概率或时间开销。</p><div id="mainLabel" class="mat-label"></div><div class="mat" id="mainMatrix" role="group" aria-label="当前步骤二维数值张量"></div><div class="extra" id="extraMatrices"></div>
 <div class="line"></div><div class="eyebrow">选定坐标的数学拆解</div><p id="selected" class="muted"></p><div id="dotBreakdown"></div><div class="line"></div><div class="eyebrow">CHANNEL IMPACT / HIDDEN ABLATION</div><h3>一个 hidden channel 如何影响所有输出通道？</h3><p class="tiny muted">将所选 hidden 激活在 W2 之前单独设为 0，保持其余激活与权重不变。这是数学反事实，不代表已实现硬件稀疏加速或真实 Wan 质量变化。</p><div class="row"><label class="field" style="max-width:190px">被删除的 hidden 通道 H 索引<input id="ablateChannel" type="number" min="0" value="0"></label><label class="field" style="max-width:190px">Token 索引<input id="ablateToken" type="number" min="0" value="0"></label><button class="btn" id="ablate">检验该通道影响 →</button></div><div id="ablationPanel" aria-live="polite"></div>
 <div class="line"></div><div class="eyebrow">通用计算透视组件 · 与全部积木工作台共用</div><p class="tiny muted">下方与自由搭建工作台使用相同的数据契约、逐算子浏览器和乘加检查；本页仍保留 Wan 特有的 Gate 干预实验。</p><div id="wanSharedMicroscope" class="cmp-surface"></div><div class="line"></div><div class="eyebrow">数值算术自检</div><div id="numerics" aria-live="polite"></div>
 </section>

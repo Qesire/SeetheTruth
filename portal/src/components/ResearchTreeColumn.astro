@@ -1,0 +1,97 @@
+---
+import ResearchTreeNode from './ResearchTreeNode.astro';
+import { byId, catalog } from '../lib/catalog.js';
+
+const { entry, researchHref, primaryFiles = new Set() } = Astro.props;
+
+const relationsFor = (portalId) => {
+  if (!portalId) return [];
+  return catalog.relations
+    .filter((edge) => edge.from === portalId || edge.to === portalId)
+    .map((edge) => ({
+      type: edge.type,
+      reason: edge.reason,
+      direction: edge.from === portalId ? 'out' : 'in',
+      item: byId.get(edge.from === portalId ? edge.to : edge.from),
+    }))
+    .filter((edge) => edge.item);
+};
+
+const firstStage = new Map();
+entry.stages.forEach((stage, index) => {
+  stage.nodes.forEach((node) => {
+    if (!firstStage.has(node.file)) firstStage.set(node.file, { index, title: stage.title });
+  });
+});
+const stageRelations = (node) => (primaryFiles.has(node.file) ? relationsFor(node.portal) : []);
+const lectureCount = new Set([
+  ...entry.stages.flatMap((stage) => stage.nodes.map((node) => node.file)),
+  ...entry.extra.map((node) => node.file),
+]).size;
+---
+<section class:list={['rt-bubble', 'rt-b-group', `rt-b-${entry.id}`]} id={`rt-${entry.id}`} data-rt-bubble>
+  <div class="rt-b-tag">
+    <strong class="rt-b-name">{entry.title}</strong>
+    <span class="rt-b-count rt-lv-mid">{entry.stages.length} 个阶段 · {lectureCount} 份讲义</span>
+    <span class="rt-b-extra rt-lv-near">{entry.summary}</span>
+  </div>
+
+  <div class="rt-b-kids">
+    {entry.stages.map((stage, stageIndex) => (
+      <div class="rt-bubble rt-b-stage" data-rt-bubble>
+        <div class="rt-b-tag">
+          <span class="rt-b-order">{stage.order}</span>
+          <strong class="rt-b-name rt-lv-mid">{stage.title}</strong>
+          {stage.detail && <span class="rt-b-extra rt-lv-near">{stage.detail}</span>}
+        </div>
+        {(stage.research.length > 0 || stage.researchNote) && (
+          <div class="rt-b-cap rt-lv-near">
+            <span class="rt-cap-label">派生研究枝</span>
+            {stage.research.map((id) => <a href={researchHref} target="_blank" rel="noreferrer">{id}</a>)}
+            {stage.researchNote && <span>{stage.researchNote}</span>}
+          </div>
+        )}
+        <div class="rt-b-kids">
+          {stage.nodes.map((node) => (
+            firstStage.get(node.file).index === stageIndex
+              ? <ResearchTreeNode node={node} tone={entry.id} relations={stageRelations(node)} />
+              : <ResearchTreeNode node={node} tone={entry.id} ref={firstStage.get(node.file).title} />
+          ))}
+        </div>
+      </div>
+    ))}
+
+    {entry.extra.length > 0 && (
+      <div class="rt-bubble rt-b-stage" data-rt-bubble>
+        <div class="rt-b-tag">
+          <span class="rt-b-order">附</span>
+          <strong class="rt-b-name rt-lv-mid">未归入阶段的讲义与附录</strong>
+        </div>
+        <div class="rt-b-kids">
+          {entry.extra.map((node) => (
+            <ResearchTreeNode node={node} tone={entry.id} relations={stageRelations(node)} />
+          ))}
+        </div>
+      </div>
+    )}
+
+    {entry.research.length > 0 && (
+      <div class="rt-bubble rt-b-leaf rt-b-stage" data-rt-bubble>
+        <div class="rt-b-tag">
+          <span class="rt-b-order">机</span>
+          <strong class="rt-b-name rt-lv-mid">因果机会（按作用位点）</strong>
+        </div>
+        <div class="rt-b-body">
+          <ul class="rt-opps rt-lv-near">
+            {entry.research.map((item) => (
+              <li>
+                <span class="rt-oid">{item.id}</span><b>{item.title}</b>
+                <small>{item.detail}</small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    )}
+  </div>
+</section>

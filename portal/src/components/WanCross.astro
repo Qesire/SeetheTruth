@@ -1,0 +1,73 @@
+---
+import {portalPath} from '../lib/catalog.js';
+import '../styles/wan-attention.css';
+import '../styles/wan-cross.css';
+const fields = [
+  ['i','观察 i',8,0], ['j','改视频 j',8,2], ['token','文本 a',4,1], ['d','通道 d',6,2]
+];
+---
+<wan-cross data-runtime={portalPath('runtime/micro-graph.js')}>
+  <p data-status role="status">正在复跑两份完整的计算图…</p>
+  <div class="xc-controls" data-ready hidden>
+    <label>改动来源<select data-field="mode">
+      <option value="video">视频通道 0</option>
+      <option value="row">视频整行</option>
+      <option value="text">文本通道 0</option>
+      <option value="both">视频与文本</option>
+    </select></label>
+    <label>加上<select data-field="amount">
+      <option value="2">+2</option><option value="1">+1</option>
+      <option value="0">0</option><option value="-2">−2</option>
+    </select></label>
+    {fields.map(([id,label,n,init])=><label>{label}<select data-field={id}>
+      {Array.from({length:Number(n)},(_,k)=><option selected={k===init}>{k}</option>)}
+    </select></label>)}
+    <button type="button" data-reset>复位</button>
+  </div>
+  <div class="xc-live" data-ready hidden>
+    <div class="xc-result" data-out="overview" aria-live="polite"></div>
+    <nav aria-label="交叉注意力实验">
+      <a href="#g15">入口</a><a href="#ask">查询</a><a href="#table">文本</a><a href="#share">分配</a>
+      <a href="#writeback">写回</a><a href="#reuse">复用</a><a href="#risk">误差</a><a href="#padding">填充</a>
+    </nav>
+  </div>
+  <slot />
+  <details class="course" data-inspect>
+    <summary>复查 89 个节点中的任一张量</summary>
+    <div class="wa-pane">
+      <div class="wa-options">
+        <label>计算节点<select data-node-id></select></label>
+        <label>显示<select data-tensor-mode>
+          <option value="delta">新值减原值</option>
+          <option value="before">原值</option>
+          <option value="after">新值</option>
+        </select></label>
+      </div>
+      <div data-tensor></div>
+      <p>视频输出在 after_cross。target 和 loss 是教学图的检验节点。</p>
+    </div>
+  </details>
+  <div class="wa-end">
+    <button type="button" data-edit disabled>在工作台打开当前计算图</button>
+    <span data-transfer role="status"></span>
+  </div>
+</wan-cross>
+<script>
+  import { mountCross } from '../lib/wan-cross-ui.js';
+  class WanCross extends HTMLElement {
+    async connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const {signal} = this.events;
+      try {
+        const runtime = await import(/* @vite-ignore */ this.dataset.runtime);
+        if (!signal.aborted) mountCross(this,runtime,signal);
+      } catch (error) {
+        if (!signal.aborted) this.querySelector('[data-status]').textContent='实验加载失败，请刷新页面。';
+        console.error(error);
+      }
+    }
+    disconnectedCallback() { this.events?.abort(); }
+  }
+  customElements.define('wan-cross',WanCross);
+</script>

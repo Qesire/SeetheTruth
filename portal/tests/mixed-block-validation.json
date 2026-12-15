@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-15",
+  "kind": "compiled HTML evidence fidelity; no browser interaction",
+  "build_passed": true,
+  "cases_checked": [
+    "mixed-wins",
+    "pure-wins"
+  ],
+  "phase_mean_matches_oracle": true,
+  "initial_accessibility_attributes_checked": true,
+  "all_passed": true,
+  "browser_interaction_performed": false,
+  "oracle_sha256": "c21fbebfd7b5df2e4f73c82c35045ccb2e622506755b8b77cef10f47706bc39a",
+  "source_hashes": {
+    "src/components/MixedBlockWitness.astro": "a6dc3a2fbb9ca1eb10d3cb40a2cfdb295d60d1e5ff0d6ba1440e0bca6f1ee196",
+    "src/notes/h3-receiver-lookahead.mdx": "611635dba5169305eb928379d09af4453c788d901447112890172fca48e36ae3",
+    "scripts/build-research-tree.cjs": "bf0d13d47e10b1383366362221bccc0badbb53766294f6443626bed44269d340",
+    "knowledge/research-tree.json": "fa74a6617d576af1b5145f68e1a04be9dffe555c39199abdd14811687ca400b9"
+  }
+}

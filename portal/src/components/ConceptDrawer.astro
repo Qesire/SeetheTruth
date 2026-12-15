@@ -1,0 +1,62 @@
+---
+import { byId, itemPath } from '../lib/catalog.js';
+import ConceptExperiment from './ConceptExperiment.astro';
+import { conceptExperiments } from '../lib/concept-experiments.js';
+
+const { id, instance = 'main' } = Astro.props;
+const item = byId.get(id);
+const titleId = 'drawer-title-' + item.slug + '-' + instance;
+---
+<concept-drawer data-concept={item.id}>
+  <button type="button" class="text-button" data-open aria-haspopup="dialog">{item.title}</button>
+  <dialog class="concept-drawer" aria-labelledby={titleId}>
+    <form method="dialog"><button type="submit" autofocus>关闭</button></form>
+    <h2 id={titleId}>{item.title}</h2>
+    {item.principle && <p class="concept-principle">{item.principle}</p>}
+    {item.analogy && <p class="concept-analogy">{item.analogy}</p>}
+    <p>{item.definition}</p>
+    {!conceptExperiments[id] && <p>{item.focus}</p>}
+    <ConceptExperiment id={item.id} />
+    <div class="drawer-actions">
+      <label><input type="checkbox" data-mastered /> 标记已掌握</label>
+      <a href={itemPath(item)}>查看概念页</a>
+    </div>
+    <p data-storage role="status"></p>
+  </dialog>
+</concept-drawer>
+
+<script>
+  import { onReadingChange, readingState, recordConcept } from '../lib/reading-state.js';
+
+  class ConceptDrawer extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const { signal } = this.events;
+      const trigger = this.querySelector('button[data-open]');
+      const dialog = this.querySelector('dialog');
+      const checkbox = this.querySelector('[data-mastered]');
+      const storage = this.querySelector('[data-storage]');
+      const id = this.dataset.concept;
+
+      const refresh = () => { checkbox.checked = readingState().concepts[id] === 'mastered'; };
+      const save = mastered => {
+        storage.textContent = recordConcept(id, mastered) ? '' : '浏览器无法保存阅读记录。';
+      };
+      trigger.addEventListener('click', () => {
+        save();
+        refresh();
+        dialog.showModal();
+      }, { signal });
+      checkbox.addEventListener('change', () => save(checkbox.checked), { signal });
+      dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }), { signal });
+      onReadingChange(refresh, signal);
+      refresh();
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+  customElements.define('concept-drawer', ConceptDrawer);
+</script>

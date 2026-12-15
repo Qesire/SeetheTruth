@@ -73,10 +73,10 @@ function updateMetrics(){
  const dt=document.createElement('dt');dt.textContent=label;const dd=document.createElement('dd');dd.textContent=String(value);m.append(dt,dd);return m;}));
  const rates=Array.from({length:24},(_,i)=>P.scheduledLr(s.config||P.defaults,i+1)),maximum=Math.max(...rates);
  $('schedule').replaceChildren(...rates.map((lr,i)=>{const bar=document.createElement('span');bar.style.height=Math.max(3,Math.round(lr/maximum*92))+'px';
- bar.style.background=i<(d?.modelStep||0)?'#e8c689':'#3bafa5';bar.title='optimizer step '+(i+1)+' · lr='+lr.toFixed(7);return bar;}));
+ bar.style.background=i<(d?.modelStep||0)?'#b9782b':'#3f7355';bar.title='optimizer step '+(i+1)+' · lr='+lr.toFixed(7);return bar;}));
  const weights=p?.checkpoint().model.weights||Array(64).fill(0),scale=Math.max(...weights.map(Math.abs),0.000001);
  $('weights').replaceChildren(...weights.map(x=>{const box=document.createElement('span');const v=Math.min(0.9,Math.abs(x)/scale*0.9);
- box.style.background=x>=0?'rgba(102,230,193,'+(0.12+v)+')':'rgba(236,159,112,'+(0.12+v)+')';
+ box.style.background=x>=0?'rgba(47,93,140,'+(0.12+v)+')':'rgba(179,64,47,'+(0.12+v)+')';
  box.title=x.toFixed(7);return box;}));
 }
 function render(){

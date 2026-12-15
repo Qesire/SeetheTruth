@@ -1,18 +1,20 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SeetheTruth · Architecture Trade-off Lab</title>
+<link rel="stylesheet" href="seethetruth.css">
 <style>
-:root{color-scheme:dark;font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;background:#08111e;color:#e5f5ff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 55% 0%,#143b55,#08111e 65%);min-height:100vh}
-header,main{max-width:1140px;margin:auto;padding:26px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-a{color:#82e4ec}h1{font-size:clamp(26px,4vw,40px);margin:4px 0}h2{margin-top:0}
-small,.muted{color:#a0becd}main{padding-top:0}.panel{background:#102538;border:1px solid #31556c;border-radius:16px;padding:20px;margin:18px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.field{display:grid;gap:7px;font-size:13px}
-input{width:100%;background:#071826;border:1px solid #527387;border-radius:8px;color:#f1fcff;padding:11px}
+/* 本页独有：三段成本模型的输入栅格、指标卡与书页；其余来自 seethetruth.css */
+main{max-width:1140px;margin:18px auto 0;padding:clamp(16px,2.2vw,30px);background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+header small{display:block;font:700 11px/1.5 var(--font-hand);letter-spacing:.14em;color:var(--pen-red)}
+nav{display:flex;gap:12px;flex-wrap:wrap}
+.panel{margin:18px 0}
+.grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+.field{display:grid;gap:7px;font:13px/1.5 var(--font-ui);color:var(--ink-2)}
+.field input{width:100%}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px}
-.metric{padding:14px;background:#071c2c;border-radius:10px;border:1px solid #31566b}.metric strong{display:block;color:#70e5d5;font-size:22px;overflow-wrap:anywhere}
-.note{color:#b4ccdc;line-height:1.7}code{color:#e1c3f5}
-.error{color:#ffc3aa}nav{display:flex;gap:12px;flex-wrap:wrap}
+.metric{padding:14px;background:var(--paper-2);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm)}
+.metric small{color:var(--ink-2);font:600 11px/1.4 var(--font-ui)}
+.metric strong{display:block;margin-top:2px;color:var(--pen-blue);font:700 22px/1.25 var(--font-book);overflow-wrap:anywhere}
 </style></head><body>
 <header><div><small>MODEL ATLAS / EXPERIMENTS / COST MODELS</small><h1>Architecture Trade-off Lab</h1><div class="muted">手动改参数，直接计算设计取舍，而不是把论文结论当作真实测速。</div></div>
 <nav><a href="learn.html">学习工作台</a><a href="index.html">模型图谱</a></nav></header>

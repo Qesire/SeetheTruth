@@ -1,0 +1,353 @@
+## 从原始 Q/K/V 追到实际写回
+
+本页接在[H3 执行与机制总图](../#h3-flow-lab)之后。原编码、position IDs 和模态角色先固定，讨论才进入块选择。阅读时依次问：评分摘要选择了哪些原 token？选中区域怎样归约？误差经输出投影和 FFN 后，如何改变另一模态的响应？前半页记录已有方法与 H3 实验，后半页保留待验证的构造。
+
+<div class="research-comparison" role="region" aria-label="执行位置对照" tabIndex="0">
+
+| 执行位置 | 需要观测的量 | 本页对应问题 |
+| --- | --- | --- |
+| RoPE 后的候选评分 | 真实块质量、摘要排序、漏选块 | 均值与尖峰、原坐标与块坐标 |
+| 稀疏内核 | 原始逐 token logits、实际边集和 tile 数 | 路由粒度与执行粒度 |
+| 联合归约 | 各模态 $Z_m,U_m$、共同分母 | 跨模态边保留后的份额变化 |
+| 输出写回与后续层 | 有向响应、门控后的改变量 | 当前输出稳定与功能稳定 |
+| 采样循环 | 事件覆盖、音画同步、总时间 | 连续媒体时间与跨步误差 |
+
+</div>
+
+## 块稀疏怎样执行，粗到细又发生在哪里？
+
+设你负责一小组视频 Query。把注意力矩阵想成一张取货表，行是一组待处理的 Query，列是一箱 Key。先给这一组 Query 写一份「可读的箱号」，例如 $[0,2]$。GPU 依次装载第 0 和第 2 块的 K/V。对两箱保留逐 token 的点积，并用同一份在线 Softmax 状态继续归约。第 1 块没有进入加载与乘法循环。若把全部 K/V 搬来、算完点积之后才填掩码，得到的数值可与稀疏参考一致，先前的搬运和点积开销已经发生。[VSA §2.2–2.4](https://arxiv.org/html/2505.13389v2#S2.SS2) · [SeerAttention 的稀疏内核](https://arxiv.org/html/2410.13276v2#S3.SS2)
+
+「粗到细」说的是一次注意力内部如何得到这份名单。**粗阶段**先用少量代表向量给候选块打分。VSA 可从一个 $4\times4\times4$ 时空块的 64 个 token 得到 Q、K、V 的均值。每个 Query 块在代表之间选 Top-K，得到整数块号。**细阶段**读取这些块的原始 K/V，恢复到逐 token 的分数。保留范围内的注意力可以精确计算，删去哪些块仍是对原始全注意力的近似。VSA 的粗输出还经门控加到最终结果，保留一份压缩的全局上下文。[VSA §2.2](https://arxiv.org/html/2505.13389v2#S2.SS2)
+
+StripeAttn 给 H3 的视频 Query 固定保留文本与音频，再把邻近帧、同空间条带及内容路由选中的视频区放进名单。路由只在视频 Key 中找候选。各模态 Query 对视频 K 的块均值分别打分，所得分布在模态内汇总后再合成。补选的视频区在同一 GPU rank 上共享。执行时每条 Query 条带有自己的页表，每页可指向一个原始 K/V token。路由块和读取页因此可以有不同的大小。[StripeAttn §3.2–3.4](https://arxiv.org/html/2612.12344v1#S3.SS2)
+
+论文在同一稀疏掩码下还比较了两条执行路径。先把散落的 K/V 逐条复制到连续缓冲区，反而比稠密执行更慢。按页表读取原位置才在该组测试中取得加速。[StripeAttn 附录 A.3](https://arxiv.org/html/2612.12344v1#A1.SS3)
+
+## 模态纯净块由什么决定？
+
+先看每个 token 的来源标签。若给一块去掉 padding 后，所有有效 token 都标为视频，它就是视频纯净块。这里的「纯净」只说来源。视频 token 经联合注意力之后仍可能携带音频信息。参考图片与生成视频也可能同属视觉模态，但条件角色不同，所以采样时还得检查另一份角色或写回索引。[H3 的行索引、模态标签与输出头](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L613-L707)
+
+假设把 3 个文本、5 个音频和 6 个视频 token 串起来，然后从头每 4 个切一块。
+
+<div class="research-comparison" role="region" aria-label="物理块对照" tabIndex="0">
+
+| 物理块 | 有效内容 | 边界 |
+| --- | --- | --- |
+| 0 | 3 个文本与 1 个音频 token | 混合来源 |
+| 1 | 4 个音频 token | 音频来源相同 |
+| 2 | 4 个视频 token | 视频来源相同 |
+| 3 | 2 个视频 token 与 2 个 padding | 需要有效性掩码 |
+
+</div>
+
+首块是混合块，尽管三种输入原先各自连续。要让所有块纯净，可按模态各自切块，在末尾加 padding，再拼块。也可分别登记三段在同一缓冲区里的行范围，执行时用页索引间接读取。需要重排时，让坐标、角色、掩码和输出行索引随 token 一起搬。若一个混合块里有必须保留的音频行，而内核只支持整块开关，就应保住整块或重新分组。已有越界或 padding 掩码的内核可以选择在边界块内再做掩码。
+
+H3 还有一个实际的边界情形。有关键帧的提示前缀里，经过同一个条件编码器的图像相关行可带视频 tag。所以名为 `text_indices` 的投影地址列表，也不能单独用来判定文本纯块。判定前先查你的规则按来源 tag、投影路径还是条件角色工作。[H3 关键帧标签](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py#L274-L300) · [打包标签](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L361-L374)
+
+在 StripeAttn 中，粗路由先取视频段，再按帧顺序每 64 个 token 切一块。论文的每帧有 1008 个视频 token。第 16 块从视频段的零基下标 960 开始，包含前一帧的 48 个 token 和下一帧的 16 个。它依然是视频纯块。若任务还要求每块只覆盖同一帧，就必须额外在帧边界切开。[StripeAttn 附录 A.1–A.2](https://arxiv.org/html/2612.12344v1#A1)
+
+固定版本的 SGLang VSA-H3 按调用者提供的前缀段生成 tile。调用处把整个立体声音频作为一段，因此 tile 可以跨左右声道；条件前缀内部也可能含不同来源 tag。分段纯度必须说明依据的是哪份元数据。普通 VSA-H3 的视频逻辑块为 $4\times4\times4$，FastH3Omni 的 $4\times4\times8$ 逻辑块再分成两个 64 行 tile。[段长度的调用处](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/minimax_h3/stages/denoising.py#L1334-L1408) · [后端分块](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py#L26-L108)
+
+前述压缩分支来自 VSA 的方法设计，具体 H3 路径是否加入粗输出还要检查门控参数。SGLang 为基础 H3 使用零压缩门控，训练过的 FastH3 路径可以使用其学习到的门控。描述工程基线时应同时登记模型权重与后端配置。[VSA-H3 的执行与压缩门控](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py)
+
+## H3、FLUX 和 Wan 的序列怎样交互？
+
+比较需要先指定版本。下表使用 MiniMax-H3 的 FL2VA/Ref2VA、FLUX.1 基础图像生成路径，以及 Wan2.1 T2V。关注哪个状态能读取另一种模态、是否会被对方改动，以及最后由谁接收去噪结果。
+
+<div class="research-comparison" role="region" aria-label="生成模型的交互与输出对照" tabindex="0">
+  <table>
+    <thead><tr><th scope="col">模型</th><th scope="col">一层里怎样交换信息</th><th scope="col">采样目标</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">MiniMax-H3</th>
+        <td>打包后的文本与音视频共享骨干的自注意力和 FFN。输入输出层和 AdaLN 仍有模态专用参数。在这里核对的稠密实现中，音频与视频每层都能双向读取对方的状态。</td>
+        <td>分别返回音频和视频的预测，由两个采样路径更新各自目标。参考素材可参与计算，采样器保留条件前缀。<a href="https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#h3-omni-transformer">作者架构</a> · <a href="https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L219-L242">采样器写回</a></td>
+      </tr>
+      <tr>
+        <th scope="row">FLUX.1</th>
+        <td>前段双流层分别投影图像和文字，两组 Q/K/V 在层内参加联合注意力。后段把文本和图像隐藏状态接为一条序列，共用单流块。</td>
+        <td>末端切掉文本行，图像头返回图像 latent 的预测。图像可以影响中间的文字特征，采样循环仍只更新图像。<a href="https://github.com/black-forest-labs/flux/blob/802fb4713906133fcbd0d8dc5351620ca4773036/src/flux/model.py#L89-L119">FLUX.1 前向</a> · <a href="https://github.com/black-forest-labs/flux/blob/802fb4713906133fcbd0d8dc5351620ca4773036/src/flux/modules/layers.py#L157-L191">双流层的联合注意力</a></td>
+      </tr>
+      <tr>
+        <th scope="row">Wan2.1 T2V</th>
+        <td>视频 latent 先做带时空 RoPE 的 self-attention。再由视频 Query 通过独立的 cross-attention 读取文本 K/V。该层保持传入的文本 context。</td>
+        <td>只有视频 latent 进入输出头。文字持续提供条件，主去噪状态沿视频序列演化。<a href="https://github.com/Wan-Video/Wan2.1/blob/9737cba9c1c3c4d04b33fcad41c111989865d315/wan/modules/model.py#L123-L183">视频与文本的 Q/K/V</a> · <a href="https://github.com/Wan-Video/Wan2.1/blob/9737cba9c1c3c4d04b33fcad41c111989865d315/wan/modules/model.py#L300-L317">Wan2.1 的块前向</a></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+H3 的双向音视频边使当前声音能改变画面预测，也让当前画面能改变声音预测。联合生成还依赖两种可更新的 latent、各自的输出头与解码器，以及支持该任务的训练。Wan2.2 S2V 用给定音频引导视频，生成目标仍是视频。Wan2.2 A14B 的两个专家按噪声阶段切换，解决的是不同去噪阶段的建模分工。[S2V 的音频条件](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/speech2video.py#L579-L613) · [Wan2.2 的专家切换](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/text2video.py#L169-L199)
+
+因此，给 Wan 的视频自注意力加块筛选时，文字引导的 cross-attention 可以照常执行。给 H3 做同类改造时，视频 Query 的一行同时包含跨模态 Key，要在筛选策略中明确保护这些连接。FLUX.1 则要分清正在改的是双流段的联合注意力，还是共享投影后的单流段。
+
+## 如何让块评分考虑 RoPE？
+
+先问这块原来在稠密注意力中占多大权重。固定一个 Query $i$，令 $s_{ij}=(R(p_i)q_i)^\top(R(p_j)k_j)/\sqrt d$。给每个 Key 先用它自己的坐标旋转，然后算点积。一个块的真实权重是其中可见 token 的指数和除以整行的指数和。在同一个 Query 下，分母对所有候选块相同，因而可以用下面这个分数排序。
+
+$$
+L_i(B)=\log\sum_{j\in B\cap\mathrm{visible}(i)}\exp(s_{ij}).
+$$
+
+如果块内没有可见 token，可直接把 $L_i(B)$ 记为负无穷。聚合多个 Query 的重要性时，应先按每行自己的分母转成注意力质量，再按任务所需的 Query 范围求平均。还要留意块大小不同会改变总质量。若目标是减少输出误差，需另算删块后的结果。一个块权重虽大，若其内部的加权 Value 与保留下来的加权结果接近，删去它的影响仍可能较小。
+
+**便宜的第一遍**可以用实际坐标旋转各 token，再把旋转后的 Q/K 平均成块代表。块间代表点积等于块内全部成对 logits 的平均，前提是参与平均的行等权且这些边都允许。设一块旋转后的分数为 $[2,-2]$，另一块为 $[0.5,0.5]$。均值把第二块排在前面。第一块的指数和约为 7.524，高于第二块的 3.297。第一块可以用相同的两个 Key 解释，一个转向 Query，另一个转向反方向。这两根箭头取平均后是零。若先取未旋转的均值再统一转动，向量仍有长度，评分可能改变。
+
+也可以先选块中心 $c$，把各 Key 按相对坐标 $p_j-c$ 旋转，在中心系取平均后再旋回全局轴。同一套 RoPE 频率下，$R(c)R(p_j-c)=R(p_j)$，所以这与逐 token 旋转后取均值相同。在 H3 中应查每行原有的 $(t,h,w)$ 坐标。FastVideo 的一种 H3 VSA 路径先对 Q/K 施加 RoPE，再池化和生成块掩码。[H3 的多轴 RoPE](https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#h3-omni-transformer) · [FastVideo 的 H3 VSA 路径](https://github.com/hao-ai-lab/FastVideo/blob/4c41c999980f4597d768342d5be3dd7dcd5d25b9/fastvideo/models/dits/minimax_h3_vsa_fp4.py#L559-L582)
+
+**再看临界块。** 用正确的 token 坐标，对排名靠近阈值的候选块多保留几个代表，或抽少量 Query 计算真实块内 $L_i(B)$。若用块内采样近似指数和且各 token 等概率抽样，需按块的有效大小补偿。另一条实现路线是在旋转前汇聚描述符，给粗路由器单独使用块级位置。SeerAttention 用了这种方法。它是训练路线的参考，换到多轴视听 RoPE 时，时间或空间跨度很大的块未必适合只用一个代表坐标。[SeerAttention §3.1](https://arxiv.org/html/2410.13276v2#S3.SS1)
+
+如果试验对象是 H3，可先固定文本、音频及邻近视频帧的读取，给远端视频块相同的预算。比较旋转后均值、块坐标代理和少量 token 精查选中的块。用稠密注意力在同一批查询上的块质量和删块后的输出误差核对，另记下路由自身耗时。重排物理行时沿用原始时空坐标，才能把差异归到评分规则。
+
+## H3 的实验把稀疏误差定位到了哪里？
+
+StripeAttn 在 H3 Base FL2VA 上比较 SVG、SVG2 和 Radial Attention 时，已经为三种方法保留了涉及文本、音频的双向连接，只筛选视频到视频的边。因此，这组比较检验的是视频连接怎样选择，以及这些连接如何参与联合生成。其适配细节见 [StripeAttn 附录 B.3](https://arxiv.org/html/2612.12344v1#A2.SS3)。这里讨论对既有权重的免训练替换；H3 作者在训练末期引入的原生稀疏属于另一条训练与部署路线。[H3 作者说明](https://huggingface.co/MiniMaxAI/MiniMax-H3#h3-omni-transformer)
+
+连续覆盖各帧有什么作用？StripeAttn 用一个远端均匀关键帧版本回答了这个问题：近处仍保留条带，四个 latent 帧以外只读取 24 个均匀关键帧。它恢复了运动质量，却比连续条带留下更大的同步误差。
+
+<div class="research-comparison" role="region" aria-label="H3 中的视频连接对照" tabIndex="0">
+
+| H3 中的视频连接 | Motion ↑ | DeSync ↓ |
+| --- | ---: | ---: |
+| 连续跨帧条带 | 0.774 | 0.639 |
+| 远端均匀关键帧 | 0.779 | 0.698 |
+| 去掉条带，保留局部窗口与路由块 | 0.547 | 0.800 |
+
+</div>
+
+这是同一模型、1,000 个 JavisBench-mini 提示词上的作者消融，标准指标评估生成视频的前四秒；附录另比较了十秒片段的早、晚两段。该组 Dense H3 的 DeSync 为 0.595，连续条带仍有差距。结果支持为音画同步单独保留验收指标，并检验跨帧连接的连续性。[StripeAttn 附录 C.4、D.1](https://arxiv.org/html/2612.12344v1#A3.SS4)
+
+还需区分“保留跨模态边”与“保留跨模态概率质量”。固定当前 Q/K/V，对一个视频 Query 记文本、音频、视频的指数和为 $Z_T,Z_A,Z_V$，总和为 $Z$。若只从视频 Key 中删去质量 $\Delta Z_V$，令 $\delta=\Delta Z_V/Z$，保留下来的文本、音频 logits 都照常计算，但它们的总权重变为
+
+$$
+p'_T=\frac{p_T}{1-\delta},\qquad
+p'_A=\frac{p_A}{1-\delta},\qquad
+p_m=\frac{Z_m}{Z}.
+$$
+
+这个等式来自联合 Softmax 的分母。StripeAttn 对视频 Query 使用筛选后的全部 Key 做一次 Softmax，因而其跨模态连接保留了精确 logits，归一化权重仍随视频筛选变化。文本和音频 Query 读取全部 Key，它们在同一次固定输入下的输出才与稠密注意力一致。后续层会继续接收已经变化的视频状态。[StripeAttn §3.4](https://arxiv.org/html/2612.12344v1#S3.SS4)
+
+现有组质量与组内读出的分解可以据此增加一个判别：在相同视频稀疏掩码下，恢复各模态的稠密总权重，观察同步与语义变化；再恢复组内加权 Value，判断剩余误差来自哪里。这是待执行的恢复实验，前面的作者指标提供了需要测量的现象。
+
+## 逐 Query 选择与尾部补偿能改进什么？
+
+块共享一份名单时，同块 Query 对 Key 的不同偏好被合并。Token2Tile 保留逐 Query 的选择：用近似保持 $QK^\top$ 的低秩空间给 Key 簇评分，再对一个 Query 簇的选择取并集，把这个并集打包成 GPU tile 执行。每个 Query 仍计算自己的精确 logits；未精算的 Key 簇由该 Query 自己的簇中心分数近似，并同时补入加权 Value 和 Softmax 分母。该方法采用现有权重，文本或音频 context keys 固定保留。[Token2Tile §3.1–3.4](https://arxiv.org/html/2611.17930v1#S3)
+
+作者在 H3 T2V、243 帧、1344×768、8 张 H200 上报告了下面的同速附近结果。速度参照同一实现的稠密 FA3，PSNR 与 SSIM 参照相同提示词和种子的稠密视频。
+
+<div class="research-comparison" role="region" aria-label="方法对照" tabIndex="0">
+
+| 方法 | PSNR ↑ | SSIM ↑ | 端到端加速 |
+| --- | ---: | ---: | ---: |
+| SubBlock 0.75 | 21.55 | 0.741 | 1.471× |
+| Token2Tile 1.5% 名义预算 | 27.83 | 0.875 | 1.493× |
+
+</div>
+
+该比较支持更接近稠密采样轨迹的结论。两行的 VBench 主体、背景、运动与美学分数都接近稠密对照，音画同步仍需另测。Token2Tile 前 12 步保持稠密，SubBlock 为 10 步；将后者也改成 12 步能提高约 1.2 dB。1.5% 是取并集之前的逐 Query 预算，执行密度需按实际精算的 Query–Key 对统计。[Token2Tile 表 1、附录 B](https://arxiv.org/html/2611.17930v1#S4.T1)
+
+核对速度时也要保留参照实现。SGLang 的 H3 博客中，十秒 T2VA 的 SubBlock 0.75 用时 77.12 秒，SGLang 稠密路径为 112.44 秒，稀疏这一项约带来 1.46×；表内的 2.69× 则以 Diffusers 为参照，包含运行时优化。该测试每个任务和时长使用三个提示词，其 SSIM 0.8301 描述视频轨迹偏离。[SGLang 的设置与结果](https://www.lmsys.org/blog/2026-08-27-minimax-h3-h200#detailed-results)
+
+继续比较路由时，可固定原始坐标和模态连接，在相近实际执行密度下比较共享名单与逐 Query 名单，再单独开关尾部补偿。这样能把选错边的损失与删去尾部质量的损失分别对应到可执行改动。完整生成还要记录音画同步及路由耗时，才能判断算子改进是否转化为联合生成收益。
+
+RoPE 等价操作的条件与恢复实验的完整推导见 [FFNDS：H3 稀疏注意力与 RoPE 迁移分析](https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05C_H3_SPARSE_ROPE_TRANSFER.md)。
+
+## 当前输出相同，为什么仍可能失去功能？
+
+考虑两个 Key $k,-k$，对应 Value 为 $v,-v$。对 Query $q$，完整注意力输出是
+
+$$
+o(q)=v\tanh\!\left(\frac{q^\top k}{\sqrt d}\right).
+$$
+
+当 $q^\top k=0$ 时，输出为零，完整 Query 可以非零。把两个 Key 和 Value 分别平均成零向量，输出也为零，但合并后的结果对任何 $q$ 都不再变化。原算子在该点的导数是 $vk^\top/\sqrt d$。所以，一次输出比对能完全通过，模型对下一次输入变化的响应却已丢失。
+
+这个反例把“功能稳定”具体化了：除了检查当前值，还应观察相关输入变化时，输出朝哪个方向变化，以及变化如何传到后续层和采样步。若扰动表示声音事件提前，视频的相应动作应怎样调整，比单次 attention MSE 更贴近同步功能。这里的“应怎样”先由稠密模型的响应作参照，最终仍需生成结果检验。
+
+[2ndMatch](https://arxiv.org/html/2506.05398v2#S4) 已在扩散模型剪枝中探索敏感性蒸馏，用随机投影近似匹配 $J^\top J$。因此，增加 Jacobian 损失本身已有先例。还要注意，$J^\top J$ 相同允许响应在输出空间发生正交旋转；音频变化究竟影响哪一处画面，需要进一步保留有向响应。
+
+例如 $J_2=-J_1$ 时，两者的 $J^\top J$ 完全相同，输出变化方向却相反。对“动作应提前还是推迟”这种问题，只匹配敏感性强度就会遗漏决定性信息。这个反例限定于 Gram 项的辨识范围；2ndMatch 还使用其他训练损失。
+
+## 均值池化什么时候可以承担粗路由？
+
+高频旋转相消提示了危险区域，但不能推出所有均值池化都无效。若实际承载能量的频带在块内相位变化很小，内容向量也相近，均值可能提供足够好的候选排序。这个条件必须按头和块测量：几何上相邻，不代表某个高频平面上的方向相近；只看频率最大值，也会忽略该频带几乎没有能量的情况。
+
+相位对齐仍没有解决 Softmax 的非线性。对固定 Query，令块内 logits 为 $s_j=\mu+\eta_j$，且 $\sum_j\eta_j=0$。块质量满足
+
+$$
+\log Z_B=\log |B|+\mu+\log\mathbb E_B e^{\eta}
+\approx\log |B|+\mu+\frac{1}{2}\operatorname{Var}_B(s).
+$$
+
+近似要求分数起伏足够小，高阶项才可忽略。均值评分舍弃了方差及更高阶统计，尖峰块因此容易漏选。即使质量估计准确，恢复读出还依赖 Key 与 Value 的配对关系。粗表示用于缩小候选范围时，可以把不确定的块交给少量精查；若它直接替代原始 K/V，就承担了更强的功能要求。
+
+[Veda](https://arxiv.org/html/2605.30325v1#S4) 已使用均值、最大值、最小值和按头学习的投影预测块分数，并搜索各头的时空块形状。这些统计提高了可辨识性，仍不是任意分布的完整描述。由此更值得检验的是：增加统计后，哪些跨模态响应仍无法恢复？
+
+## 连续覆盖限制的是哪一种“时间”？
+
+记媒体时间为 $t$，去噪进度为 $\tau$，网络层号为 $\ell$。StripeAttn 的条带跨越各个离散 latent 帧，保留的是媒体时间上的覆盖；复用上一去噪步的路由涉及 $\tau$；音频经当前视频状态再影响文字，则要沿层号追踪。这三个方向不能用一份“邻近”名单代替。
+
+连续覆盖的价值在于减少未观察的时间空隙。两个远端关键帧可能约束相同的起点和终点，中间的接触、发声或转折却发生在不同时间。已有 [StripeAttn 消融](https://arxiv.org/html/2612.12344v1#A3.SS4) 支持这个问题在 H3 同步中具有实际影响，但没有证明每个头必须直接读取每一帧。
+
+细粒度块选择因此需要同时记录所选块覆盖的时间区间。若独立 Top-K 全落在少数相似画面，块再小也可能留下长空隙。可以约束最大未覆盖间隔，并沿高响应区域补充连续帧；允许的间隔要随事件变化速度校准。多层转发或学习摘要也可能承担这项功能，前提是验证这些路径保留了事件时刻和对应对象。移动物体离开原空间条带时，还需重新检查覆盖。
+
+## 从免训练诊断走到最小适配
+
+<div class="research-comparison" role="region" aria-label="路线对照" tabIndex="0">
+
+| 路线 | 学习对象 | 对本问题的作用 |
+| --- | --- | --- |
+| Training-free | 保持模型参数，可校准预算或在线选块 | 找出既有表示下可省去的计算 |
+| Router-only | 只学习块预测器，冻结骨干 | 减少选错块，骨干没有学习新的编码参数 |
+| QKVO 共适配 | 路由或摘要与部分投影一起训练 | 让匹配方式和消息内容适应受限通信 |
+
+</div>
+
+[Veda 的 H3 predictor](https://huggingface.co/Veda-Sparse/Minimax-H3-T2VA-Veda-8NFE-600Step-Preview) 属于只改路由的直接先例；其论文另有解冻骨干的阶段。[VDN-H3](https://arxiv.org/html/2609.20744v3#S4) 则先校准新的线性分支，再联合训练分支、门控及 QKVO LoRA。训练可以重组收到的信息，token-wise FFN 本身仍不能凭空获得未经过任何路径传来的实例细节。
+
+实验可先固定骨干、采样步数和执行预算，对比便宜评分与利用稠密信息的块选择。后者明显改善时，优先处理路由误差；两者都损伤目标响应时，再扩大支撑或训练表示。论文常说的 oracle Top-K 只是强参照，并非所有掩码中的全局最优解，不能据其失败证明路由无解。
+
+## 解释性分析怎样沿同一计算对象迁移？
+
+可迁移的分析先按算子和作用点对应。模型换成单流之后，头编号、层深位置、视觉条带和稀疏预算都需要重新测量；共享投影和联合分母提供了新的可观察关系。
+
+<div class="research-comparison" role="region" aria-label="已有观察对照" tabIndex="0">
+
+| 已有观察 | 可迁移的分析动作 | H3 中需要补出的证据 |
+| --- | --- | --- |
+| Wan 中可见运动轨迹的头与实际干预影响未必一致 | 比较可视化、置零和恢复，追踪输出投影后的变化 | 在共同注意力中分别辨认 VV、VA、AV 等来源及后续层路径 |
+| MM-DiT 的模态子矩阵与 Q/K 替换揭示词和图像区域的联系 | 按原 token 身份切分矩阵，再做同位点替换 | 音频事件与视频对象的绑定，双向替换是否有不同作用 |
+| H3 中连续条带和关键帧产生不同同步表现 | 固定预算，分别检查媒体时间覆盖与内容路由 | 哪些层、头和去噪阶段承担敏感的事件路径 |
+
+</div>
+
+第一项来自 [Why Do Video Diffusion Models Violate Physics?](https://arxiv.org/html/2609.23658v1)，第二项来自 [Exploring Multimodal Diffusion Transformers](https://arxiv.org/html/2508.07519v1)，第三项是 [StripeAttn 的 H3 消融](https://arxiv.org/html/2612.12344v1#A3.SS4)。这些工作提供观察和干预的依据。当前资料尚未给出统一任务下“Wan 解释性结论迁移到 H3 的比例”，因此迁移应以具体机制逐项成立为单位记录。
+
+## 辅助诊断：观察跨层跨模态响应怎样改变
+
+从保留跨模态边出发，下一步应检查某个 VV 块怎样影响后续的音画交换。对起始层中的模态 $m$ 施加小扰动 $u$，经过 $r$ 层后，在模态 $n$ 的读出中记录有限差分响应 $D_{m\to n}^{(r)}(u)$。扰动可对应语义替换或沿原媒体坐标的小幅时间平移，并与随机方向对照，避免把普通数值敏感性误当成同步功能。
+
+观察时可比较 $r=1$ 与更长层距。同一层的各 Query 读取该层传入的 K/V，新写进某个条件 token 的视频信息，要到后续注意力层才能被音频重新读取。这能帮助区分直接音画读取与经其他 token 转发的路径。只用当前层的跨模态热图给 VV 块排序，会看不到一部分后续影响。
+
+给候选 VV 块的未归一化注意力权重乘一个连续门 $g_B$，在完整输入上观察
+
+$$
+I_B=\sum_n\left\|\frac{\partial R_n}{\partial g_B}\right\|^2
++\lambda\sum_{m,n,u}\left\|
+\frac{\partial D_{m\to n}^{(r)}(u)}{\partial g_B}
+\right\|^2.
+$$
+
+其中 $R_n$ 是后续模态 $n$ 的当前读出。第一项保护已发生的传递，第二项询问减少这一块的读取会改变多少指定的跨模态响应。权重较小的块仍可能承担关键转发。这个分数是局部探针，完整删除及多个块共同删除仍需干预核验，不能直接把导数大小当作删块误差保证。
+
+可先离线采样层、头和去噪阶段，用探针及恢复实验产生块优先级，再训练便宜路由器预测它。在线阶段按真实 tile 成本选块，并维护经实验确定的时间覆盖；临界候选再精查。验收时固定执行预算，比较普通 attention 排名与响应指导排名，分别记录同步、条件响应和完整生成耗时。这样才能判断新评分是否比现有路由更接近要保护的功能。
+
+这些响应探针保留为后续算子改写的辅助诊断，用来追踪误差经过哪些模态和层放大。其完整推导见 [FFNDS：H3 功能稳定稀疏方法](https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05D_H3_FUNCTIONAL_SPARSE_METHOD.md)。下面进一步利用单流联合注意力已经存在的行、列构造近似；两条路线目前均待 H3 实测。
+
+## 已保留的跨模态边能否补全视频注意力？
+
+先把工程基线固定下来：按模态固有几何分块，以原 RoPE 作用后的 Q/K 评分并选 Top-p，保护立体声等结构，再对选中区域恢复逐 token 注意力。这个流程为模型留下了大量准确的跨模态交互。本节研究如何利用这些计算结果，构成被跳过 VV 区域的全局基底。
+
+记 $S$ 为选定的上下文、音频和短参考集合，$V$ 为目标视频。固定层、头和入口状态，令 $q,k$ 已完成 QK-Norm 与原始 RoPE，定义未归一化核 $W_{ij}=\exp L_{ij}$，其中 $L_{ij}=q_i^\top k_j/\sqrt d$。联合注意力具有
+
+$$
+W=\begin{bmatrix}
+W_{SS}&W_{SV}\\
+W_{VS}&W_{VV}
+\end{bmatrix},\qquad
+P=\operatorname{diag}(W\mathbf1)^{-1}W.
+$$
+
+保护 $S$ 的行和列后，三个边界块都参与原模型计算。它们连接同一套 Q/K 空间，因而可以对 VV 内部元素施加代数约束。这里使用的是原始 logits；如果只拿到分别归一化的子矩阵，还需携带各自的 LSE，才能正确恢复比例。[H3 的共享投影、RoPE 与联合读取](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L176-L225)
+
+从 $S$ 中选一个真实 query 锚点 $a$ 和一个真实 key 锚点 $b$，两者可以来自不同模态。对任意视频位置 $i,j$，展开点积可得四角恒等式：
+
+$$
+L_{ij}
+=\underbrace{L_{ib}+L_{aj}-L_{ab}}_{L^0_{ij}}
++\underbrace{\frac{(q_i-q_a)^\top(k_j-k_b)}{\sqrt d}}_{r_{ij}}.
+$$
+
+前三项分别来自视频读取小模态、小模态读取视频以及小模态内部的交互。它们给出正的可分离核
+
+$$
+W^0_{ij}=\frac{W_{ib}W_{aj}}{W_{ab}},\qquad
+W_{ij}=W^0_{ij}e^{r_{ij}}.
+$$
+
+当任一侧差向量为零时，这个基底对相应位置精确。一般情况下，$r_{ij}$ 记录两个视频状态相对于锚点仍需直接匹配的部分。候选方法据此把稀疏精算用于修正 $W-W^0$；某块原始质量很大，如果基底已经解释得准确，就可能只需很少修正。
+
+这条恒等式没有把两次跨模态读取当成同层发生的消息转发。$W^0$ 是对本层核的重构，使用的仍是同一入口形成的 Q/K/V。它是否比普通块代表更适合压缩，取决于真实 H3 中剩余项的分布。
+
+## 怎样让基底的读取量取决于小字典？
+
+为每个物理视频块各建一个摘要，会让每条 query 仍需遍历所有块。本候选让多个视频块共享少量 key 锚点。先把 query 分组，为组 $g$ 选择 $a_g$；再给视频 key 块分配字典索引 $c$，对应 $S$ 中的 $b_c$。记分到 $b_c$ 的全部视频 token 为 $C_c$，字典大小为 $r_b$。
+
+对每个 $a_g$，先按这个分组累计
+
+$$
+z_{gc}=\sum_{j\in C_c}e^{L_{a_gj}},\qquad
+y_{gc}=\sum_{j\in C_c}e^{L_{a_gj}}v_j.
+$$
+
+组 $g$ 内的 query $i$ 只需计算
+
+$$
+\beta_{ic}=e^{L_{ib_c}-L_{a_gb_c}},\qquad
+Z_i^0=\sum_{c=1}^{r_b}\beta_{ic}z_{gc},\qquad
+Y_i^0=\sum_{c=1}^{r_b}\beta_{ic}y_{gc}.
+$$
+
+固定 query 锚点数和小字典后，每条 query 的基底读取量随 $r_b$ 增长。全体 query 的标量合成为 $O(Nr_b)$，value 读出另乘 value 维度；生成摘要还需计算所选 query 锚点对全部视频的加权归约。几何块仍可用于 GPU 精算，多个块在基底层共享同一个字典项。
+
+这些统计来自原模型已经需要的边界相互作用，但标准 FlashAttention 输出并不包含 $z_{gc},y_{gc}$。实现需要融合导出或重算少量锚点行，实际计时应包括这部分成本。若 query 锚点数为 $r_a$，摘要还占用约 $r_a r_b(d_v+1)$ 个标量，锚点行的加权归约随 $r_aN$ 增长。长参考视频也可能使受保护集合变大，应另外核算其代价。
+
+为了在选中块上扣除原有基底，还需保存块级分子、分母，或在精算时重算对应的锚点项。设物理块数为 $G$，保存方案另需约 $r_aG(d_v+1)$ 个标量；重算方案需要计入新增计算。
+
+例如，几百个物理视频块可以共同分配给少量 $b_c$。每块保留自己的原始 token 和精算地址；全局 value 基底通过共享字典读取。此时增加几何块的细度，主要改变路由、块级存储与精算粒度，而不必同步增加每条 query 读取的全局 value 摘要数。
+
+修正名单需要由便宜信息产生。对 query 组 $I$ 与 key 块 $B$，差向量半径给出
+
+$$
+|r_{ij}|
+\leq\frac{\max_{i\in I}\|q_i-q_{a_g}\|\,
+\max_{j\in B}\|k_j-k_{b_c}\|}{\sqrt d}.
+$$
+
+这个界和锚点行给出的基底块质量，可以先筛出可能需要修正的区域，再对临界块探测。界过松时会多选块，需要按实际收益调整。若为选块先计算整个 VV 残差矩阵，就已经支付了主要点积成本。
+
+随后对选中的 VV 区域 $E_i$ 计算原始 token logits，用精确项替换基底：
+
+$$
+\widehat Z_i^V
+=Z_i^0+\sum_{j\in E_i}(W_{ij}-W^0_{ij}),\qquad
+\widehat Y_i^V
+=Y_i^0+\sum_{j\in E_i}(W_{ij}-W^0_{ij})v_j.
+$$
+
+未选中的位置保留正基底，选中的位置使用原 $W_{ij}$，因此最终近似核逐元素非负。实现中的差分可以有正有负，必须通过共同缩放与稳定归约控制数值消减。
+
+最后加入完整的 $S$ 部分：
+
+$$
+\widehat o_i=
+\frac{\sum_{s\in S}W_{is}v_s+\widehat Y_i^V}
+{\sum_{s\in S}W_{is}+\widehat Z_i^V}.
+$$
+
+这个式子让视频基底、精确修正和跨模态读取共享同一分母。跨模态 $L_{is}$ 沿用原值，其指数 $W_{is}$ 完整参与；视频 query 的归一化跨模态概率仍随 $\widehat Z_i^V$ 变化。恢复原质量需要基底与修正足够准确。对固定入口，完整计算的 $S$ query 行则维持原读出。
+
+如果所有未精算边都满足 $|r_{ij}|\leq\epsilon$，则近似核与原核逐元素相差至多一个 $e^{\pm\epsilon}$ 因子，完整行分母也满足 $|\log\widehat Z_i-\log Z_i|\leq\epsilon$。因此保留的跨模态概率变化受到同一乘性界约束。有限探测只能检验抽到的边，不能直接声称这个全行条件已经成立。
+
+## 哪些结构会使补全成功，哪些会留下大残差？
+
+H3 的音频锚点在时间上密集，却只有 $h=0$ 和两个声道宽度位置；参考图像具有完整空间网格，时间覆盖较短。这种互补可以指导锚点选择，但共享投影本身并不保证跨模态差向量小。[H3 的真实音视频位置网格](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L35-L136)
+
+一个二维反例能检验几何缺口：取 $q_a=k_b=e_1$，视频向量经半周旋转变成 $q_i=k_j=-e_1$。忽略统一缩放，原 logit 为 $1$，边界重构为 $-3$，剩余项为 $4$。未旋转内容完全相同，原始相位仍会产生大修正。把锚点单独旋到视频位置需要重新计算边界，不能沿用原来的核值。
+
+因此先按层、头和噪声阶段测量：跨模态基底能解释多少 VV 质量，剩余项是否比原注意力更集中，以及字典缩小后遗漏了哪些空间或时间区域。模态内容差距较大、早期噪声缺少共同结构或锚点核值很小时，基底可能明显偏离。此时应调整锚点、扩大精算支撑或回到基线，并记录真实成本。
+
+已有研究已经覆盖许多补偿构件。[GlanceAttn](https://arxiv.org/abs/2612.08952) 使用局部代表 query 形成 query 相关的 Virtual KV；[Spark-H3](https://github.com/zechengtang/Spark-H3/blob/main/h3_sparse_attention/README.md) 以每头全局视频均值 query 为锚，在物理块内构造加权摘要；[PISA](https://arxiv.org/html/2602.01077v1) 使用块级展开与修正，并将精确和近似部分放入统一归一化。仅替换这些方法的 query 锚点，属于较小的变化。
+
+本候选需要独立验证的机制是：原生 $S$ 行、列能否共同提供 VV 的有效基底，以及跨多个视频块共享小字典，能否减少摘要读取成本而保持质量。这里的推导确定了计算对象和替换关系，尚无 H3 加速或成片结果。前面的跨层响应探针可继续定位其同步和语义误差。完整定义、成本与近邻比较见 [FFNDS：H3 原生跨模态边界补全](https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05E_H3_NATIVE_BORDER_COMPLETION.md)。

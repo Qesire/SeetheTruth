@@ -17,7 +17,7 @@ const scenarios={
   {op:"preempt",id:"A"},{op:"finish",id:"B"},{op:"allocate",id:"A"}]}
 };
 let config=scenarios.fork.config,ops=scenarios.fork.ops.slice(),result=M.replay(config,ops),index=0;
-const status=(message,warning=false)=>{$("status").textContent=message;$("status").style.color=warning?"#f4bd82":"";};
+const status=(message,warning=false)=>{$("status").textContent=message;$("status").style.color=warning?"var(--pen-red)":"";};
 function draw(){
  const state=result.timeline[index],last=state.events.at(-1);
  $("revision").textContent=String(index)+"/"+ops.length;
