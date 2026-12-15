@@ -48,7 +48,7 @@ class Reader(unittest.TestCase):
         try:
             response = page.goto(base + "/portal/dist/")
             self.assertTrue(response.ok)
-            expect(page.get_by_role("heading", name="机理导航台")).to_be_visible()
+            expect(page.get_by_role("heading", name="模型解析", exact=True)).to_be_visible()
             page.get_by_role("link", name="注意力路由", exact=True).click()
             for title in ("Transformer Explainer", "BertViz", "FlashAttention", "PagedAttention"):
                 expect(page.get_by_role("link", name=title, exact=True)).to_be_visible()

@@ -3,22 +3,12 @@ import Portal from '../layouts/Portal.astro';
 import ResearchTree from '../components/ResearchTree.astro';
 import tree from '../../knowledge/research-tree.json';
 
-const commit = tree.source.commit ? tree.source.commit.slice(0, 7) : '未记录';
 ---
-<Portal title="研究树" wide toc={false}>
-  <header class="intro">
-    <h1>研究树：Wan 与 H3 的执行拆解</h1>
-    <p class="lede">两棵树按各自的执行顺序自上而下拆解，中间对照带组织跨树的概念链接、共用讲义与同阶段研究机会。</p>
+<Portal title="模型解析" wide atlas toc={false}>
+  <header class="atlas-intro">
+    <div><h1>模型解析</h1><p class="lede">两棵根系对齐计算阶段，共同主题连接两侧。拉近阅读摘要，沿着关系进入讲义。</p></div>
+    <p class="atlas-meta">Wan2.2 I2V A14B<br />MiniMax-H3-Base-FL2VA</p>
   </header>
 
   <ResearchTree tree={tree} />
-
-  <footer class="rt-source">
-    <p>结构派生自 FFNDS <code>{tree.source.path}</code>（分支 {tree.source.branch}，提交 {commit}）。改动源目录后运行 <code>node scripts/build-research-tree.cjs --write</code> 重新派生。</p>
-  </footer>
 </Portal>
-
-<style>
-  .rt-source { margin-top: 1.6rem; font-size: .85rem; color: var(--ink-2); }
-  .rt-source code { font-family: var(--font-mono); font-size: .82rem; }
-</style>

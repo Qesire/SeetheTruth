@@ -30,17 +30,28 @@ jobs:
       - name: Verify knowledge, native assets and numerical contracts
         run: |
           node portal/scripts/build.cjs --check
-          node --test portal/tests/online-attention.test.js portal/tests/concept-experiments.test.js portal/tests/paper-evidence.test.js
+          node --test portal/tests/online-attention.test.js portal/tests/concept-experiments.test.js portal/tests/paper-evidence.test.js portal/tests/research-tree-source.test.js portal/tests/research-atlas.test.js
       - name: Build research portal
         run: |
           npm ci --prefix portal
           npm run build --prefix portal
       - name: Exercise the reader and native lab in Chromium
+        env:
+          ATLAS_REVIEW_SCREENSHOTS: portal/artifacts/atlas
         run: |
           python -m pip install 'playwright==1.55.0'
           python -m playwright install chromium
+          python portal/tests/browser_research_atlas.py
           python portal/tests/browser_reader.py
           python portal/tests/browser_paper_evidence.py
+      - name: Upload research atlas views
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-atlas-screenshots
+          path: portal/artifacts/atlas/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload generated directory
         uses: actions/upload-artifact@v4
         with:

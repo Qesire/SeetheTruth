@@ -1,0 +1,439 @@
+"""Exercise the built dual-root atlas through its real reader interactions.
+
+Run after ``npm run build --prefix portal`` with Playwright Chromium installed.
+CHROMIUM_PATH optionally selects a local Chromium binary. Set
+ATLAS_REVIEW_SCREENSHOTS to keep the overview, selected theme, detail and phone
+views for visual review. No browser availability is inferred from static tests.
+"""
+
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import math
+import os
+from pathlib import Path
+from threading import Thread
+import unittest
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[2]
+ATLAS_PATH = "/portal/dist/research-tree/"
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+class ResearchAtlas(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), partial(QuietHandler, directory=ROOT)
+        )
+        cls.thread = Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.playwright = sync_playwright().start()
+        options = {"args": ["--no-proxy-server"]}
+        if os.environ.get("CHROMIUM_PATH"):
+            options["executable_path"] = os.environ["CHROMIUM_PATH"]
+        try:
+            cls.browser = cls.playwright.chromium.launch(**options)
+        except Exception:
+            cls.playwright.stop()
+            cls.server.shutdown()
+            cls.thread.join()
+            cls.server.server_close()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.shutdown()
+        cls.thread.join()
+        cls.server.server_close()
+
+    def setUp(self):
+        self.contexts = []
+        self.pages = []
+        self.errors = []
+
+    def tearDown(self):
+        result = self._outcome.result
+        failed = any(test is self for test, _ in result.failures + result.errors)
+        if failed:
+            for index, page in enumerate(self.pages):
+                if not page.is_closed():
+                    self.screenshot(page, f"failure-{self._testMethodName}-{index}")
+        for context in self.contexts:
+            context.close()
+
+    def page(self, width=1440, height=1000, javascript=True):
+        context = self.browser.new_context(
+            viewport={"width": width, "height": height},
+            is_mobile=width < 600,
+            has_touch=width < 600,
+            reduced_motion="reduce",
+            java_script_enabled=javascript,
+        )
+        self.contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.pages.append(page)
+        return page
+
+    def open_atlas(self, page, path=ATLAS_PATH):
+        response = page.goto(self.base + path)
+        self.assertTrue(response.ok)
+        atlas = page.locator("[data-rt]")
+        expect(atlas).to_have_attribute("data-rt-ready", "true")
+        return atlas, json.loads(atlas.locator("[data-rt-data]").text_content())
+
+    def screenshot(self, page, name):
+        location = os.environ.get("ATLAS_REVIEW_SCREENSHOTS")
+        if not location:
+            return
+        folder = Path(location)
+        folder.mkdir(parents=True, exist_ok=True)
+        atlas = page.locator("[data-rt]")
+        if atlas.count() and atlas.is_visible():
+            atlas.screenshot(path=str(folder / f"{name}.png"))
+        else:
+            page.screenshot(path=str(folder / f"{name}.png"), full_page=True)
+
+    def no_overflow(self, page):
+        self.assertLessEqual(
+            page.evaluate("document.documentElement.scrollWidth"),
+            page.viewport_size["width"],
+        )
+
+    @staticmethod
+    def node(atlas, node_id):
+        return atlas.locator(f'[data-node-id="{node_id}"]')
+
+    @staticmethod
+    def camera(atlas):
+        return atlas.evaluate(
+            "el => ({x: Number(el.dataset.cameraX), y: Number(el.dataset.cameraY), "
+            "z: Number(el.dataset.cameraScale)})"
+        )
+
+    def assert_finite_camera(self, camera):
+        self.assertTrue(all(math.isfinite(value) for value in camera.values()))
+        self.assertGreater(camera["z"], 0)
+
+    @staticmethod
+    def after_frame(atlas):
+        # Reduced-motion mode makes the view settle without a timed animation.
+        # Read layout after paint, not inside the control's click handler.
+        atlas.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(null))))")
+
+    def reset(self, atlas):
+        atlas.locator('[data-rt-act="all"]').click()
+        self.after_frame(atlas)
+        expect(atlas).to_have_attribute("data-detail", "overview")
+        expect(atlas).to_have_attribute("data-selection-kind", "none")
+        self.assertFalse(atlas.get_attribute("data-selected"))
+
+    def zoom_to_topics(self, atlas):
+        for _ in range(12):
+            if atlas.get_attribute("data-detail") != "overview":
+                break
+            atlas.locator('[data-rt-act="in"]').click()
+            self.after_frame(atlas)
+        self.assertIn(atlas.get_attribute("data-detail"), ("topics", "detail"))
+
+    def assert_card_text(self, atlas, minimum_overview_font=12):
+        metrics = atlas.evaluate("""root => {
+          const scale = Number(root.dataset.cameraScale);
+          return [...root.querySelectorAll('.rt-node-short, .rt-node-title, .rt-node-summary')]
+            .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+            .map(el => {
+              const style = getComputedStyle(el), rect = el.getBoundingClientRect();
+              const node = el.closest('[data-node-id]'), card = node.getBoundingClientRect();
+              return {id: node.dataset.nodeId, kind: el.className,
+                screenFont: parseFloat(style.fontSize) * scale,
+                height: rect.height, line: parseFloat(style.lineHeight) * scale,
+                overflow: Math.max(card.left - rect.left, rect.right - card.right,
+                  card.top - rect.top, rect.bottom - card.bottom),
+              };
+            });
+        }""")
+        self.assertTrue(metrics)
+        for metric in metrics:
+            self.assertLessEqual(metric["overflow"], 1, metric)
+            if metric["kind"] == "rt-node-short":
+                self.assertGreaterEqual(metric["screenFont"], minimum_overview_font - 0.15, metric)
+            if metric["kind"] == "rt-node-title":
+                self.assertGreaterEqual(metric["height"] + 1, metric["line"], metric)
+
+    def assert_topics_follow_selection(self, atlas, data):
+        expanded = set((atlas.get_attribute("data-expanded-stages") or "").split())
+        visible = set(
+            atlas.locator('[data-kind="topic"]:visible').evaluate_all(
+                "els => els.map(el => el.dataset.nodeId)"
+            )
+        )
+        allowed = {
+            node["id"]
+            for node in data["nodes"]
+            if node["kind"] == "topic" and node.get("parentId") in expanded
+        }
+        self.assertTrue(visible, "A focused branch should reveal its lecture topics.")
+        self.assertTrue(visible.issubset(allowed), (visible, allowed))
+        hidden = atlas.locator('[data-kind="topic"][hidden]')
+        self.assertTrue(
+            hidden.evaluate_all("els => els.every(el => el.tabIndex === -1)"),
+            "Semantic zoom must remove hidden topics from keyboard navigation.",
+        )
+
+    def test_hierarchy_and_semantic_zoom(self):
+        page = self.page()
+        atlas, data = self.open_atlas(page)
+        self.reset(atlas)
+        nodes = {node["id"]: node for node in data["nodes"]}
+        self.assertEqual(len(nodes), len(data["nodes"]), "Node identities are unique.")
+        models = {node["model"]: node for node in nodes.values() if node["kind"] == "model"}
+        self.assertEqual(set(models), {"wan", "h3"})
+        stages = [node for node in nodes.values() if node["kind"] == "stage"]
+        self.assertEqual(len(stages), 12)
+        self.assertEqual(
+            {node["stageKey"] for node in stages if node["model"] == "wan"},
+            {node["stageKey"] for node in stages if node["model"] == "h3"},
+        )
+        for edge in data["edges"]:
+            self.assertIn(edge["source"], nodes)
+            self.assertIn(edge["target"], nodes)
+
+        left = self.node(atlas, models["wan"]["id"]).bounding_box()
+        right = self.node(atlas, models["h3"]["id"]).bounding_box()
+        self.assertLess(left["x"] + left["width"], right["x"])
+        shared = [node for node in nodes.values() if node["kind"] == "shared"]
+        self.assertGreaterEqual(len(shared), 3)
+        for node in shared:
+            bridges = [
+                edge for edge in data["edges"]
+                if edge["type"] == "bridge" and node["id"] in (edge["source"], edge["target"])
+            ]
+            sides = set()
+            for edge in bridges:
+                neighbor = edge["target"] if edge["source"] == node["id"] else edge["source"]
+                sides.add(nodes[neighbor]["model"])
+                self.assertTrue(edge.get("reason", "").strip(), edge)
+            self.assertTrue({"wan", "h3"}.issubset(sides), node["id"])
+            box = self.node(atlas, node["id"]).bounding_box()
+            self.assertGreater(box["x"], left["x"])
+            self.assertLess(box["x"], right["x"])
+
+        expect(atlas.locator('[data-kind="topic"]:visible')).to_have_count(0)
+        self.assert_card_text(atlas)
+        self.no_overflow(page)
+        self.screenshot(page, "overview-1440")
+
+        selected = next(
+            stage for stage in stages
+            if stage["model"] == "wan" and stage["stageKey"] == "attention"
+        )
+        initial_camera = self.camera(atlas)
+        self.node(atlas, selected["id"]).focus()
+        page.keyboard.press("Enter")
+        self.after_frame(atlas)
+        expect(atlas).to_have_attribute("data-selected", selected["id"])
+        expect(atlas.locator("[data-rt-inspector]")).to_be_visible()
+        self.assertIn(selected["id"], atlas.get_attribute("data-expanded-stages"))
+        self.assert_topics_follow_selection(atlas, data)
+        for _ in range(7):
+            if atlas.get_attribute("data-detail") == "detail":
+                break
+            atlas.locator('[data-rt-act="in"]').click()
+            self.after_frame(atlas)
+        expect(atlas).to_have_attribute("data-detail", "detail")
+        self.assert_topics_follow_selection(atlas, data)
+        self.assert_card_text(atlas)
+        self.screenshot(page, "detail-1440")
+        self.no_overflow(page)
+
+        atlas.locator('[data-rt-act="back"]').click()
+        self.assert_finite_camera(self.camera(atlas))
+        # The full-view action is available even after panning into a branch.
+        self.reset(atlas)
+        restored = self.camera(atlas)
+        self.assertAlmostEqual(restored["z"], initial_camera["z"], places=3)
+        expect(atlas.locator('[data-kind="topic"]:visible')).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+    def test_shared_theme_search_and_reading_return(self):
+        page = self.page()
+        atlas, data = self.open_atlas(page)
+        self.reset(atlas)
+        theme = next(
+            node for node in data["nodes"]
+            if node["kind"] == "shared" and node.get("stageKey") == "attention"
+        )
+        self.node(atlas, theme["id"]).click()
+        self.after_frame(atlas)
+        expect(atlas).to_have_attribute("data-selected", theme["id"])
+        expect(atlas.locator("[data-rt-title]")).to_have_text(theme["title"])
+        self.assertEqual(len(atlas.get_attribute("data-expanded-stages").split()), 2)
+        relation_text = atlas.locator("[data-rt-relations]").inner_text()
+        for edge in data["edges"]:
+            if edge["type"] == "bridge" and theme["id"] in (edge["source"], edge["target"]):
+                self.assertIn(edge["reason"], relation_text)
+        self.screenshot(page, "theme-1440")
+        self.zoom_to_topics(atlas)
+        self.assert_topics_follow_selection(atlas, data)
+        self.assert_card_text(atlas)
+
+        topic = next(
+            node for node in data["nodes"]
+            if node["kind"] == "topic" and (node.get("href") or "").startswith("/portal/dist/")
+        )
+        search = atlas.locator("[data-rt-search]")
+        search.fill(topic["title"])
+        results = atlas.locator("[data-rt-results]")
+        expect(results).to_be_visible()
+        results.locator(f'[data-rt-search-target="{topic["id"]}"]').click()
+        self.after_frame(atlas)
+        expect(atlas).to_have_attribute("data-selected", topic["id"])
+        expect(atlas.locator("[data-rt-title]")).to_have_text(topic["title"])
+        self.assert_topics_follow_selection(atlas, data)
+        camera = self.camera(atlas)
+        link = atlas.locator("[data-rt-open]")
+        expect(link).to_be_visible()
+        self.assertEqual(urlsplit(link.get_attribute("href")).path, urlsplit(topic["href"]).path)
+        if link.get_attribute("target") == "_blank":
+            with page.expect_popup() as opened:
+                link.click()
+            lesson = opened.value
+            lesson.wait_for_load_state("domcontentloaded")
+            expect(lesson.locator("h1").first).to_be_visible()
+            lesson.close()
+        else:
+            link.click()
+            expect(page).to_have_url(self.base + topic["href"])
+            expect(page.locator("h1").first).to_be_visible()
+            page.go_back()
+            atlas = page.locator("[data-rt]")
+            expect(atlas).to_have_attribute("data-rt-ready", "true")
+        expect(atlas).to_have_attribute("data-selected", topic["id"])
+        returned = self.camera(atlas)
+        self.assertAlmostEqual(returned["z"], camera["z"], places=3)
+        self.assertAlmostEqual(returned["x"], camera["x"], delta=2)
+        self.assertAlmostEqual(returned["y"], camera["y"], delta=2)
+        atlas.locator("[data-rt-viewport]").focus()
+        page.keyboard.press("Escape")
+        expect(atlas.locator("[data-rt-inspector]")).not_to_be_visible()
+        self.no_overflow(page)
+        self.assertEqual(self.errors, [])
+
+    def test_pointer_touch_and_small_screen(self):
+        page = self.page()
+        atlas, _ = self.open_atlas(page)
+        self.reset(atlas)
+        viewport = atlas.locator("[data-rt-viewport]")
+        viewport.scroll_into_view_if_needed()
+        box = viewport.bounding_box()
+        anchor = {"x": box["width"] * 0.38, "y": box["height"] * 0.4}
+        before = self.camera(atlas)
+        page.mouse.move(box["x"] + anchor["x"], box["y"] + anchor["y"])
+        page.mouse.wheel(0, -180)
+        page.wait_for_function(
+            "z => Number(document.querySelector('[data-rt]').dataset.cameraScale) > z", arg=before["z"]
+        )
+        after = self.camera(atlas)
+        for axis in ("x", "y"):
+            world = (anchor[axis] - before[axis]) / before["z"]
+            self.assertAlmostEqual(after[axis] + world * after["z"], anchor[axis], delta=2)
+        page.mouse.move(box["x"] + 12, box["y"] + 12)
+        page.mouse.down()
+        page.mouse.move(box["x"] + 84, box["y"] + 52, steps=5)
+        page.mouse.up()
+        panned = self.camera(atlas)
+        self.assertGreater(abs(panned["x"] - after["x"]), 20)
+        expect(atlas).to_have_attribute("data-selection-kind", "none")
+        viewport.focus()
+        page.keyboard.press("Home")
+        expect(atlas).to_have_attribute("data-detail", "overview")
+
+        mobile = self.page(390, 844)
+        atlas, data = self.open_atlas(mobile)
+        self.reset(atlas)
+        self.no_overflow(mobile)
+        self.assert_card_text(atlas, minimum_overview_font=11)
+        viewport = atlas.locator("[data-rt-viewport]")
+        viewport.scroll_into_view_if_needed()
+        box = viewport.bounding_box()
+        cy = max(box["y"], 0) + min(box["height"], 844 - max(box["y"], 0)) * 0.55
+        cx = box["x"] + box["width"] / 2
+        touch = mobile.context.new_cdp_session(mobile)
+        before = self.camera(atlas)
+        # Browser-generated touch input exercises pointer capture and gesture
+        # cancellation, which dispatching JavaScript events would not verify.
+        touch.send("Input.dispatchTouchEvent", {
+            "type": "touchStart", "touchPoints": [
+                {"id": 0, "x": cx - 24, "y": cy}, {"id": 1, "x": cx + 24, "y": cy}
+            ]
+        })
+        touch.send("Input.dispatchTouchEvent", {
+            "type": "touchMove", "touchPoints": [
+                {"id": 0, "x": cx - 72, "y": cy}, {"id": 1, "x": cx + 72, "y": cy}
+            ]
+        })
+        touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        mobile.wait_for_function(
+            "z => Number(document.querySelector('[data-rt]').dataset.cameraScale) > z", arg=before["z"]
+        )
+        pinched = self.camera(atlas)
+        self.assert_finite_camera(pinched)
+        touch.send("Input.dispatchTouchEvent", {
+            "type": "touchStart", "touchPoints": [{"id": 0, "x": cx, "y": cy}]
+        })
+        touch.send("Input.dispatchTouchEvent", {
+            "type": "touchMove", "touchPoints": [{"id": 0, "x": cx + 35, "y": cy + 28}]
+        })
+        touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        mobile.wait_for_function(
+            "x => Math.abs(Number(document.querySelector('[data-rt]').dataset.cameraX) - x) > 10", arg=pinched["x"]
+        )
+        expect(atlas).to_have_attribute("data-selection-kind", "none")
+        self.reset(atlas)
+        theme = next(node for node in data["nodes"] if node["kind"] == "shared")
+        self.node(atlas, theme["id"]).tap()
+        self.after_frame(atlas)
+        expect(atlas.locator("[data-rt-inspector]")).to_be_visible()
+        self.assertEqual(len(atlas.get_attribute("data-expanded-stages").split()), 2)
+        self.no_overflow(mobile)
+        inspector = atlas.locator("[data-rt-inspector]").bounding_box()
+        self.assertGreaterEqual(inspector["x"], -1)
+        self.assertLessEqual(inspector["x"] + inspector["width"], 391)
+        self.screenshot(mobile, "theme-390")
+        self.zoom_to_topics(atlas)
+        self.assert_topics_follow_selection(atlas, data)
+        atlas.locator('[data-rt-act="close"]').tap()
+        expect(atlas.locator("[data-rt-inspector]")).not_to_be_visible()
+        self.reset(atlas)
+        self.screenshot(mobile, "overview-390")
+        self.assertEqual(self.errors, [])
+
+    def test_directory_without_javascript(self):
+        page = self.page(390, 844, javascript=False)
+        response = page.goto(self.base + ATLAS_PATH)
+        self.assertTrue(response.ok)
+        index = page.locator('.rt-reading-index')
+        index.locator(':scope > summary').click()
+        link = index.locator('a[href^="/portal/dist/questions/"]').first
+        expect(link).to_be_visible()
+        href = link.get_attribute('href')
+        self.no_overflow(page)
+        link.click()
+        expect(page).to_have_url(self.base + href)
+        expect(page.locator('h1').first).to_be_visible()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
