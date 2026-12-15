@@ -106,6 +106,9 @@ function createController(root) {
   // Changed geometry starts at its own overview, not a previously saved camera.
   const signature = nodes.map((node) => `${node.id}:${node.x},${node.y},${node.width},${node.height}`).join('|');
   const camera = { x: 0, y: 0, z: 1 };
+  // 滚轮与按钮缩放的落点。camera 每帧向 goal 靠拢，锚点始终按 goal 计算，
+  // 所以连续滚动时指针下的内容不会漂移。
+  const goal = { x: 0, y: 0, z: 1 };
   let selected = null;
   let selectionKind = 'none';
   let focusedGroup = null;
@@ -124,6 +127,26 @@ function createController(root) {
   const visibleNodes = new Set();
   const pointers = new Map();
   let gesture = null;
+  // 逐帧渲染只写真正变化的状态，避免每帧重排整张画布。
+  const nodeState = new Map(nodes.map((node) => [node.id, { shown: null, selected: null, related: null, inContext: null, dimmed: null, tab: null }]));
+  const edgeState = new Map(edges.map((edge) => [edge.id, { shown: null, active: null, inContext: null, dimmed: null, selected: null, width: null, tab: null }]));
+  const edgeLines = new Map();
+  const backButtons = Array.from(root.querySelectorAll('[data-rt-act="back"]'));
+  const fitButtons = Array.from(root.querySelectorAll('[data-rt-act="fit-selection"]'));
+  const focusButtons = Array.from(root.querySelectorAll('[data-rt-focus]'));
+  let appliedDetail = '';
+  let appliedExpanded = '';
+  let appliedScale = '';
+  let appliedReadout = '';
+  let appliedLevel = '';
+  let appliedCrumb = '';
+  let appliedBack = null;
+  let appliedFit = null;
+  let appliedFocus = null;
+  let miniFrame = 0;
+  let lastCameraKey = '';
+  let neighborhoodKey = '';
+  let neighborhood = null;
 
   const safeHref = (value) => {
     if (typeof value !== 'string' || !value.trim()) return null;
@@ -141,7 +164,10 @@ function createController(root) {
     return link;
   };
 
+  let viewCache = null;
+  const invalidateView = () => { viewCache = null; };
   function viewRect() {
+    if (viewCache) return viewCache;
     const box = viewport.getBoundingClientRect();
     const view = { x: 0, y: 0, width: viewport.clientWidth, height: viewport.clientHeight };
     if (inspector && !inspector.hidden) {
@@ -155,6 +181,7 @@ function createController(root) {
         else if (overlapY > view.height * 0.45 && pane.left > box.left + 40) view.width = Math.max(180, pane.left - box.left);
       }
     }
+    viewCache = view;
     return view;
   }
   const viewCentre = (view = viewRect()) => ({ x: view.x + view.width / 2, y: view.y + view.height / 2 });
@@ -163,7 +190,7 @@ function createController(root) {
     const box = viewport.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
-  const snapshot = () => ({ ...camera, selected, selectionKind, focusedGroup, view: viewRect() });
+  const snapshot = () => ({ ...camera, selected, selectionKind, focusedGroup, view: { ...viewRect() } });
 
   function fitScale(bounds, view, maximum, padding) {
     return clamp(Math.min(
@@ -206,6 +233,7 @@ function createController(root) {
   function setCamera(next, animate = false) {
     cancelAnimation();
     const target = normalizedCamera(next);
+    Object.assign(goal, target);
     if (!animate || reducedMotion.matches) { Object.assign(camera, target); requestRender(); return; }
     const start = { ...camera };
     const began = performance.now();
@@ -215,8 +243,29 @@ function createController(root) {
       camera.x = start.x + (target.x - start.x) * eased;
       camera.y = start.y + (target.y - start.y) * eased;
       camera.z = Math.exp(Math.log(start.z) + (Math.log(target.z) - Math.log(start.z)) * eased);
+      if (progress === 1) Object.assign(camera, target);
       requestRender();
       animation = progress < 1 ? requestAnimationFrame(tick) : 0;
+    };
+    animation = requestAnimationFrame(tick);
+  }
+  // 滚轮与按钮缩放走指数逼近：每格滚轮只更新落点，画面连续滑过去。
+  function glideTo(next) {
+    const target = normalizedCamera(next);
+    Object.assign(goal, target);
+    if (reducedMotion.matches) { setCamera(target); return; }
+    cancelAnimation();
+    let last = performance.now();
+    const tick = (now) => {
+      const step = 1 - Math.exp(-Math.min(64, now - last) / 90);
+      last = now;
+      camera.x += (goal.x - camera.x) * step;
+      camera.y += (goal.y - camera.y) * step;
+      camera.z = Math.exp(Math.log(camera.z) + (Math.log(goal.z) - Math.log(camera.z)) * step);
+      const settled = Math.abs(goal.x - camera.x) < 0.35 && Math.abs(goal.y - camera.y) < 0.35 && Math.abs(goal.z / camera.z - 1) < 0.0015;
+      if (settled) { Object.assign(camera, goal); animation = 0; }
+      else animation = requestAnimationFrame(tick);
+      requestRender();
     };
     animation = requestAnimationFrame(tick);
   }
@@ -226,11 +275,13 @@ function createController(root) {
     const z = fitScale(bounds, view, maximum, padding);
     return { x: view.x + (view.width - bounds.width * z) / 2 - bounds.x * z, y: view.y + (view.height - bounds.height * z) / 2 - bounds.y * z, z };
   }
-  function zoomAt(factor, point) {
+  function zoomAt(factor, point, glide = false) {
     fitIntent = null;
-    const world = toWorld(point);
-    const z = clamp(camera.z * factor, overviewScale(), MAX_SCALE);
-    setCamera({ x: point.x - world.x * z, y: point.y - world.y * z, z });
+    const base = glide ? goal : camera;
+    const world = { x: (point.x - base.x) / base.z, y: (point.y - base.y) / base.z };
+    const z = clamp(base.z * factor, overviewScale(), MAX_SCALE);
+    const next = { x: point.x - world.x * z, y: point.y - world.y * z, z };
+    if (glide) glideTo(next); else setCamera(next);
   }
   function stageFor(node) {
     if (!node) return null;
@@ -262,6 +313,8 @@ function createController(root) {
     return chosen;
   }
   function selectionNeighborhood() {
+    const key = `${selectionKind}:${selected}`;
+    if (key === neighborhoodKey && neighborhood) return neighborhood;
     const related = new Set();
     const activeEdges = new Set();
     const walkParents = (id, seen = new Set()) => {
@@ -286,7 +339,9 @@ function createController(root) {
       walkParents(edge.source);
       walkParents(edge.target);
     }
-    return { related, activeEdges };
+    neighborhoodKey = key;
+    neighborhood = { related, activeEdges };
+    return neighborhood;
   }
 
   const edgeElements = new Map();
@@ -323,6 +378,7 @@ function createController(root) {
     group.append(line, hit, title);
     svg.append(group);
     edgeElements.set(edge.id, group);
+    edgeLines.set(edge.id, line);
   });
 
   function updateURL() {
@@ -359,6 +415,7 @@ function createController(root) {
     root.classList.toggle('has-selection', open);
     if (!inspector) return;
     inspector.hidden = !open;
+    invalidateView();
     if (!open) { lastView = viewRect(); return; }
     const node = selectionKind === 'node' ? byId.get(selected) : null;
     const edge = selectionKind === 'edge' ? edgeById.get(selected) : null;
@@ -598,31 +655,42 @@ function createController(root) {
     const expanded = expandedStages();
     const { related, activeEdges } = selectionNeighborhood();
     const contextNodes = new Set(nodes.filter((node) => expanded.has(stageFor(node))).map((node) => node.id));
-    root.dataset.detail = detail;
-    root.dataset.expandedStages = Array.from(expanded).join(' ');
+    const expandedKey = Array.from(expanded).join(' ');
+    const scaleText = camera.z.toFixed(6);
+    if (appliedDetail !== detail) { appliedDetail = detail; root.dataset.detail = detail; }
+    if (appliedExpanded !== expandedKey) { appliedExpanded = expandedKey; root.dataset.expandedStages = expandedKey; }
     root.dataset.cameraX = camera.x.toFixed(4);
     root.dataset.cameraY = camera.y.toFixed(4);
-    root.dataset.cameraScale = camera.z.toFixed(6);
+    root.dataset.cameraScale = scaleText;
     root.dataset.minScale = overviewScale(view).toFixed(6);
-    root.style.setProperty('--rt-scale', camera.z.toFixed(6));
-    canvas.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})`;
+    // 缩放比例只作用于画布内的短标题，写在画布上可把样式重算限制在这一棵子树。
+    if (appliedScale !== scaleText) { appliedScale = scaleText; canvas.style.setProperty('--rt-scale', scaleText); }
+    canvas.style.transform = `translate(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px) scale(${scaleText})`;
     canvas.style.transformOrigin = '0 0';
     visibleNodes.clear();
     const onScreenNodes = new Set();
     nodes.forEach((node) => {
       const element = elements.get(node.id);
       const shown = !node.level || detail !== 'overview' && (expanded.has(stageFor(node)) || selectionKind === 'node' && selected === node.id);
-      element.hidden = !shown;
-      element.style.display = shown ? '' : 'none';
-      element.dataset.selected = String(selectionKind === 'node' && selected === node.id);
-      element.dataset.related = String(related.has(node.id));
-      element.dataset.inContext = String(contextNodes.has(node.id));
-      element.dataset.dimmed = String(Boolean(selected) && !related.has(node.id) && !contextNodes.has(node.id));
-      element.setAttribute('aria-pressed', String(selectionKind === 'node' && selected === node.id));
-      element.setAttribute('aria-expanded', String(selectionKind === 'node' && selected === node.id));
+      const isSelected = selectionKind === 'node' && selected === node.id;
+      const isRelated = related.has(node.id);
+      const inContext = contextNodes.has(node.id);
+      const dimmed = Boolean(selected) && !isRelated && !inContext;
       const onScreen = node.x * camera.z + camera.x < view.x + view.width && (node.x + node.width) * camera.z + camera.x > view.x
         && node.y * camera.z + camera.y < view.y + view.height && (node.y + node.height) * camera.z + camera.y > view.y;
-      element.tabIndex = shown && onScreen ? 0 : -1;
+      const tab = shown && onScreen ? 0 : -1;
+      const state = nodeState.get(node.id);
+      if (state.shown !== shown) { state.shown = shown; element.hidden = !shown; element.style.display = shown ? '' : 'none'; }
+      if (state.selected !== isSelected) {
+        state.selected = isSelected;
+        element.dataset.selected = String(isSelected);
+        element.setAttribute('aria-pressed', String(isSelected));
+        element.setAttribute('aria-expanded', String(isSelected));
+      }
+      if (state.related !== isRelated) { state.related = isRelated; element.dataset.related = String(isRelated); }
+      if (state.inContext !== inContext) { state.inContext = inContext; element.dataset.inContext = String(inContext); }
+      if (state.dimmed !== dimmed) { state.dimmed = dimmed; element.dataset.dimmed = String(dimmed); }
+      if (state.tab !== tab) { state.tab = tab; element.tabIndex = tab; }
       if (shown) visibleNodes.add(node.id);
       if (shown && onScreen) onScreenNodes.add(node.id);
     });
@@ -631,28 +699,49 @@ function createController(root) {
       const active = activeEdges.has(edge.id);
       const inContext = edge.type === 'structure' && contextNodes.has(edge.source) && contextNodes.has(edge.target);
       const shown = visibleNodes.has(edge.source) && visibleNodes.has(edge.target) && (edge.type !== 'dependency' || active);
-      group.style.display = shown ? '' : 'none';
-      group.dataset.active = String(active);
-      group.dataset.inContext = String(inContext);
-      group.dataset.dimmed = String(Boolean(selected) && !active && !inContext);
-      group.dataset.selected = String(selectionKind === 'edge' && selected === edge.id);
-      group.querySelector('.rt-edge-line').style.strokeWidth = active ? '2.7' : edge.type === 'structure' && byId.get(edge.source).kind === 'model' ? '2.7' : '1.35';
+      const dimmed = Boolean(selected) && !active && !inContext;
+      const isSelected = selectionKind === 'edge' && selected === edge.id;
+      const width = active ? '2.7' : edge.type === 'structure' && byId.get(edge.source).kind === 'model' ? '2.7' : '1.35';
       const onScreen = onScreenNodes.has(edge.source) || onScreenNodes.has(edge.target);
-      group.setAttribute('tabindex', shown && onScreen && (edge.type === 'bridge' || active) ? '0' : '-1');
-      group.setAttribute('aria-pressed', String(selectionKind === 'edge' && selected === edge.id));
+      const tab = shown && onScreen && (edge.type === 'bridge' || active) ? '0' : '-1';
+      const state = edgeState.get(edge.id);
+      if (state.shown !== shown) { state.shown = shown; group.style.display = shown ? '' : 'none'; }
+      if (state.active !== active) { state.active = active; group.dataset.active = String(active); }
+      if (state.inContext !== inContext) { state.inContext = inContext; group.dataset.inContext = String(inContext); }
+      if (state.dimmed !== dimmed) { state.dimmed = dimmed; group.dataset.dimmed = String(dimmed); }
+      if (state.selected !== isSelected) {
+        state.selected = isSelected;
+        group.dataset.selected = String(isSelected);
+        group.setAttribute('aria-pressed', String(isSelected));
+      }
+      if (state.width !== width) { state.width = width; edgeLines.get(edge.id).style.strokeWidth = width; }
+      if (state.tab !== tab) { state.tab = tab; group.setAttribute('tabindex', tab); }
     });
-    if (readout) readout.textContent = `${Math.round(camera.z * 100)}%`;
-    if (levelLabel) levelLabel.textContent = detail === 'overview' ? '结构全景' : detail === 'topics' ? '讲义摘要' : '主题细节';
+    const readoutText = `${Math.round(camera.z * 100)}%`;
+    if (readout && appliedReadout !== readoutText) { appliedReadout = readoutText; readout.textContent = readoutText; }
+    const levelText = detail === 'overview' ? '结构全景' : detail === 'topics' ? '讲义摘要' : '主题细节';
+    if (levelLabel && appliedLevel !== levelText) { appliedLevel = levelText; levelLabel.textContent = levelText; }
     if (crumb) {
       const node = selectionKind === 'node' && byId.get(selected);
       const edge = selectionKind === 'edge' && edgeById.get(selected);
-      crumb.textContent = node ? `${node.model === 'wan' ? 'Wan' : node.model === 'h3' ? 'H3' : '共同主题'} / ${node.shortTitle || node.title}`
+      const crumbText = node ? `${node.model === 'wan' ? 'Wan' : node.model === 'h3' ? 'H3' : '共同主题'} / ${node.shortTitle || node.title}`
         : edge ? edge.label || '主题关系' : focusedGroup === 'wan' ? 'Wan 的解析' : focusedGroup === 'h3' ? 'H3 的解析' : focusedGroup === 'shared' ? '共同主题' : '双模型全景';
+      if (appliedCrumb !== crumbText) { appliedCrumb = crumbText; crumb.textContent = crumbText; }
     }
-    root.querySelectorAll('[data-rt-act="back"]').forEach((button) => { button.disabled = !history.length; });
-    root.querySelectorAll('[data-rt-act="fit-selection"]').forEach((button) => { button.disabled = !selected; });
-    root.querySelectorAll('[data-rt-focus]').forEach((button) => { button.setAttribute('aria-pressed', String(button.dataset.rtFocus === focusedGroup)); });
-    drawMini(view);
+    const backDisabled = !history.length;
+    if (appliedBack !== backDisabled) { appliedBack = backDisabled; backButtons.forEach((button) => { button.disabled = backDisabled; }); }
+    const fitDisabled = !selected;
+    if (appliedFit !== fitDisabled) { appliedFit = fitDisabled; fitButtons.forEach((button) => { button.disabled = fitDisabled; }); }
+    const focusKey = focusedGroup || '';
+    if (appliedFocus !== focusKey) {
+      appliedFocus = focusKey;
+      focusButtons.forEach((button) => { button.setAttribute('aria-pressed', String(button.dataset.rtFocus === focusedGroup)); });
+    }
+    // 小地图在运动中每三帧重画一次，静止后必定补画，拖动时不再抢主画面的帧。
+    const cameraKey = `${camera.x.toFixed(1)}|${camera.y.toFixed(1)}|${scaleText}`;
+    const atRest = camera.x === goal.x && camera.y === goal.y && camera.z === goal.z;
+    miniFrame += 1;
+    if (atRest || cameraKey === lastCameraKey || miniFrame % 3 === 0) { lastCameraKey = cameraKey; drawMini(view); }
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, 180);
   }
@@ -674,9 +763,9 @@ function createController(root) {
     if (control) {
       const action = control.dataset.rtAct;
       if (action === 'all') showAll();
-      if (action === 'in') zoomAt(1.25, viewCentre());
-      if (action === 'out') zoomAt(1 / 1.25, viewCentre());
-      if (action === 'reset') zoomAt(1 / camera.z, viewCentre());
+      if (action === 'in') zoomAt(1.25, viewCentre(), true);
+      if (action === 'out') zoomAt(1 / 1.25, viewCentre(), true);
+      if (action === 'reset') zoomAt(1 / goal.z, viewCentre(), true);
       if (action === 'close') clearSelection(true);
       if (action === 'back' && history.length) restoreSnapshot(history.pop());
       if (action === 'fit-selection') {
@@ -701,7 +790,7 @@ function createController(root) {
   on(viewport, 'dblclick', (event) => {
     if (event.target.closest('a, input, textarea, [data-rt-inspector]')) return;
     event.preventDefault();
-    zoomAt(1.5, pointerPosition(event));
+    zoomAt(1.5, pointerPosition(event), true);
   });
   on(viewport, 'wheel', (event) => {
     if (event.target.closest('[data-rt-inspector], [data-rt-results], input, select, textarea')) return;
@@ -710,7 +799,7 @@ function createController(root) {
     if (event.shiftKey) {
       fitIntent = null;
       setCamera({ ...camera, x: camera.x - event.deltaY * unit, y: camera.y - event.deltaX * unit });
-    } else zoomAt(Math.exp(clamp(-event.deltaY * unit * (event.ctrlKey ? 0.009 : 0.0025), -0.65, 0.65)), pointerPosition(event));
+    } else zoomAt(Math.exp(clamp(-event.deltaY * unit * (event.ctrlKey ? 0.009 : 0.0025), -0.65, 0.65)), pointerPosition(event), true);
   }, { passive: false });
 
   function startPinch() {
@@ -799,7 +888,7 @@ function createController(root) {
     if (event.target.closest('input, textarea, select, [data-rt-inspector]')) return;
     const edge = event.target.closest('[data-edge-id]');
     if (edge && ['Enter', ' '].includes(event.key)) { event.preventDefault(); selectEdge(edge.dataset.edgeId); return; }
-    if (['+', '=', '-', '_'].includes(event.key)) { event.preventDefault(); zoomAt(['+', '='].includes(event.key) ? 1.25 : 1 / 1.25, viewCentre()); }
+    if (['+', '=', '-', '_'].includes(event.key)) { event.preventDefault(); zoomAt(['+', '='].includes(event.key) ? 1.25 : 1 / 1.25, viewCentre(), true); }
     else if (['0', 'Home'].includes(event.key)) { event.preventDefault(); showAll(); }
     else if (event.key.startsWith('Arrow')) {
       event.preventDefault();
@@ -851,6 +940,7 @@ function createController(root) {
     if (resizeFrame) cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => {
       resizeFrame = 0;
+      invalidateView();
       const next = viewRect();
       if (lastView && next.width === lastView.width && next.height === lastView.height) return;
       if (fitIntent) {
@@ -872,6 +962,7 @@ function createController(root) {
   let stored;
   try { stored = JSON.parse(sessionStorage.getItem(storageKey)); } catch { /* A fresh overview is the default. */ }
   Object.assign(camera, fittedCamera(overview, 0.62, viewRect().width < 600 ? 16 : 40));
+  Object.assign(goal, camera);
   lastView = viewRect();
   const canRestore = stored?.signature === signature && finiteCamera(stored.state);
   // A new shared deep link wins. Returning from a lesson with the same focus
