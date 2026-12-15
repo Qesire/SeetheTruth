@@ -116,6 +116,7 @@ function createController(root) {
   let resizeFrame = 0;
   let destroyed = false;
   let suppressClickUntil = 0;
+  let consumedTouchTap = false;
   let fitIntent = 'all';
   let lastView;
   let miniProjection;
@@ -365,7 +366,10 @@ function createController(root) {
     const target = edge && byId.get(edge.target);
     textIn('[data-rt-title]', node?.title || edge?.label || '主题关系');
     textIn('[data-rt-summary]', node?.summary || (source && target ? `${source.title} ${edge.type === 'dependency' ? '→' : '↔'} ${target.title}` : ''));
-    textIn('[data-rt-detail]', node?.detail || edge?.reason || '');
+    // Source details remain in graph data. Shared comparisons are displayed
+    // with their two related mechanisms; repeated stage prose appears once.
+    const detail = node && (node.kind === 'shared' || node.detail === node.summary) ? '' : node?.detail || edge?.reason || '';
+    textIn('[data-rt-detail]', detail);
     const openLink = inspector.querySelector('[data-rt-open]');
     const href = node && safeHref(node.href || node.sourceHref);
     if (openLink) {
@@ -394,8 +398,8 @@ function createController(root) {
           relations.append(item);
         });
       } else if (edge) {
-        addRelation(relations, source, { ...edge, label: '联系起点' }, false);
-        addRelation(relations, target, { ...edge, label: '联系终点' }, true);
+        addRelation(relations, source, { ...edge, label: '联系起点', reason: '' }, false);
+        addRelation(relations, target, { ...edge, label: '联系终点', reason: '' }, true);
       }
       relations.hidden = !relations.children.length;
       const section = inspector.querySelector('[data-rt-relations-section]');
@@ -476,6 +480,16 @@ function createController(root) {
   }
   function showAll(rememberView = true, animate = true) {
     if (rememberView) remember();
+    // An explicit overview command also ends any interrupted gesture. Clear
+    // ownership before releasing capture because capture-loss events can bubble.
+    const captured = Array.from(pointers.keys());
+    pointers.clear();
+    gesture = null;
+    suppressClickUntil = 0;
+    consumedTouchTap = false;
+    root.dataset.dragging = 'false';
+    viewport.dataset.dragging = 'false';
+    captured.forEach((id) => { if (viewport.hasPointerCapture(id)) viewport.releasePointerCapture(id); });
     selected = null;
     selectionKind = 'none';
     focusedGroup = null;
@@ -644,6 +658,17 @@ function createController(root) {
   }
   function requestRender() { if (!frame && !destroyed) frame = requestAnimationFrame(render); }
 
+  // A stationary touch is handled at pointerup below. Its compatibility click
+  // is only a duplicate, and may target a different element after camera focus.
+  // A fresh pointerdown always begins a new action; keyboard clicks stay native.
+  on(root, 'pointerdown', () => { consumedTouchTap = false; }, { capture: true });
+  on(root, 'click', (event) => {
+    if (consumedTouchTap && event.detail !== 0) {
+      consumedTouchTap = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, { capture: true });
   on(root, 'click', (event) => {
     const control = event.target.closest('[data-rt-act]');
     if (control) {
@@ -703,7 +728,11 @@ function createController(root) {
     cancelAnimation();
     const point = pointerPosition(event);
     pointers.set(event.pointerId, point);
-    if (pointers.size === 1) gesture = { kind: 'pan', start: point, last: point, moved: false };
+    if (pointers.size === 1) gesture = {
+      kind: 'pan', start: point, last: point, moved: false,
+      pointerType: event.pointerType,
+      tapTarget: event.target.closest('[data-node-id], [data-edge-id]'),
+    };
     else startPinch();
   });
   on(viewport, 'pointermove', (event) => {
@@ -736,6 +765,13 @@ function createController(root) {
   function endPointer(event) {
     if (!pointers.has(event.pointerId)) return;
     const moved = gesture?.moved;
+    let tapTarget = null;
+    if (event.type === 'pointerup' && event.pointerType === 'touch' && pointers.size === 1
+      && gesture?.kind === 'pan' && gesture.pointerType === 'touch' && !moved && gesture.tapTarget) {
+      const point = pointerPosition(event);
+      const released = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-node-id], [data-edge-id]');
+      if (released === gesture.tapTarget && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 5) tapTarget = released;
+    }
     pointers.delete(event.pointerId);
     if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
     if (moved) suppressClickUntil = performance.now() + 300;
@@ -743,6 +779,11 @@ function createController(root) {
       const point = Array.from(pointers.values())[0];
       gesture = { kind: 'pan', start: point, last: point, moved: true };
     } else { gesture = null; root.dataset.dragging = 'false'; viewport.dataset.dragging = 'false'; }
+    if (tapTarget) {
+      consumedTouchTap = true;
+      if (tapTarget.dataset.nodeId) selectNode(tapTarget.dataset.nodeId);
+      else if (tapTarget.dataset.edgeId) selectEdge(tapTarget.dataset.edgeId);
+    }
     persist();
   }
   on(viewport, 'pointerup', endPointer);

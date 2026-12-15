@@ -98,6 +98,11 @@ class BlockLibraryVisualAcceptance(unittest.TestCase):
         self.assertIn("独立示例输入",p.locator("#stateHandoff").inner_text())
         self.assertNotIn("课程关联待检查",p.locator("#stateHandoff").inner_text())
         self.shot("65-video-ab-graph-handoff-desktop.png")
+        # The paper inspector can open when the graph moves under the pointer.
+        # Dismiss it through the reader's keyboard control before navigating.
+        p.keyboard.press("Escape")
+        p.locator("#paperHoverInspector").wait_for(state="hidden")
+        p.locator("#stateHandoff a").evaluate("el => el.scrollIntoView({block:'center',inline:'nearest'})")
         p.locator("#stateHandoff a").click()
         self.assertIn("state_case=video",p.url)
         self.assertIn("五维视频",p.locator("#caseTitle").inner_text())

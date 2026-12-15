@@ -404,6 +404,25 @@ class ResearchAtlas(unittest.TestCase):
 
         mobile = self.page(390, 844)
         atlas, data = self.open_atlas(mobile)
+        mobile.evaluate("""() => {
+          window.__atlasTouchTrace = [];
+          for (const type of ['pointerdown', 'pointerup', 'pointercancel',
+              'lostpointercapture', 'click', 'dblclick']) {
+            document.addEventListener(type, event => {
+              const root = document.querySelector('[data-rt]');
+              const target = event.target.closest('[data-node-id], [data-rt-act], [data-rt-viewport]');
+              if (!target) return;
+              const entry = {type, pointerId: event.pointerId, pointerType: event.pointerType,
+                detail: event.detail, x: event.clientX, y: event.clientY,
+                target: target.dataset.nodeId || target.dataset.rtAct || 'viewport'};
+              window.__atlasTouchTrace.push(entry);
+              if (window.__atlasTouchTrace.length > 90) window.__atlasTouchTrace.shift();
+              setTimeout(() => Object.assign(entry, {prevented: event.defaultPrevented,
+                dragging: root.dataset.dragging, selected: root.dataset.selected,
+                inspector: root.dataset.inspector}), 0);
+            }, true);
+          }
+        }""")
         self.reset(atlas)
         self.no_overflow(mobile)
         self.assert_overview_floor(atlas)
@@ -448,7 +467,16 @@ class ResearchAtlas(unittest.TestCase):
         theme = next(node for node in data["nodes"] if node["kind"] == "shared")
         self.node(atlas, theme["id"]).tap()
         self.after_frame(atlas)
-        expect(atlas.locator("[data-rt-inspector]")).to_be_visible()
+        try:
+            expect(atlas.locator("[data-rt-inspector]")).to_be_visible()
+        except AssertionError:
+            print("ATLAS_TOUCH_DIAGNOSTIC " + json.dumps(mobile.evaluate("""() => ({
+              events: window.__atlasTouchTrace,
+              state: {...document.querySelector('[data-rt]').dataset}
+            })"""), ensure_ascii=False))
+            raise
+        print("ATLAS_TOUCH_EVENTS " + json.dumps(
+            mobile.evaluate("window.__atlasTouchTrace.slice(-8)"), ensure_ascii=False))
         self.assertEqual(len(atlas.get_attribute("data-expanded-stages").split()), 2)
         self.no_overflow(mobile)
         inspector = atlas.locator("[data-rt-inspector]").bounding_box()
