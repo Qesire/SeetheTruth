@@ -1,0 +1,104 @@
+---
+import { byId, itemPath } from '../lib/catalog.js';
+
+const { node, relations = [], tone = 'shared' } = Astro.props;
+const portalItem = node.portal ? byId.get(node.portal) : null;
+const sourceBase = node.href.slice(0, node.href.lastIndexOf('/') + 1);
+---
+<li class:list={['rt-node', `rt-node-${tone}`]}>
+  <div class="rt-node-head">
+    <a class="rt-node-title" href={node.href} target="_blank" rel="noreferrer">{node.title}</a>
+    <span class="rt-kind">{node.kind}</span>
+  </div>
+  {node.fix && <p class="rt-line"><span>固定与改变</span>{node.fix}</p>}
+  {node.earliest && <p class="rt-line"><span>最早可见</span>{node.earliest}</p>}
+  <div class="rt-chips">
+    {portalItem && <a class="rt-chip rt-chip-portal" href={itemPath(portalItem)}>门户讲义 · {portalItem.title}</a>}
+    {relations.map((edge) => (
+      <a class="rt-chip" href={itemPath(edge.item)} title={edge.reason}>
+        <em>{edge.type}</em>{edge.direction === 'out' ? '→' : '←'} {edge.item.title}
+      </a>
+    ))}
+    {node.evidence.map((item) => (
+      <a class="rt-chip rt-chip-file" href={item.href} target="_blank" rel="noreferrer">{item.label}</a>
+    ))}
+  </div>
+  {node.internal.length > 0 && (
+    <p class="rt-internal">
+      <span>关联讲义</span>
+      {node.internal.map((item) => (
+        <a href={sourceBase + item.file} target="_blank" rel="noreferrer">{item.title}</a>
+      ))}
+    </p>
+  )}
+  {node.external.length > 0 && (
+    <details class="rt-external">
+      <summary>外部来源 {node.external.length} 条</summary>
+      <ul>
+        {node.external.map((link) => (
+          <li><a href={link.href} target="_blank" rel="noreferrer">{link.label}</a></li>
+        ))}
+      </ul>
+    </details>
+  )}
+</li>
+
+<style>
+  .rt-node {
+    position: relative;
+    margin: .4rem 0;
+    padding: .5rem .65rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-soft);
+    background: var(--paper-sheet);
+  }
+  .rt-node::before {
+    content: '';
+    position: absolute;
+    left: -1.05rem;
+    top: 1.15rem;
+    width: 1rem;
+    border-top: 1px dashed var(--rt-line, var(--rule));
+  }
+  .rt-node-wan { --rt-line: var(--pen-blue); }
+  .rt-node-h3 { --rt-line: var(--pen-violet); }
+  .rt-node-shared { --rt-line: var(--pen-amber); }
+  .rt-node-head { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+  .rt-node-title { font-weight: 700; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+  .rt-node-title:hover { border-bottom-color: var(--pen-blue); color: var(--pen-blue); }
+  .rt-kind {
+    font: 12px/1.4 var(--font-ui);
+    color: var(--ink-2);
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sketch-sm);
+    padding: 0 .4rem;
+  }
+  .rt-line { margin: .25rem 0 0; font-size: .86rem; color: var(--ink-2); }
+  .rt-line span, .rt-internal span {
+    display: inline-block;
+    margin-right: .4rem;
+    font: 12px/1.5 var(--font-ui);
+    color: var(--ink-3);
+  }
+  .rt-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+  .rt-chip {
+    font: 12.5px/1.5 var(--font-ui);
+    color: var(--ink);
+    text-decoration: none;
+    padding: .1rem .45rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sketch-sm);
+    background: var(--paper);
+  }
+  .rt-chip:hover { background: var(--highlight-blue); border-color: var(--pen-blue); }
+  .rt-chip em { font-style: normal; color: var(--ink-3); margin-right: .25rem; }
+  .rt-chip-portal { background: var(--highlight-green); border-color: var(--pen-green); }
+  .rt-chip-file { background: var(--paper-2); }
+  .rt-internal { margin: .35rem 0 0; font-size: .84rem; color: var(--ink-2); }
+  .rt-internal a { color: var(--pen-blue); margin-right: .5rem; }
+  .rt-external { margin-top: .35rem; font-size: .84rem; }
+  .rt-external summary { cursor: pointer; color: var(--ink-2); font: 12.5px/1.6 var(--font-ui); }
+  .rt-external ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+  .rt-external a { color: var(--pen-blue); }
+</style>
