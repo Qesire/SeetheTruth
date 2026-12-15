@@ -100,6 +100,7 @@ class BlockLibraryVisualAcceptance(unittest.TestCase):
         self.shot("65-video-ab-graph-handoff-desktop.png")
         # The paper inspector can open when the graph moves under the pointer.
         # Dismiss it through the reader's keyboard control before navigating.
+        p.locator(".header .brand").hover()
         p.keyboard.press("Escape")
         p.locator("#paperHoverInspector").wait_for(state="hidden")
         p.locator("#stateHandoff a").evaluate("el => el.scrollIntoView({block:'center',inline:'nearest'})")

@@ -62,6 +62,7 @@
 .rt-node[data-kind="shared"] { padding: 14px 18px; }
 .rt-node[data-kind="shared"] .rt-node-kicker { display: none; }
 .rt-node:hover { border-color: var(--node-accent); box-shadow: 0 5px 15px #38342b12; z-index: 2; }
+.rt-node:focus-visible { outline: 2px dashed var(--node-accent); outline-offset: 5px; }
 .rt-node[data-selected="true"] { border-color: var(--node-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--node-accent) 16%, transparent), 0 5px 18px #38342b12; z-index: 3; }
 .rt-node[data-related="true"] { border-color: var(--node-accent); }
 .rt-node[data-dimmed="true"] { opacity: .32; }
