@@ -2,6 +2,7 @@
 import ResearchTreeColumn from './ResearchTreeColumn.astro';
 import ResearchTreeNode from './ResearchTreeNode.astro';
 import { byId, itemPath, catalog } from '../lib/catalog.js';
+import '../styles/research-tree.css';
 
 const { tree } = Astro.props;
 const [firstTree, secondTree] = tree.trees;
@@ -53,192 +54,127 @@ for (const node of ordered) {
   primaryFiles.add(node.file);
 }
 ---
-<div class="rt">
-  <section class="rt-root">
-    <h2>{tree.root.title}</h2>
-    <p>{tree.root.summary}</p>
-  </section>
+<div class="rt" data-rt>
+  <div class="rt-frame" data-rt-frame>
+  <div class="rt-hud">
+    <div class="rt-hud-group" role="group" aria-label="缩放">
+      <button class="rt-btn" type="button" data-rt-act="out" aria-label="缩小">－</button>
+      <output class="rt-zoom" data-rt-zoom aria-live="polite">100%</output>
+      <button class="rt-btn" type="button" data-rt-act="in" aria-label="放大">＋</button>
+      <button class="rt-btn" type="button" data-rt-act="width">适应宽度</button>
+      <button class="rt-btn" type="button" data-rt-act="all">全图</button>
+      <button class="rt-btn" type="button" data-rt-act="reset">100%</button>
+    </div>
+    <p class="rt-crumb" data-rt-crumb>全图</p>
+    <p class="rt-hint">滚轮平移 · Ctrl+滚轮缩放 · 拖拽平移 · 双击放大 · Esc 取消聚焦</p>
+  </div>
 
-  <nav class="rt-jump" aria-label="研究树分区">
-    <a href={`#rt-${firstTree.id}`}>{firstTree.title}</a>
-    <a href="#rt-band">对照带</a>
-    <a href={`#rt-${secondTree.id}`}>{secondTree.title}</a>
-  </nav>
-
-  <div class="rt-fork" aria-hidden="true"></div>
-
-  <div class="rt-columns">
-    <ResearchTreeColumn entry={firstTree} researchHref={researchHref} primaryFiles={primaryFiles} />
-
-    <aside class="rt-band" id="rt-band">
-      <section class="rt-block">
-        <h3>同场景对照</h3>
-        <ul class="rt-compare">
-          {tree.band.compare.map((row) => (
-            <li>
-              <p class="rt-compare-q">{row.question}</p>
-              <div class="rt-sides">
-                {row.wan.href
-                  ? <a class="rt-side rt-side-wan" href={row.wan.href} target="_blank" rel="noreferrer">{row.wan.text}</a>
-                  : <span class="rt-side rt-side-wan">{row.wan.text}</span>}
-                <span class="rt-vs" aria-hidden="true">⇄</span>
-                {row.h3.href
-                  ? <a class="rt-side rt-side-h3" href={row.h3.href} target="_blank" rel="noreferrer">{row.h3.text}</a>
-                  : <span class="rt-side rt-side-h3">{row.h3.text}</span>}
-              </div>
-            </li>
-          ))}
-        </ul>
+  <div
+    class="rt-viewport"
+    data-rt-viewport
+    tabindex="0"
+    role="group"
+    aria-label="研究树画布：滚轮平移，Ctrl+滚轮缩放，拖拽平移，双击放大，方向键平移"
+  >
+    <div class="rt-canvas" data-rt-canvas>
+      <section class="rt-root">
+        <h2>{tree.root.title}</h2>
+        <p>{tree.root.summary}</p>
       </section>
 
-      <section class="rt-block">
-        <h3>跨树关系 {crosslinks.length} 条</h3>
-        <ul class="rt-cross">
-          {crosslinks.map((edge) => (
-            <li>
-              <p class="rt-cross-head">
-                <a href={itemPath(edge.fromItem)}>{edge.fromItem.title}</a>
-                <em>{edge.type}</em>
-                <a href={itemPath(edge.toItem)}>{edge.toItem.title}</a>
-              </p>
-              <p>{edge.reason}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <nav class="rt-jump" aria-label="研究树分区">
+        <a href={`#rt-${firstTree.id}`}>{firstTree.title}</a>
+        <a href="#rt-band">对照带</a>
+        <a href={`#rt-${secondTree.id}`}>{secondTree.title}</a>
+      </nav>
 
-      <section class="rt-block">
-        <h3>共用讲义与研究谱</h3>
-        <ul class="rt-nodes">
-          {tree.band.shared.map((node) => (
-            <ResearchTreeNode node={node} tone="shared" relations={primaryFiles.has(node.file) ? relationsFor(node.portal) : []} />
-          ))}
-        </ul>
-      </section>
+      <svg class="rt-fork" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="1" d="M50 0 V14 M16.6 14 H83.4 M16.6 14 V40 M50 14 V40 M83.4 14 V40" />
+      </svg>
 
-      <section class="rt-block">
-        <h3>机会谱（按阶段）</h3>
-        {spectrumItem && <p class="rt-block-note"><a href={itemPath(spectrumItem)}>{spectrumItem.title}</a></p>}
-        <div class="rt-spec">
-          {tree.band.spectrum.stages.map((stage) => (
-            <div class="rt-spec-stage">
-              <h4>{stage.name}<small>{stage.question}</small></h4>
-              <ul class="rt-spec-list">
-                {stage.opportunities.map((item) => (
-                  <li>
-                    <span class="rt-oid">{item.id}</span>
-                    <span>{item.title}</span>
-                    <span class="rt-models">{item.models.join(' + ')}</span>
-                  </li>
-                ))}
-              </ul>
+      <div class="rt-columns">
+        <ResearchTreeColumn entry={firstTree} researchHref={researchHref} primaryFiles={primaryFiles} />
+
+        <aside class="rt-band" id="rt-band">
+          <section class="rt-block rt-block-compare">
+            <h3>同场景对照</h3>
+            <ul class="rt-compare">
+              {tree.band.compare.map((row) => (
+                <li>
+                  <p class="rt-compare-q">{row.question}</p>
+                  <div class="rt-sides">
+                    {row.wan.href
+                      ? <a class="rt-side rt-side-wan" href={row.wan.href} target="_blank" rel="noreferrer">{row.wan.text}</a>
+                      : <span class="rt-side rt-side-wan">{row.wan.text}</span>}
+                    <span class="rt-vs" aria-hidden="true">⇄</span>
+                    {row.h3.href
+                      ? <a class="rt-side rt-side-h3" href={row.h3.href} target="_blank" rel="noreferrer">{row.h3.text}</a>
+                      : <span class="rt-side rt-side-h3">{row.h3.text}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section class="rt-block rt-block-cross">
+            <h3>跨树关系 {crosslinks.length} 条</h3>
+            <ul class="rt-cross">
+              {crosslinks.map((edge) => (
+                <li>
+                  <p class="rt-cross-head">
+                    <a href={itemPath(edge.fromItem)}>{edge.fromItem.title}</a>
+                    <em>{edge.type}</em>
+                    <a href={itemPath(edge.toItem)}>{edge.toItem.title}</a>
+                  </p>
+                  <p>{edge.reason}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section class="rt-block rt-block-shared">
+            <h3>共用讲义与研究谱</h3>
+            <ul class="rt-nodes">
+              {tree.band.shared.map((node) => (
+                <ResearchTreeNode node={node} tone="shared" relations={primaryFiles.has(node.file) ? relationsFor(node.portal) : []} />
+              ))}
+            </ul>
+          </section>
+
+          <section class="rt-block rt-block-spec">
+            <h3>机会谱（按阶段）</h3>
+            {spectrumItem && <p class="rt-block-note"><a href={itemPath(spectrumItem)}>{spectrumItem.title}</a></p>}
+            <div class="rt-spec">
+              {tree.band.spectrum.stages.map((stage) => (
+                <div class="rt-spec-stage">
+                  <h4>{stage.name}<small>{stage.question}</small></h4>
+                  <ul class="rt-spec-list">
+                    {stage.opportunities.map((item) => (
+                      <li>
+                        <span class="rt-oid">{item.id}</span>
+                        <span>{item.title}</span>
+                        <span class="rt-models">{item.models.join(' + ')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
-    </aside>
+          </section>
+        </aside>
 
-    <ResearchTreeColumn entry={secondTree} researchHref={researchHref} primaryFiles={primaryFiles} />
+        <ResearchTreeColumn entry={secondTree} researchHref={researchHref} primaryFiles={primaryFiles} />
+      </div>
+    </div>
+
+    <div class="rt-minimap" aria-hidden="true">
+      <canvas data-rt-mini width="352" height="236"></canvas>
+    </div>
+  </div>
   </div>
 </div>
 
-<style>
-  .rt-root {
-    padding: .9rem 1.1rem;
-    border: 1.5px solid var(--edge);
-    border-radius: var(--radius-soft);
-    background: var(--paper-sheet);
-    box-shadow: var(--shadow-sheet);
-    text-align: center;
-  }
-  .rt-root h2 { font-size: 1.35rem; line-height: 1.4; }
-  .rt-root p { margin: .35rem auto 0; max-width: 52rem; font-size: .92rem; color: var(--ink-2); }
-
-  .rt-jump { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin: .8rem 0 0; }
-  .rt-jump a {
-    font: 13px/1.7 var(--font-ui);
-    color: var(--ink);
-    text-decoration: none;
-    padding: .1rem .7rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-sketch-sm);
-    background: var(--paper-sheet);
-  }
-  .rt-jump a:hover { background: var(--highlight-blue); border-color: var(--pen-blue); }
-
-  .rt-fork { height: 1.2rem; margin-top: .7rem; border-top: 1.5px dashed var(--ink-3); }
-  .rt-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 1.1rem;
-    align-items: start;
-  }
-  .rt-columns > * { position: relative; }
-  .rt-columns > *::before {
-    content: '';
-    position: absolute;
-    top: -1.2rem;
-    left: 50%;
-    width: 1.5px;
-    height: 1.2rem;
-    background: var(--ink-3);
-  }
-
-  .rt-band { display: grid; gap: 1rem; }
-  .rt-block {
-    padding: .7rem .85rem;
-    border: 1.5px solid var(--rule);
-    border-radius: var(--radius-soft);
-    background: var(--paper-sheet);
-  }
-  .rt-block h3 { font-size: 1.05rem; line-height: 1.5; margin-bottom: .45rem; }
-  .rt-block-note { margin: 0 0 .5rem; font-size: .85rem; }
-  .rt-block-note a { color: var(--pen-blue); }
-
-  .rt-compare { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
-  .rt-compare li {
-    padding: .45rem .55rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-soft);
-    background: var(--paper);
-  }
-  .rt-compare-q { font-weight: 700; font-size: .92rem; }
-  .rt-sides { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .45rem; margin-top: .35rem; }
-  .rt-side {
-    font-size: .84rem;
-    line-height: 1.55;
-    color: var(--ink);
-    text-decoration: none;
-    border-left: 3px solid var(--pen-blue);
-    padding-left: .45rem;
-  }
-  .rt-side-h3 { border-left-color: var(--pen-violet); }
-  a.rt-side:hover { background: var(--highlight-blue); }
-  .rt-vs { font: 13px/1.6 var(--font-ui); color: var(--ink-3); }
-
-  .rt-cross { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-  .rt-cross li {
-    padding: .4rem .55rem;
-    border: 1px dashed var(--rule);
-    border-radius: var(--radius-soft);
-  }
-  .rt-cross-head { font-size: .88rem; line-height: 1.6; }
-  .rt-cross-head a { color: var(--pen-blue); }
-  .rt-cross-head em { font: 12px/1.5 var(--font-mono); font-style: normal; color: var(--pen-amber); margin: 0 .35rem; }
-  .rt-cross li > p:last-child { margin: .2rem 0 0; font-size: .83rem; color: var(--ink-2); }
-
-  .rt-nodes { list-style: none; margin: 0; padding: 0 0 0 1.1rem; border-left: 1px dashed var(--rule); }
-
-  .rt-spec { display: grid; gap: .55rem; }
-  .rt-spec-stage h4 { font-size: .95rem; line-height: 1.5; }
-  .rt-spec-stage small { display: block; font-size: .8rem; font-weight: 400; color: var(--ink-2); }
-  .rt-spec-list { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .25rem; }
-  .rt-spec-list li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; font-size: .84rem; }
-  .rt-oid { font: 12px/1.5 var(--font-mono); color: var(--pen-violet); }
-  .rt-models { font: 11.5px/1.5 var(--font-mono); color: var(--ink-3); }
-
-  @media (max-width: 1080px) {
-    .rt-columns { grid-template-columns: minmax(0, 1fr); }
-    .rt-fork, .rt-columns > *::before { display: none; }
-  }
-</style>
+<script>
+  import { initResearchTree } from '../lib/research-tree-zoom.js';
+  initResearchTree();
+</script>

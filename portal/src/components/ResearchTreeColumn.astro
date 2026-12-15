@@ -37,6 +37,7 @@ const stageRelations = (node) => (primaryFiles.has(node.file) ? relationsFor(nod
         <div class="rt-stage-head">
           <span class="rt-order">{stage.order}</span>
           <h3>{stage.title}</h3>
+          <button class="rt-focus-btn" type="button" data-rt-focus aria-label={`放大到「${stage.title}」`}>⤢</button>
         </div>
         {stage.detail && <p class="rt-detail">{stage.detail}</p>}
         <ul class="rt-nodes">
@@ -66,6 +67,7 @@ const stageRelations = (node) => (primaryFiles.has(node.file) ? relationsFor(nod
         <div class="rt-stage-head">
           <span class="rt-order">附</span>
           <h3>未归入阶段的讲义与附录</h3>
+          <button class="rt-focus-btn" type="button" data-rt-focus aria-label="放大到「未归入阶段的讲义与附录」">⤢</button>
         </div>
         <ul class="rt-nodes">
           {entry.extra.map((node) => (
@@ -80,6 +82,7 @@ const stageRelations = (node) => (primaryFiles.has(node.file) ? relationsFor(nod
         <div class="rt-stage-head">
           <span class="rt-order">机</span>
           <h3>因果机会（按作用位点）</h3>
+          <button class="rt-focus-btn" type="button" data-rt-focus aria-label="放大到「因果机会（按作用位点）」">⤢</button>
         </div>
         <ul class="rt-opps">
           {entry.research.map((item) => (
@@ -93,102 +96,3 @@ const stageRelations = (node) => (primaryFiles.has(node.file) ? relationsFor(nod
     )}
   </ol>
 </section>
-
-<style>
-  .rt-tree { --rt-line: var(--pen-blue); position: relative; }
-  .rt-tree::before {
-    content: '';
-    position: absolute;
-    top: -1.2rem;
-    left: 50%;
-    width: 1.5px;
-    height: 1.2rem;
-    background: var(--ink-3);
-  }
-  .rt-tree-h3 { --rt-line: var(--pen-violet); }
-  .rt-tree-root {
-    padding: .7rem .9rem;
-    border: 1.5px solid var(--rt-line);
-    border-radius: var(--radius-soft);
-    background: var(--paper-sheet);
-    box-shadow: var(--shadow-sheet);
-  }
-  .rt-tree-root h2 { font-size: 1.25rem; line-height: 1.35; }
-  .rt-tree-root p { margin: .3rem 0 0; font-size: .88rem; color: var(--ink-2); }
-  .rt-spine {
-    list-style: none;
-    margin: 0;
-    padding: 0 0 0 1.2rem;
-    border-left: 1.5px dashed var(--rt-line);
-  }
-  .rt-stage { position: relative; padding: .9rem 0 .2rem .9rem; }
-  .rt-stage::before {
-    content: '';
-    position: absolute;
-    left: -1.2rem;
-    top: 1.55rem;
-    width: 1.2rem;
-    border-top: 1.5px dashed var(--rt-line);
-  }
-  .rt-stage-head { display: flex; gap: .5rem; align-items: baseline; }
-  .rt-order {
-    flex: none;
-    font: 12px/1.6 var(--font-mono);
-    color: var(--ink);
-    background: var(--paper-2);
-    border: 1px solid var(--rt-line);
-    border-radius: var(--radius-sketch-sm);
-    padding: 0 .45rem;
-  }
-  .rt-stage h3 { font-size: 1.02rem; line-height: 1.5; }
-  .rt-detail { margin: .25rem 0 0; font-size: .85rem; color: var(--ink-2); }
-  .rt-nodes {
-    list-style: none;
-    margin: .5rem 0 0;
-    padding: 0 0 0 1.1rem;
-    border-left: 1px dashed var(--rule);
-  }
-  .rt-research { margin: .45rem 0 0; font-size: .84rem; color: var(--ink-2); }
-  .rt-research span { font: 12px/1.5 var(--font-ui); color: var(--ink-3); margin-right: .4rem; }
-  .rt-research a { font: 12.5px/1.5 var(--font-mono); color: var(--pen-red); margin-right: .35rem; }
-  .rt-opps { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .35rem; }
-  .rt-opps li {
-    padding: .4rem .55rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-soft);
-    background: var(--paper-sheet);
-  }
-  .rt-oid { font: 12px/1.5 var(--font-mono); color: var(--pen-violet); margin-right: .4rem; }
-  .rt-opps b { font-size: .92rem; }
-  .rt-opps small { display: block; margin-top: .15rem; font-size: .8rem; color: var(--ink-2); }
-
-  .rt-node-ref {
-    position: relative;
-    margin: .4rem 0;
-    padding: .35rem .6rem;
-    border: 1px dashed var(--rule);
-    border-radius: var(--radius-soft);
-    background: var(--paper);
-  }
-  .rt-node-ref::before {
-    content: '';
-    position: absolute;
-    left: -1.05rem;
-    top: 1rem;
-    width: 1rem;
-    border-top: 1px dashed var(--rt-line);
-  }
-  .rt-ref-title {
-    font-size: .9rem;
-    font-weight: 600;
-    color: var(--ink);
-    text-decoration: none;
-    border-bottom: 1px solid var(--rule);
-  }
-  .rt-ref-title:hover { color: var(--pen-blue); border-bottom-color: var(--pen-blue); }
-  .rt-ref-note { display: block; margin-top: .15rem; font-size: .78rem; color: var(--ink-3); }
-
-  @media (max-width: 1080px) {
-    .rt-tree::before { display: none; }
-  }
-</style>

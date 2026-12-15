@@ -5,7 +5,7 @@ import tree from '../../knowledge/research-tree.json';
 
 const commit = tree.source.commit ? tree.source.commit.slice(0, 7) : '未记录';
 ---
-<Portal title="研究树">
+<Portal title="研究树" wide toc={false}>
   <header class="intro">
     <h1>研究树：Wan 与 H3 的执行拆解</h1>
     <p class="lede">两棵树按各自的执行顺序自上而下拆解，中间对照带组织跨树的概念链接、共用讲义与同阶段研究机会。</p>
