@@ -1,90 +1,59 @@
-const MIN_ZOOM = 0.03;
+const MIN_ZOOM = 0.012;
 const MAX_ZOOM = 3.2;
 const NEAR_ZOOM = 0.65;
 const MID_RADIUS = 64;
 const PAD = 18;
-const GAP = 16;
+const GAP = 18;
+const SPREAD = 2.3;
+const DEPTH_F = [0, 0.5, 0.9, 1];
+const CANVAS_PAD = 320;
+const SAMPLES = 14;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const depthFactor = (depth) => DEPTH_F[Math.min(depth, DEPTH_F.length - 1)];
 
-// 已放置气泡的最小包围圆（迭代逼近），用于每放一颗就重新居中。
-const enclosing = (placed) => {
-  let cx = 0;
-  let cy = 0;
-  placed.forEach((p) => {
-    cx += p.x;
-    cy += p.y;
-  });
-  cx /= placed.length || 1;
-  cy /= placed.length || 1;
-  let R = 0;
-  for (let i = 0; i < 60; i += 1) {
-    let far = placed[0];
-    let farD = -1;
-    for (const p of placed) {
-      const d = Math.hypot(p.x - cx, p.y - cy) + p.item.r;
-      if (d > farD) {
-        farD = d;
-        far = p;
-      }
-    }
-    R = farD;
-    const step = 1 / (i + 2);
-    cx += (far.x - cx) * step;
-    cy += (far.y - cy) * step;
-  }
-  return { cx, cy, R };
-};
-
-// 兄弟气泡定位：极坐标网格上找让包围圆最小的位置，每放一颗就整体重新居中。
-const packSiblings = (items, gap) => {
-  const placed = [];
-  const order = [...items].sort((a, b) => b.r - a.r);
-  for (const item of order) {
-    if (!placed.length) {
-      placed.push({ item, x: 0, y: 0 });
-      continue;
-    }
-    const base = enclosing(placed);
-    const span = base.R + item.r + gap;
-    let best = null;
-    const rings = 24;
-    for (let ring = 0; ring <= rings; ring += 1) {
-      const rho = (span * ring) / rings;
-      const steps = ring === 0 ? 1 : Math.min(180, ring * 8);
-      for (let k = 0; k < steps; k += 1) {
-        const angle = (k / steps) * Math.PI * 2;
-        const x = base.cx + Math.cos(angle) * rho;
-        const y = base.cy + Math.sin(angle) * rho;
-        let free = true;
-        for (const q of placed) {
-          if (Math.hypot(q.x - x, q.y - y) < q.item.r + item.r + gap) {
-            free = false;
-            break;
-          }
-        }
-        if (!free) continue;
-        let score = rho + item.r;
-        for (const q of placed) score = Math.max(score, Math.hypot(q.x - x, q.y - y) + q.item.r);
-        if (!best || score < best.score) best = { x, y, score };
-      }
-    }
-    placed.push({ item, x: best ? best.x : base.cx, y: best ? best.y : base.cy });
-    const next = enclosing(placed);
-    placed.forEach((p) => {
-      p.x -= next.cx;
-      p.y -= next.cy;
-    });
-  }
-  const R = placed.reduce((max, p) => Math.max(max, Math.hypot(p.x, p.y) + p.item.r), 0);
-  return { placed, R };
-};
+const TONE_VAR = { wan: 'var(--pen-blue)', h3: 'var(--pen-violet)', band: 'var(--pen-amber)', root: 'var(--ink)' };
+const TONE_HEX = { wan: '#2f5d8c', h3: '#6b5b95', band: '#b9782b', root: '#3a342b' };
 
 const toneOf = (el) => {
-  if (el.classList.contains('rt-b-wan')) return 'wan';
-  if (el.classList.contains('rt-b-h3')) return 'h3';
-  if (el.classList.contains('rt-b-root')) return 'root';
-  return 'band';
+  let node = el;
+  while (node && node.classList) {
+    if (node.classList.contains('rt-b-wan')) return 'wan';
+    if (node.classList.contains('rt-b-h3')) return 'h3';
+    if (node.classList.contains('rt-b-band')) return 'band';
+    if (node.classList.contains('rt-b-root')) return 'root';
+    node = node.parentElement?.closest('.rt-bubble') ?? null;
+  }
+  return 'root';
+};
+
+const bezier = (p0, p1, p2, p3, t) => {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+  };
+};
+
+// 一段由粗到细的根：沿贝塞尔取样，按法线两侧偏移成闭合形状。
+const taperPath = (p0, p1, p2, p3, w0, w1) => {
+  const left = [];
+  const right = [];
+  for (let i = 0; i <= SAMPLES; i += 1) {
+    const t = i / SAMPLES;
+    const point = bezier(p0, p1, p2, p3, t);
+    const before = bezier(p0, p1, p2, p3, Math.max(0, t - 0.01));
+    const after = bezier(p0, p1, p2, p3, Math.min(1, t + 0.01));
+    const dx = after.x - before.x;
+    const dy = after.y - before.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const half = (w0 + (w1 - w0) * t) / 2;
+    left.push(`${(point.x + nx * half).toFixed(1)},${(point.y + ny * half).toFixed(1)}`);
+    right.push(`${(point.x - nx * half).toFixed(1)},${(point.y - ny * half).toFixed(1)}`);
+  }
+  return `M${left.join('L')}L${right.reverse().join('L')}Z`;
 };
 
 export function initResearchTree() {
@@ -106,69 +75,214 @@ export function initResearchTree() {
 
   const state = { x: 0, y: 0, z: 1 };
   const natural = { w: canvas.offsetWidth, h: canvas.offsetHeight };
-  let blocks = [];
   const geometry = new Map();
+  let tree = null;
+  let branches = [];
+  let tips = [];
+  let svg = null;
   let miniMap = { scale: 1, ox: 0, oy: 0 };
   let focused = null;
   let dragMoved = false;
 
-  /* ── 布局：自底向上量内容、定半径、圆堆积 ─────────────── */
-  const layoutBubble = (el) => {
+  /* ── 量内容：叶子定半径，枝干定张角 ─────────────────────── */
+  const measureNode = (el, depth) => {
     const body = el.querySelector(':scope > .rt-b-body');
     const tag = el.querySelector(':scope > .rt-b-tag');
     const cap = el.querySelector(':scope > .rt-b-cap');
     const kidsBox = el.querySelector(':scope > .rt-b-kids');
-    const kids = kidsBox ? Array.from(kidsBox.children).filter((child) => child.classList.contains('rt-bubble')) : [];
-    const band = Math.max(tag ? tag.offsetHeight : 0, cap ? cap.offsetHeight : 0);
+    const kidEls = kidsBox ? Array.from(kidsBox.children).filter((child) => child.classList.contains('rt-bubble')) : [];
+    const kids = kidEls.map((kid) => measureNode(kid, depth + 1));
+    const isTip = kids.length === 0;
+    const bodyW = body ? body.offsetWidth : 0;
+    const bodyH = body ? body.offsetHeight : 0;
+    const tagW = tag ? tag.offsetWidth : 0;
     const tagH = tag ? tag.offsetHeight : 0;
     const capH = cap ? cap.offsetHeight : 0;
-    const childLayouts = kids.map(layoutBubble);
-    let rv;
-    if (childLayouts.length) {
-      const packed = packSiblings(childLayouts.map((child) => ({ r: child.rf, layout: child })), GAP);
-      packed.placed.forEach((spot) => {
-        spot.item.layout.x = spot.x;
-        spot.item.layout.y = spot.y;
-      });
-      rv = packed.R + PAD;
-    } else {
-      rv = Math.hypot(body ? body.offsetWidth : 0, body ? body.offsetHeight : 0) / 2 + PAD;
+    const rv = isTip ? Math.hypot(bodyW, bodyH) / 2 + PAD : 0;
+    const span = isTip ? rv * 2 + GAP : kids.reduce((sum, kid) => sum + kid.span, 0);
+    // 张角按"该层半径上的弧长"折算，越靠近根冠的枝要占越大的角度。
+    const angleWidth = isTip ? span / depthFactor(depth) : kids.reduce((sum, kid) => sum + kid.angleWidth, 0);
+    const node = {
+      el,
+      depth,
+      isTip,
+      kids,
+      parent: null,
+      rv,
+      span,
+      angleWidth,
+      bodyW,
+      bodyH,
+      tagW,
+      tagH,
+      capH,
+      hx: isTip ? rv : Math.max(tagW, 140) / 2,
+      hy: isTip ? rv : Math.max(tagH, 140) / 2,
+      thick: clamp(0.2 * Math.pow(span, 0.585), 6, 90),
+      tone: toneOf(el),
+      x: 0,
+      y: 0,
+      angle: 0,
+      radius: 0,
+      arc: 0,
+    };
+    kids.forEach((kid) => {
+      kid.parent = node;
+    });
+    return node;
+  };
+
+  const assign = (node, radius, start, width) => {
+    node.angle = start + width / 2;
+    node.radius = radius * depthFactor(node.depth);
+    node.x = Math.sin(node.angle) * node.radius;
+    node.y = Math.cos(node.angle) * node.radius;
+    node.arc = node.radius * width;
+    let cursor = start;
+    node.kids.forEach((kid) => {
+      const share = node.angleWidth > 0 ? (kid.angleWidth / node.angleWidth) * width : width / node.kids.length;
+      assign(kid, radius, cursor, share);
+      cursor += share;
+    });
+  };
+
+  const collect = (node, list) => {
+    list.push(node);
+    node.kids.forEach((kid) => collect(kid, list));
+    return list;
+  };
+
+  const hasOverlap = (nodes) => {
+    for (let i = 0; i < nodes.length; i += 1) {
+      for (let j = i + 1; j < nodes.length; j += 1) {
+        const a = nodes[i];
+        const b = nodes[j];
+        const ra = a.isTip ? a.rv : 36;
+        const rb = b.isTip ? b.rv : 36;
+        if (Math.hypot(a.x - b.x, a.y - b.y) < ra + rb + (a.isTip && b.isTip ? GAP * 0.5 : 0)) return true;
+      }
     }
-    const overhang = tagH + capH;
-    return { el, rv, rf: rv + overhang, band, tagH, capH, kids: childLayouts, x: 0, y: 0 };
+    return false;
   };
 
-  const applyLayout = (node, cx, cy, out, ox = 0, oy = 0) => {
-    const { el, rv } = node;
-    el.style.width = `${rv * 2}px`;
-    el.style.height = `${rv * 2}px`;
-    el.style.left = `${cx - ox - rv}px`;
-    el.style.top = `${cy - oy - rv}px`;
-    el.style.setProperty('--band', `${node.band}px`);
-    el.dataset.rv = String(Math.round(rv));
-    geometry.set(el, { cx, cy, rv, tagH: node.tagH, capH: node.capH });
-    out.push({ x: cx, y: cy, r: rv, tone: toneOf(el) });
-    node.kids.forEach((kid) => applyLayout(kid, cx + kid.x, cy + kid.y, out, cx - rv, cy - rv));
+  const boxOf = (node, boxes) => {
+    if (boxes.has(node)) return boxes.get(node);
+    let box;
+    if (node.isTip) {
+      box = { left: node.x - node.rv, top: node.y - node.rv - node.tagH, w: node.rv * 2, h: node.rv * 2 + node.tagH + node.capH };
+    } else {
+      const kids = node.kids.map((kid) => boxOf(kid, boxes));
+      const tagTop = node.depth === 0 ? node.y - node.tagH : node.y - node.tagH / 2;
+      const tagBox = { left: node.x - node.tagW / 2, top: tagTop, w: node.tagW, h: node.tagH + node.capH };
+      const left = Math.min(tagBox.left, ...kids.map((kid) => kid.left));
+      const top = Math.min(tagBox.top, ...kids.map((kid) => kid.top));
+      const right = Math.max(tagBox.left + tagBox.w, ...kids.map((kid) => kid.left + kid.w));
+      const bottom = Math.max(tagBox.top + tagBox.h, ...kids.map((kid) => kid.top + kid.h));
+      box = { left, top, w: right - left, h: bottom - top };
+    }
+    boxes.set(node, box);
+    return box;
   };
 
-  const setLevel = (el, level) => {
-    if (el.dataset.lv !== level) el.dataset.lv = level;
+  const branchOf = (node) => {
+    const parent = node.parent;
+    const start = { x: parent.x, y: parent.y };
+    const end = { x: node.x - Math.sin(node.angle) * node.rv, y: node.y - Math.cos(node.angle) * node.rv };
+    const len = Math.hypot(end.x - start.x, end.y - start.y);
+    return {
+      p0: start,
+      p1: { x: start.x + Math.sin(parent.angle) * len * 0.42, y: start.y + Math.cos(parent.angle) * len * 0.42 },
+      p2: { x: end.x - Math.sin(node.angle) * len * 0.42, y: end.y - Math.cos(node.angle) * len * 0.42 },
+      p3: end,
+      w0: parent.thick,
+      w1: node.thick,
+      tone: node.tone,
+    };
+  };
+
+  const drawRoots = (size) => {
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'rt-roots');
+      svg.setAttribute('aria-hidden', 'true');
+      canvas.prepend(svg);
+    }
+    svg.setAttribute('width', String(size.w));
+    svg.setAttribute('height', String(size.h));
+    svg.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
+    const parts = branches.map(
+      (branch) => `<path d="${taperPath(branch.p0, branch.p1, branch.p2, branch.p3, branch.w0, branch.w1)}" style="fill:${TONE_VAR[branch.tone]}" />`,
+    );
+    const nodes = collect(tree, []);
+    nodes.forEach((node) => {
+      if (node.isTip) return;
+      parts.push(
+        `<circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${(node.thick / 2 + 3).toFixed(1)}" style="fill:${TONE_VAR[node.tone]}" />`,
+      );
+    });
+    svg.innerHTML = parts.join('');
   };
 
   const layout = () => {
     root.classList.add('is-measuring');
     root.style.setProperty('--inv', '1');
     bubbles.forEach((el) => setLevel(el, 'near'));
-    const tree = layoutBubble(rootBubble);
-    const size = Math.ceil((tree.rf + 460) * 2);
-    canvas.style.width = `${size}px`;
-    canvas.style.height = `${size}px`;
-    const out = [];
-    applyLayout(tree, size / 2, size / 2, out);
-    blocks = out;
+    tree = measureNode(rootBubble, 0);
+
+    let radius = tree.angleWidth / SPREAD;
+    const nodes = collect(tree, []);
+    for (let pass = 0; pass < 40; pass += 1) {
+      assign(tree, radius, -SPREAD / 2, SPREAD);
+      if (!hasOverlap(nodes)) break;
+      radius *= 1.05;
+    }
+
+    const boxes = new Map();
+    const rootBox = boxOf(tree, boxes);
+    const shiftX = CANVAS_PAD - rootBox.left;
+    const shiftY = CANVAS_PAD - rootBox.top;
+    const size = { w: Math.ceil(rootBox.w + CANVAS_PAD * 2), h: Math.ceil(rootBox.h + CANVAS_PAD * 2) };
+    canvas.style.width = `${size.w}px`;
+    canvas.style.height = `${size.h}px`;
+
+    const place = (node, ox, oy) => {
+      node.x += shiftX;
+      node.y += shiftY;
+      const el = node.el;
+      el.classList.toggle('rt-tip', node.isTip);
+      el.classList.toggle('rt-junction', !node.isTip);
+      el.style.width = `${node.hx * 2}px`;
+      el.style.height = `${node.hy * 2}px`;
+      el.style.left = `${node.x - ox - node.hx}px`;
+      el.style.top = `${node.y - oy - node.hy}px`;
+      el.style.setProperty('--tag-h', `${node.tagH}px`);
+      el.dataset.rv = String(Math.round(node.rv));
+      const box = boxes.get(node);
+      geometry.set(el, {
+        cx: node.x,
+        cy: node.y,
+        rv: node.rv,
+        isTip: node.isTip,
+        depth: node.depth,
+        arc: node.arc,
+        tagW: node.tagW,
+        box: { left: box.left + shiftX, top: box.top + shiftY, w: box.w, h: box.h },
+      });
+      node.kids.forEach((kid) => place(kid, node.x - node.hx, node.y - node.hy));
+    };
+    place(tree, 0, 0);
+
+    branches = nodes.filter((node) => node.parent).map(branchOf);
+    tips = nodes.filter((node) => node.isTip);
+    drawRoots(size);
+
     root.classList.remove('is-measuring');
-    natural.w = size;
-    natural.h = size;
+    natural.w = size.w;
+    natural.h = size.h;
+  };
+
+  const setLevel = (el, level) => {
+    if (el.dataset.lv !== level) el.dataset.lv = level;
   };
 
   /* ── 相机 ─────────────────────────────────────────────── */
@@ -210,16 +324,22 @@ export function initResearchTree() {
     const vh = viewport.clientHeight;
     const w = natural.w * state.z;
     const h = natural.h * state.z;
-    // 视口中心始终落在画布内：任意气泡都能被居中，同时画布不会整块被拖出视野
+    // 视口中心始终落在画布内：任意一段根都能被居中，同时画布不会整块被拖出视野
     state.x = clamp(state.x, vw / 2 - w, vw / 2);
     state.y = clamp(state.y, vh / 2 - h, vh / 2);
   };
 
   const levelsFor = (zoom) => {
-    const near = zoom >= NEAR_ZOOM;
     bubbles.forEach((el) => {
-      const screen = Number(el.dataset.rv || 0) * zoom;
-      setLevel(el, near ? 'near' : screen >= MID_RADIUS ? 'mid' : 'far');
+      const info = geometry.get(el);
+      if (!info) return;
+      let level;
+      if (zoom >= NEAR_ZOOM) level = 'near';
+      else if (info.isTip) level = info.rv * zoom >= MID_RADIUS ? 'mid' : 'far';
+      else level = info.depth === 0 || info.arc * zoom >= info.tagW * (info.depth <= 1 ? 0.6 : 1.25) ? 'mid' : 'far';
+      // 聚焦时，焦点自己与它的上级枝干始终带标签，否则只看到光秃秃的一截根。
+      if (level === 'far' && focused && (el === focused || el.contains(focused))) level = 'mid';
+      setLevel(el, level);
     });
   };
 
@@ -266,15 +386,22 @@ export function initResearchTree() {
       bubble.classList.toggle('is-dim', Boolean(focused) && !related);
     });
     if (crumb) crumb.textContent = focused ? labelOf(focused) : '全图';
+    updateLevels();
   };
 
-  // 气泡连同标签在画布坐标系里的包围盒；标签高度随层级变化，所以量的是当前 DOM。
+  // 气泡连同标签、整段枝条在画布坐标系里的包围盒；标签高度随层级变化，所以量的是当前 DOM。
   const measureBox = (el) => {
     const base = canvas.getBoundingClientRect();
-    const parts = [el, el.querySelector(':scope > .rt-b-tag'), el.querySelector(':scope > .rt-b-cap')]
-      .filter(Boolean)
-      .map((node) => node.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
+    const parts = [];
+    const gather = (node) => {
+      [node, node.querySelector(':scope > .rt-b-tag'), node.querySelector(':scope > .rt-b-cap')].forEach((item) => {
+        if (!item) return;
+        const box = item.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) parts.push(box);
+      });
+      node.querySelectorAll(':scope > .rt-b-kids > .rt-bubble').forEach(gather);
+    };
+    gather(el);
     if (!parts.length) return null;
     const left = Math.min(...parts.map((box) => box.left));
     const top = Math.min(...parts.map((box) => box.top));
@@ -292,35 +419,33 @@ export function initResearchTree() {
   const frameFor = (el, pad, maxZoom) => {
     const vw = viewport.clientWidth;
     const vh = viewport.clientHeight;
-    const geo = geometry.get(el);
-    const geoBox = geo
-      ? { left: geo.cx - geo.rv, top: geo.cy - geo.rv - geo.tagH, w: geo.rv * 2, h: geo.rv * 2 + geo.tagH + geo.capH }
-      : { left: 0, top: 0, w: natural.w, h: natural.h };
+    const info = geometry.get(el);
+    const geoBox = info ? info.box : { left: 0, top: 0, w: natural.w, h: natural.h };
     const fit = (box) => clamp(Math.min((vw - pad * 2) / box.w, (vh - pad * 2) / box.h), MIN_ZOOM, maxZoom);
     const z0 = fit(geoBox);
     root.style.setProperty('--inv', (1 / z0).toFixed(3));
     levelsFor(z0);
-    const box = (geo ? measureBox(el) : null) ?? geoBox;
+    const box = (info ? measureBox(el) : null) ?? geoBox;
     const z = fit(box);
     return { z, x: vw / 2 - (box.left + box.w / 2) * z, y: vh / 2 - (box.top + box.h / 2) * z };
   };
 
   const focusOn = (el, pad = 84) => {
-    const frame = frameFor(el, pad, MAX_ZOOM);
-    state.z = frame.z;
-    state.x = frame.x;
-    state.y = frame.y;
     setFocus(el);
+    const framed = frameFor(el, pad, MAX_ZOOM);
+    state.z = framed.z;
+    state.x = framed.x;
+    state.y = framed.y;
     apply(true);
   };
 
   const fitAll = (animate = true) => {
     measure();
-    const frame = frameFor(rootBubble, 28, 1);
-    state.z = frame.z;
-    state.x = frame.x;
-    state.y = frame.y;
     setFocus(null);
+    const framed = frameFor(rootBubble, 28, 1);
+    state.z = framed.z;
+    state.x = framed.x;
+    state.y = framed.y;
     apply(animate);
   };
 
@@ -355,12 +480,21 @@ export function initResearchTree() {
     const oy = (height - natural.h * scale) / 2;
     miniMap = { scale, ox, oy };
 
-    const tone = { wan: '#2f5d8c', h3: '#6b5b95', band: '#b9782b', root: '#3a342b' };
-    blocks.forEach((block) => {
+    ctx.lineCap = 'round';
+    branches.forEach((branch) => {
       ctx.beginPath();
-      ctx.arc(ox + block.x * scale, oy + block.y * scale, Math.max(1, block.r * scale), 0, Math.PI * 2);
-      ctx.fillStyle = tone[block.tone] ?? '#3a342b';
-      ctx.globalAlpha = block.tone === 'root' ? 0.12 : 0.35;
+      ctx.moveTo(ox + branch.p0.x * scale, oy + branch.p0.y * scale);
+      ctx.lineTo(ox + branch.p3.x * scale, oy + branch.p3.y * scale);
+      ctx.strokeStyle = TONE_HEX[branch.tone] ?? '#3a342b';
+      ctx.lineWidth = Math.max(1, ((branch.w0 + branch.w1) / 2) * scale);
+      ctx.globalAlpha = 0.45;
+      ctx.stroke();
+    });
+    tips.forEach((tip) => {
+      ctx.beginPath();
+      ctx.arc(ox + tip.x * scale, oy + tip.y * scale, Math.max(1, tip.rv * scale), 0, Math.PI * 2);
+      ctx.fillStyle = TONE_HEX[tip.tone] ?? '#3a342b';
+      ctx.globalAlpha = 0.35;
       ctx.fill();
     });
     ctx.globalAlpha = 1;

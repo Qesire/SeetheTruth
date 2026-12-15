@@ -1,4 +1,4 @@
-/* 研究树气泡画布：圆堆积布局、语义缩放与纸墨绘制。
+/* 研究树根系画布：根系布局、语义缩放与纸墨绘制。
    放在全局而非组件作用域：细节层级要跨三个组件选择后代节点。 */
 
 .rt { position: relative; }
@@ -128,6 +128,18 @@
   box-shadow: var(--shadow-lift), 0 0 0 4px var(--highlight);
 }
 .rt-bubble.is-dim { opacity: .32; }
+
+/* ── 根系：分叉点不画圆，只留标签；根冠的标签立在冠上 ───── */
+.rt-roots { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.rt.is-ready .rt-bubble.rt-junction { border: 0; background: none; box-shadow: none; }
+.rt.is-ready .rt-bubble.rt-junction > .rt-b-tag { top: 50%; transform: translate(-50%, -50%); }
+.rt.is-ready .rt-bubble.rt-junction.rt-b-root > .rt-b-tag { transform: translate(-50%, -100%); }
+.rt.is-ready .rt-bubble.rt-junction > .rt-b-cap { top: calc(50% + var(--tag-h, 0px) / 2 + 8px); transform: translate(-50%, 0); }
+.rt.is-ready .rt-bubble.rt-junction.is-focus { box-shadow: none; }
+.rt.is-ready .rt-bubble.rt-junction.is-focus > .rt-b-tag {
+  border-color: var(--pen-red);
+  box-shadow: var(--shadow-lift), 0 0 0 4px var(--highlight);
+}
 
 .rt-b-kids { position: static; }
 
