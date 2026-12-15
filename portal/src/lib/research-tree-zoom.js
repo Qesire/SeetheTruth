@@ -1,18 +1,99 @@
-const MIN_ZOOM = 0.18;
+const MIN_ZOOM = 0.03;
 const MAX_ZOOM = 3.2;
-const LOD_FAR = 0.55;
-const LOD_NEAR = 0.85;
-const ANCHOR_SELECTOR = '.rt-stage, .rt-block, .rt-tree-root, .rt-root';
+const NEAR_ZOOM = 0.65;
+const MID_RADIUS = 64;
+const PAD = 18;
+const GAP = 16;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const lodFor = (zoom) => (zoom < LOD_FAR ? 'far' : zoom < LOD_NEAR ? 'mid' : 'near');
+
+// 已放置气泡的最小包围圆（迭代逼近），用于每放一颗就重新居中。
+const enclosing = (placed) => {
+  let cx = 0;
+  let cy = 0;
+  placed.forEach((p) => {
+    cx += p.x;
+    cy += p.y;
+  });
+  cx /= placed.length || 1;
+  cy /= placed.length || 1;
+  let R = 0;
+  for (let i = 0; i < 60; i += 1) {
+    let far = placed[0];
+    let farD = -1;
+    for (const p of placed) {
+      const d = Math.hypot(p.x - cx, p.y - cy) + p.item.r;
+      if (d > farD) {
+        farD = d;
+        far = p;
+      }
+    }
+    R = farD;
+    const step = 1 / (i + 2);
+    cx += (far.x - cx) * step;
+    cy += (far.y - cy) * step;
+  }
+  return { cx, cy, R };
+};
+
+// 兄弟气泡定位：极坐标网格上找让包围圆最小的位置，每放一颗就整体重新居中。
+const packSiblings = (items, gap) => {
+  const placed = [];
+  const order = [...items].sort((a, b) => b.r - a.r);
+  for (const item of order) {
+    if (!placed.length) {
+      placed.push({ item, x: 0, y: 0 });
+      continue;
+    }
+    const base = enclosing(placed);
+    const span = base.R + item.r + gap;
+    let best = null;
+    const rings = 24;
+    for (let ring = 0; ring <= rings; ring += 1) {
+      const rho = (span * ring) / rings;
+      const steps = ring === 0 ? 1 : Math.min(180, ring * 8);
+      for (let k = 0; k < steps; k += 1) {
+        const angle = (k / steps) * Math.PI * 2;
+        const x = base.cx + Math.cos(angle) * rho;
+        const y = base.cy + Math.sin(angle) * rho;
+        let free = true;
+        for (const q of placed) {
+          if (Math.hypot(q.x - x, q.y - y) < q.item.r + item.r + gap) {
+            free = false;
+            break;
+          }
+        }
+        if (!free) continue;
+        let score = rho + item.r;
+        for (const q of placed) score = Math.max(score, Math.hypot(q.x - x, q.y - y) + q.item.r);
+        if (!best || score < best.score) best = { x, y, score };
+      }
+    }
+    placed.push({ item, x: best ? best.x : base.cx, y: best ? best.y : base.cy });
+    const next = enclosing(placed);
+    placed.forEach((p) => {
+      p.x -= next.cx;
+      p.y -= next.cy;
+    });
+  }
+  const R = placed.reduce((max, p) => Math.max(max, Math.hypot(p.x, p.y) + p.item.r), 0);
+  return { placed, R };
+};
+
+const toneOf = (el) => {
+  if (el.classList.contains('rt-b-wan')) return 'wan';
+  if (el.classList.contains('rt-b-h3')) return 'h3';
+  if (el.classList.contains('rt-b-root')) return 'root';
+  return 'band';
+};
 
 export function initResearchTree() {
   const root = document.querySelector('[data-rt]');
   if (!root) return;
   const viewport = root.querySelector('[data-rt-viewport]');
   const canvas = root.querySelector('[data-rt-canvas]');
-  if (!viewport || !canvas) return;
+  const rootBubble = canvas?.querySelector('.rt-b-root');
+  if (!viewport || !canvas || !rootBubble) return;
 
   const mini = root.querySelector('[data-rt-mini]');
   const readout = root.querySelector('[data-rt-zoom]');
@@ -21,34 +102,82 @@ export function initResearchTree() {
   const hud = root.querySelector('.rt-hud');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const wide = window.matchMedia('(min-width: 1081px)');
-  const columns = Array.from(root.querySelectorAll('.rt-tree, .rt-band'));
+  const bubbles = Array.from(canvas.querySelectorAll('.rt-bubble'));
 
   const state = { x: 0, y: 0, z: 1 };
   const natural = { w: canvas.offsetWidth, h: canvas.offsetHeight };
   let blocks = [];
+  const geometry = new Map();
   let miniMap = { scale: 1, ox: 0, oy: 0 };
-  let lodTimer = 0;
   let focused = null;
+  let dragMoved = false;
 
+  /* ── 布局：自底向上量内容、定半径、圆堆积 ─────────────── */
+  const layoutBubble = (el) => {
+    const body = el.querySelector(':scope > .rt-b-body');
+    const tag = el.querySelector(':scope > .rt-b-tag');
+    const cap = el.querySelector(':scope > .rt-b-cap');
+    const kidsBox = el.querySelector(':scope > .rt-b-kids');
+    const kids = kidsBox ? Array.from(kidsBox.children).filter((child) => child.classList.contains('rt-bubble')) : [];
+    const band = Math.max(tag ? tag.offsetHeight : 0, cap ? cap.offsetHeight : 0);
+    const tagH = tag ? tag.offsetHeight : 0;
+    const capH = cap ? cap.offsetHeight : 0;
+    const childLayouts = kids.map(layoutBubble);
+    let rv;
+    if (childLayouts.length) {
+      const packed = packSiblings(childLayouts.map((child) => ({ r: child.rf, layout: child })), GAP);
+      packed.placed.forEach((spot) => {
+        spot.item.layout.x = spot.x;
+        spot.item.layout.y = spot.y;
+      });
+      rv = packed.R + PAD;
+    } else {
+      rv = Math.hypot(body ? body.offsetWidth : 0, body ? body.offsetHeight : 0) / 2 + PAD;
+    }
+    const overhang = tagH + capH;
+    return { el, rv, rf: rv + overhang, band, tagH, capH, kids: childLayouts, x: 0, y: 0 };
+  };
+
+  const applyLayout = (node, cx, cy, out, ox = 0, oy = 0) => {
+    const { el, rv } = node;
+    el.style.width = `${rv * 2}px`;
+    el.style.height = `${rv * 2}px`;
+    el.style.left = `${cx - ox - rv}px`;
+    el.style.top = `${cy - oy - rv}px`;
+    el.style.setProperty('--band', `${node.band}px`);
+    el.dataset.rv = String(Math.round(rv));
+    geometry.set(el, { cx, cy, rv, tagH: node.tagH, capH: node.capH });
+    out.push({ x: cx, y: cy, r: rv, tone: toneOf(el) });
+    node.kids.forEach((kid) => applyLayout(kid, cx + kid.x, cy + kid.y, out, cx - rv, cy - rv));
+  };
+
+  const setLevel = (el, level) => {
+    if (el.dataset.lv !== level) el.dataset.lv = level;
+  };
+
+  const layout = () => {
+    root.classList.add('is-measuring');
+    root.style.setProperty('--inv', '1');
+    bubbles.forEach((el) => setLevel(el, 'near'));
+    const tree = layoutBubble(rootBubble);
+    const size = Math.ceil((tree.rf + 460) * 2);
+    canvas.style.width = `${size}px`;
+    canvas.style.height = `${size}px`;
+    const out = [];
+    applyLayout(tree, size / 2, size / 2, out);
+    blocks = out;
+    root.classList.remove('is-measuring');
+    natural.w = size;
+    natural.h = size;
+  };
+
+  /* ── 相机 ─────────────────────────────────────────────── */
   const measure = () => {
     natural.w = canvas.offsetWidth;
     natural.h = canvas.offsetHeight;
-    const base = canvas.getBoundingClientRect();
-    blocks = Array.from(canvas.querySelectorAll(ANCHOR_SELECTOR)).map((el) => {
-      const box = el.getBoundingClientRect();
-      const tone = el.closest('.rt-tree-h3') ? 'h3' : el.closest('.rt-tree-wan') ? 'wan' : el.classList.contains('rt-root') ? 'root' : 'band';
-      return {
-        tone,
-        x: (box.left - base.left) / state.z,
-        y: (box.top - base.top) / state.z,
-        w: box.width / state.z,
-        h: box.height / state.z,
-      };
-    });
   };
 
   let frameTop = 0;
-
   const fitHeight = () => {
     if (!wide.matches) {
       if (frame) frame.style.top = '';
@@ -81,40 +210,29 @@ export function initResearchTree() {
     const vh = viewport.clientHeight;
     const w = natural.w * state.z;
     const h = natural.h * state.z;
-    const pad = 24;
-    state.x = clamp(state.x, Math.min(0, vw - w) - pad, Math.max(0, vw - w) + pad);
-    state.y = clamp(state.y, Math.min(0, vh - h) - pad, Math.max(0, vh - h) + pad);
+    // 视口中心始终落在画布内：任意气泡都能被居中，同时画布不会整块被拖出视野
+    state.x = clamp(state.x, vw / 2 - w, vw / 2);
+    state.y = clamp(state.y, vh / 2 - h, vh / 2);
   };
+
+  const levelsFor = (zoom) => {
+    const near = zoom >= NEAR_ZOOM;
+    bubbles.forEach((el) => {
+      const screen = Number(el.dataset.rv || 0) * zoom;
+      setLevel(el, near ? 'near' : screen >= MID_RADIUS ? 'mid' : 'far');
+    });
+  };
+
+  const updateLevels = () => levelsFor(state.z);
 
   const apply = (animate = false) => {
     clampPan();
     canvas.classList.toggle('is-animating', animate && !reduced.matches);
     canvas.style.transform = `translate3d(${state.x.toFixed(2)}px, ${state.y.toFixed(2)}px, 0) scale(${state.z.toFixed(4)})`;
+    root.style.setProperty('--inv', (1 / state.z).toFixed(3));
     if (readout) readout.textContent = `${Math.round(state.z * 100)}%`;
+    updateLevels();
     drawMini();
-    window.clearTimeout(lodTimer);
-    lodTimer = window.setTimeout(syncLod, 160);
-  };
-
-  const syncLod = () => {
-    const next = lodFor(state.z);
-    if (root.dataset.lod === next) return;
-    const box = viewport.getBoundingClientRect();
-    const cx = box.left + box.width / 2;
-    const cy = box.top + box.height / 2;
-    const hit = document.elementFromPoint(cx, cy);
-    const anchor = (hit && !hit.closest('.rt-minimap') ? hit.closest(ANCHOR_SELECTOR) : null) ?? canvas;
-    const before = anchor.getBoundingClientRect();
-    const offsetX = before.left + before.width / 2 - cx;
-    const offsetY = before.top + before.height / 2 - cy;
-
-    root.dataset.lod = next;
-    measure();
-
-    const after = anchor.getBoundingClientRect();
-    state.x += offsetX - (after.left + after.width / 2 - cx);
-    state.y += offsetY - (after.top + after.height / 2 - cy);
-    apply(false);
   };
 
   const zoomAt = (px, py, nextZoom, animate = false) => {
@@ -127,10 +245,15 @@ export function initResearchTree() {
   };
 
   const labelOf = (el) => {
-    const tree = el.closest('.rt-tree');
-    const head = el.querySelector('h3, h2');
-    const treeTitle = tree?.querySelector('.rt-tree-root h2')?.textContent.trim() ?? '';
-    return [treeTitle, head ? head.textContent.trim() : ''].filter(Boolean).join(' · ') || '全图';
+    const chain = [];
+    let node = el;
+    while (node && node.classList.contains('rt-bubble')) {
+      const name = node.querySelector(':scope > .rt-b-tag .rt-b-name')?.textContent.trim()
+        ?? node.querySelector(':scope > .rt-b-body .rt-node-title')?.textContent.trim();
+      if (name) chain.unshift(name);
+      node = node.parentElement?.closest('.rt-bubble') ?? null;
+    }
+    return chain.join(' · ') || '全图';
   };
 
   const setFocus = (el) => {
@@ -138,44 +261,65 @@ export function initResearchTree() {
     focused = el ?? null;
     root.classList.toggle('has-focus', Boolean(focused));
     if (focused) focused.classList.add('is-focus');
-    columns.forEach((column) => column.classList.toggle('is-dim', Boolean(focused) && !column.contains(focused)));
+    bubbles.forEach((bubble) => {
+      const related = !focused || bubble === focused || bubble.contains(focused) || focused.contains(bubble);
+      bubble.classList.toggle('is-dim', Boolean(focused) && !related);
+    });
     if (crumb) crumb.textContent = focused ? labelOf(focused) : '全图';
   };
 
-  const focusOn = (el, pad = 56) => {
-    if (!el) return;
+  // 气泡连同标签在画布坐标系里的包围盒；标签高度随层级变化，所以量的是当前 DOM。
+  const measureBox = (el) => {
     const base = canvas.getBoundingClientRect();
-    const box = el.getBoundingClientRect();
-    const lx = (box.left - base.left) / state.z;
-    const ly = (box.top - base.top) / state.z;
-    const lw = box.width / state.z;
-    const lh = box.height / state.z;
+    const parts = [el, el.querySelector(':scope > .rt-b-tag'), el.querySelector(':scope > .rt-b-cap')]
+      .filter(Boolean)
+      .map((node) => node.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0);
+    if (!parts.length) return null;
+    const left = Math.min(...parts.map((box) => box.left));
+    const top = Math.min(...parts.map((box) => box.top));
+    const right = Math.max(...parts.map((box) => box.right));
+    const bottom = Math.max(...parts.map((box) => box.bottom));
+    return {
+      left: (left - base.left) / state.z,
+      top: (top - base.top) / state.z,
+      w: (right - left) / state.z,
+      h: (bottom - top) / state.z,
+    };
+  };
+
+  // 先按几何估一个缩放，切到该层级后再量实际包围盒，避免标签被裁掉。
+  const frameFor = (el, pad, maxZoom) => {
     const vw = viewport.clientWidth;
     const vh = viewport.clientHeight;
-    state.z = clamp(Math.min(vw / (lw + pad * 2), vh / (lh + pad * 2)), MIN_ZOOM, MAX_ZOOM);
-    state.x = vw / 2 - (lx + lw / 2) * state.z;
-    state.y = vh / 2 - (ly + lh / 2) * state.z;
+    const geo = geometry.get(el);
+    const geoBox = geo
+      ? { left: geo.cx - geo.rv, top: geo.cy - geo.rv - geo.tagH, w: geo.rv * 2, h: geo.rv * 2 + geo.tagH + geo.capH }
+      : { left: 0, top: 0, w: natural.w, h: natural.h };
+    const fit = (box) => clamp(Math.min((vw - pad * 2) / box.w, (vh - pad * 2) / box.h), MIN_ZOOM, maxZoom);
+    const z0 = fit(geoBox);
+    root.style.setProperty('--inv', (1 / z0).toFixed(3));
+    levelsFor(z0);
+    const box = (geo ? measureBox(el) : null) ?? geoBox;
+    const z = fit(box);
+    return { z, x: vw / 2 - (box.left + box.w / 2) * z, y: vh / 2 - (box.top + box.h / 2) * z };
+  };
+
+  const focusOn = (el, pad = 84) => {
+    const frame = frameFor(el, pad, MAX_ZOOM);
+    state.z = frame.z;
+    state.x = frame.x;
+    state.y = frame.y;
     setFocus(el);
     apply(true);
   };
 
-  const fitWidth = (animate = true) => {
-    measure();
-    state.z = clamp(viewport.clientWidth / natural.w, MIN_ZOOM, 1);
-    state.x = Math.max(0, (viewport.clientWidth - natural.w * state.z) / 2);
-    state.y = 0;
-    setFocus(null);
-    apply(animate);
-  };
-
   const fitAll = (animate = true) => {
-    root.dataset.lod = 'far';
     measure();
-    const vw = viewport.clientWidth;
-    const vh = viewport.clientHeight;
-    state.z = clamp(Math.min(vw / natural.w, vh / natural.h), MIN_ZOOM, 1);
-    state.x = (vw - natural.w * state.z) / 2;
-    state.y = (vh - natural.h * state.z) / 2;
+    const frame = frameFor(rootBubble, 28, 1);
+    state.z = frame.z;
+    state.x = frame.x;
+    state.y = frame.y;
     setFocus(null);
     apply(animate);
   };
@@ -213,11 +357,14 @@ export function initResearchTree() {
 
     const tone = { wan: '#2f5d8c', h3: '#6b5b95', band: '#b9782b', root: '#3a342b' };
     blocks.forEach((block) => {
+      ctx.beginPath();
+      ctx.arc(ox + block.x * scale, oy + block.y * scale, Math.max(1, block.r * scale), 0, Math.PI * 2);
       ctx.fillStyle = tone[block.tone] ?? '#3a342b';
-      ctx.globalAlpha = block.tone === 'root' ? 0.85 : 0.5;
-      ctx.fillRect(ox + block.x * scale, oy + block.y * scale, Math.max(1, block.w * scale), Math.max(1, block.h * scale));
+      ctx.globalAlpha = block.tone === 'root' ? 0.12 : 0.35;
+      ctx.fill();
     });
     ctx.globalAlpha = 1;
+
     const vx = ox + (-state.x / state.z) * scale;
     const vy = oy + (-state.y / state.z) * scale;
     const vw = (viewport.clientWidth / state.z) * scale;
@@ -238,16 +385,8 @@ export function initResearchTree() {
       const vh = viewport.clientHeight;
       if (act === 'in') zoomAt(vw / 2, vh / 2, state.z * 1.35, true);
       else if (act === 'out') zoomAt(vw / 2, vh / 2, state.z / 1.35, true);
-      else if (act === 'width') fitWidth();
       else if (act === 'all') fitAll();
       else if (act === 'reset') resetZoom();
-      return;
-    }
-
-    const focusButton = event.target.closest('[data-rt-focus]');
-    if (focusButton) {
-      dock();
-      focusOn(focusButton.closest(ANCHOR_SELECTOR));
       return;
     }
 
@@ -257,8 +396,17 @@ export function initResearchTree() {
       if (target) {
         event.preventDefault();
         dock();
-        focusOn(target.closest('.rt-tree, .rt-band') ?? target, 72);
+        focusOn(target, 96);
       }
+      return;
+    }
+
+    if (dragMoved) return;
+    if (event.target.closest('a, button, summary, details')) return;
+    const bubble = event.target.closest('.rt-bubble');
+    if (bubble && canvas.contains(bubble)) {
+      dock();
+      focusOn(bubble);
     }
   });
 
@@ -297,6 +445,7 @@ export function initResearchTree() {
 
   viewport.addEventListener('pointerdown', (event) => {
     dock();
+    dragMoved = false;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size === 2) {
       const [a, b] = Array.from(pointers.values());
@@ -330,6 +479,7 @@ export function initResearchTree() {
     const dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag.moved = true;
+    dragMoved = true;
     state.x = drag.originX + dx;
     state.y = drag.originY + dy;
     apply(false);
@@ -413,10 +563,15 @@ export function initResearchTree() {
   }
 
   window.addEventListener('beforeprint', () => {
-    root.dataset.lod = 'near';
-    canvas.style.transform = 'none';
+    bubbles.forEach((el) => setLevel(el, 'near'));
+    const k = 700 / natural.w;
+    canvas.style.transform = `scale(${k})`;
+    viewport.style.height = `${Math.round(natural.h * k)}px`;
   });
-  window.addEventListener('afterprint', () => apply(false));
+  window.addEventListener('afterprint', () => {
+    fitHeight();
+    apply(false);
+  });
 
   new ResizeObserver(() => {
     measure();
@@ -443,7 +598,7 @@ export function initResearchTree() {
   );
 
   root.classList.add('is-ready');
-  root.dataset.lod = 'near';
+  layout();
   fitHeight();
-  fitWidth(false);
+  fitAll(false);
 }

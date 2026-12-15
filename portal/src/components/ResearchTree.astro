@@ -56,121 +56,135 @@ for (const node of ordered) {
 ---
 <div class="rt" data-rt>
   <div class="rt-frame" data-rt-frame>
-  <div class="rt-hud">
-    <div class="rt-hud-group" role="group" aria-label="缩放">
-      <button class="rt-btn" type="button" data-rt-act="out" aria-label="缩小">－</button>
-      <output class="rt-zoom" data-rt-zoom aria-live="polite">100%</output>
-      <button class="rt-btn" type="button" data-rt-act="in" aria-label="放大">＋</button>
-      <button class="rt-btn" type="button" data-rt-act="width">适应宽度</button>
-      <button class="rt-btn" type="button" data-rt-act="all">全图</button>
-      <button class="rt-btn" type="button" data-rt-act="reset">100%</button>
-    </div>
-    <p class="rt-crumb" data-rt-crumb>全图</p>
-    <p class="rt-hint">滚轮平移 · Ctrl+滚轮缩放 · 拖拽平移 · 双击放大 · Esc 取消聚焦</p>
-  </div>
-
-  <div
-    class="rt-viewport"
-    data-rt-viewport
-    tabindex="0"
-    role="group"
-    aria-label="研究树画布：滚轮平移，Ctrl+滚轮缩放，拖拽平移，双击放大，方向键平移"
-  >
-    <div class="rt-canvas" data-rt-canvas>
-      <section class="rt-root">
-        <h2>{tree.root.title}</h2>
-        <p>{tree.root.summary}</p>
-      </section>
-
+    <div class="rt-hud">
+      <div class="rt-hud-group" role="group" aria-label="缩放">
+        <button class="rt-btn" type="button" data-rt-act="out" aria-label="缩小">－</button>
+        <output class="rt-zoom" data-rt-zoom aria-live="polite">100%</output>
+        <button class="rt-btn" type="button" data-rt-act="in" aria-label="放大">＋</button>
+        <button class="rt-btn" type="button" data-rt-act="all">全图</button>
+        <button class="rt-btn" type="button" data-rt-act="reset">100%</button>
+      </div>
       <nav class="rt-jump" aria-label="研究树分区">
         <a href={`#rt-${firstTree.id}`}>{firstTree.title}</a>
         <a href="#rt-band">对照带</a>
         <a href={`#rt-${secondTree.id}`}>{secondTree.title}</a>
       </nav>
+      <p class="rt-crumb" data-rt-crumb>全图</p>
+      <p class="rt-hint">滚轮平移 · Ctrl+滚轮缩放 · 拖拽平移 · 点击气泡聚焦 · 双击放大 · Esc 取消聚焦</p>
+    </div>
 
-      <svg class="rt-fork" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-        <path pathLength="1" d="M50 0 V14 M16.6 14 H83.4 M16.6 14 V40 M50 14 V40 M83.4 14 V40" />
-      </svg>
+    <div
+      class="rt-viewport"
+      data-rt-viewport
+      tabindex="0"
+      role="group"
+      aria-label="研究树气泡画布：滚轮平移，Ctrl+滚轮缩放，拖拽平移，点击气泡聚焦，双击放大，方向键平移"
+    >
+      <div class="rt-canvas" data-rt-canvas>
+        <div class="rt-bubble rt-b-root" data-rt-bubble>
+          <div class="rt-b-tag">
+            <strong class="rt-b-name">{tree.root.title}</strong>
+            <span class="rt-b-extra rt-lv-near">{tree.root.summary}</span>
+          </div>
 
-      <div class="rt-columns">
-        <ResearchTreeColumn entry={firstTree} researchHref={researchHref} primaryFiles={primaryFiles} />
+          <div class="rt-b-kids">
+            <ResearchTreeColumn entry={firstTree} researchHref={researchHref} primaryFiles={primaryFiles} />
 
-        <aside class="rt-band" id="rt-band">
-          <section class="rt-block rt-block-compare">
-            <h3>同场景对照</h3>
-            <ul class="rt-compare">
-              {tree.band.compare.map((row) => (
-                <li>
-                  <p class="rt-compare-q">{row.question}</p>
-                  <div class="rt-sides">
-                    {row.wan.href
-                      ? <a class="rt-side rt-side-wan" href={row.wan.href} target="_blank" rel="noreferrer">{row.wan.text}</a>
-                      : <span class="rt-side rt-side-wan">{row.wan.text}</span>}
-                    <span class="rt-vs" aria-hidden="true">⇄</span>
-                    {row.h3.href
-                      ? <a class="rt-side rt-side-h3" href={row.h3.href} target="_blank" rel="noreferrer">{row.h3.text}</a>
-                      : <span class="rt-side rt-side-h3">{row.h3.text}</span>}
+            <section class="rt-bubble rt-b-group rt-b-band" id="rt-band" data-rt-bubble>
+              <div class="rt-b-tag">
+                <strong class="rt-b-name">对照带</strong>
+                <span class="rt-b-count rt-lv-mid">{tree.band.compare.length} 组对照 · {crosslinks.length} 条跨树关系 · {tree.band.shared.length} 份共用讲义</span>
+              </div>
+
+              <div class="rt-b-kids">
+                <div class="rt-bubble rt-b-leaf rt-b-block rt-b-band" data-rt-bubble>
+                  <div class="rt-b-tag"><strong class="rt-b-name">同场景对照</strong></div>
+                  <div class="rt-b-body">
+                    <ul class="rt-compare rt-lv-near">
+                      {tree.band.compare.map((row) => (
+                        <li>
+                          <p class="rt-compare-q">{row.question}</p>
+                          <div class="rt-sides">
+                            {row.wan.href
+                              ? <a class="rt-side rt-side-wan" href={row.wan.href} target="_blank" rel="noreferrer">{row.wan.text}</a>
+                              : <span class="rt-side rt-side-wan">{row.wan.text}</span>}
+                            <span class="rt-vs" aria-hidden="true">⇄</span>
+                            {row.h3.href
+                              ? <a class="rt-side rt-side-h3" href={row.h3.href} target="_blank" rel="noreferrer">{row.h3.text}</a>
+                              : <span class="rt-side rt-side-h3">{row.h3.text}</span>}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section class="rt-block rt-block-cross">
-            <h3>跨树关系 {crosslinks.length} 条</h3>
-            <ul class="rt-cross">
-              {crosslinks.map((edge) => (
-                <li>
-                  <p class="rt-cross-head">
-                    <a href={itemPath(edge.fromItem)}>{edge.fromItem.title}</a>
-                    <em>{edge.type}</em>
-                    <a href={itemPath(edge.toItem)}>{edge.toItem.title}</a>
-                  </p>
-                  <p>{edge.reason}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section class="rt-block rt-block-shared">
-            <h3>共用讲义与研究谱</h3>
-            <ul class="rt-nodes">
-              {tree.band.shared.map((node) => (
-                <ResearchTreeNode node={node} tone="shared" relations={primaryFiles.has(node.file) ? relationsFor(node.portal) : []} />
-              ))}
-            </ul>
-          </section>
-
-          <section class="rt-block rt-block-spec">
-            <h3>机会谱（按阶段）</h3>
-            {spectrumItem && <p class="rt-block-note"><a href={itemPath(spectrumItem)}>{spectrumItem.title}</a></p>}
-            <div class="rt-spec">
-              {tree.band.spectrum.stages.map((stage) => (
-                <div class="rt-spec-stage">
-                  <h4>{stage.name}<small>{stage.question}</small></h4>
-                  <ul class="rt-spec-list">
-                    {stage.opportunities.map((item) => (
-                      <li>
-                        <span class="rt-oid">{item.id}</span>
-                        <span>{item.title}</span>
-                        <span class="rt-models">{item.models.join(' + ')}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-              ))}
-            </div>
-          </section>
-        </aside>
 
-        <ResearchTreeColumn entry={secondTree} researchHref={researchHref} primaryFiles={primaryFiles} />
+                <div class="rt-bubble rt-b-leaf rt-b-block rt-b-band" data-rt-bubble>
+                  <div class="rt-b-tag"><strong class="rt-b-name">跨树关系 {crosslinks.length} 条</strong></div>
+                  <div class="rt-b-body">
+                    <ul class="rt-cross rt-lv-near">
+                      {crosslinks.map((edge) => (
+                        <li>
+                          <p class="rt-cross-head">
+                            <a href={itemPath(edge.fromItem)}>{edge.fromItem.title}</a>
+                            <em>{edge.type}</em>
+                            <a href={itemPath(edge.toItem)}>{edge.toItem.title}</a>
+                          </p>
+                          <p>{edge.reason}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="rt-bubble rt-b-block rt-b-band" data-rt-bubble>
+                  <div class="rt-b-tag"><strong class="rt-b-name">共用讲义与研究谱</strong></div>
+                  <div class="rt-b-kids">
+                    {tree.band.shared.map((node) => (
+                      <ResearchTreeNode node={node} tone="shared" relations={primaryFiles.has(node.file) ? relationsFor(node.portal) : []} />
+                    ))}
+                  </div>
+                </div>
+
+                <div class="rt-bubble rt-b-block rt-b-band" data-rt-bubble>
+                  <div class="rt-b-tag">
+                    <strong class="rt-b-name">机会谱（按阶段）</strong>
+                    {spectrumItem && <span class="rt-b-extra rt-lv-near"><a href={itemPath(spectrumItem)}>{spectrumItem.title}</a></span>}
+                  </div>
+                  <div class="rt-b-kids">
+                    {tree.band.spectrum.stages.map((stage) => (
+                      <div class="rt-bubble rt-b-leaf rt-b-band" data-rt-bubble>
+                        <div class="rt-b-tag">
+                          <strong class="rt-b-name rt-lv-mid">{stage.name}</strong>
+                          <span class="rt-b-extra rt-lv-near">{stage.question}</span>
+                        </div>
+                        <div class="rt-b-body">
+                          <ul class="rt-spec-list rt-lv-near">
+                            {stage.opportunities.map((item) => (
+                              <li>
+                                <span class="rt-oid">{item.id}</span>
+                                <span>{item.title}</span>
+                                <span class="rt-models">{item.models.join(' + ')}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <ResearchTreeColumn entry={secondTree} researchHref={researchHref} primaryFiles={primaryFiles} />
+          </div>
+        </div>
+      </div>
+
+      <div class="rt-minimap" aria-hidden="true">
+        <canvas data-rt-mini width="352" height="236"></canvas>
       </div>
     </div>
-
-    <div class="rt-minimap" aria-hidden="true">
-      <canvas data-rt-mini width="352" height="236"></canvas>
-    </div>
-  </div>
   </div>
 </div>
 

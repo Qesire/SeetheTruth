@@ -24,75 +24,74 @@ entry.stages.forEach((stage, index) => {
   });
 });
 const stageRelations = (node) => (primaryFiles.has(node.file) ? relationsFor(node.portal) : []);
+const lectureCount = new Set([
+  ...entry.stages.flatMap((stage) => stage.nodes.map((node) => node.file)),
+  ...entry.extra.map((node) => node.file),
+]).size;
 ---
-<section class:list={['rt-tree', `rt-tree-${entry.id}`]} id={`rt-${entry.id}`}>
-  <header class="rt-tree-root">
-    <h2>{entry.title}</h2>
-    <p>{entry.summary}</p>
-  </header>
+<section class:list={['rt-bubble', 'rt-b-group', `rt-b-${entry.id}`]} id={`rt-${entry.id}`} data-rt-bubble>
+  <div class="rt-b-tag">
+    <strong class="rt-b-name">{entry.title}</strong>
+    <span class="rt-b-count rt-lv-mid">{entry.stages.length} 个阶段 · {lectureCount} 份讲义</span>
+    <span class="rt-b-extra rt-lv-near">{entry.summary}</span>
+  </div>
 
-  <ol class="rt-spine">
+  <div class="rt-b-kids">
     {entry.stages.map((stage, stageIndex) => (
-      <li class="rt-stage">
-        <div class="rt-stage-head">
-          <span class="rt-order">{stage.order}</span>
-          <h3>{stage.title}</h3>
-          <button class="rt-focus-btn" type="button" data-rt-focus aria-label={`放大到「${stage.title}」`}>⤢</button>
+      <div class="rt-bubble rt-b-stage" data-rt-bubble>
+        <div class="rt-b-tag">
+          <span class="rt-b-order">{stage.order}</span>
+          <strong class="rt-b-name rt-lv-mid">{stage.title}</strong>
+          {stage.detail && <span class="rt-b-extra rt-lv-near">{stage.detail}</span>}
         </div>
-        {stage.detail && <p class="rt-detail">{stage.detail}</p>}
-        <ul class="rt-nodes">
+        {(stage.research.length > 0 || stage.researchNote) && (
+          <div class="rt-b-cap rt-lv-near">
+            <span class="rt-cap-label">派生研究枝</span>
+            {stage.research.map((id) => <a href={researchHref} target="_blank" rel="noreferrer">{id}</a>)}
+            {stage.researchNote && <span>{stage.researchNote}</span>}
+          </div>
+        )}
+        <div class="rt-b-kids">
           {stage.nodes.map((node) => (
             firstStage.get(node.file).index === stageIndex
               ? <ResearchTreeNode node={node} tone={entry.id} relations={stageRelations(node)} />
-              : (
-                <li class="rt-node rt-node-ref">
-                  <a class="rt-ref-title" href={node.href} target="_blank" rel="noreferrer">{node.title}</a>
-                  <span class="rt-ref-note">本阶段同样引用，已在「{firstStage.get(node.file).title}」展开</span>
-                </li>
-              )
+              : <ResearchTreeNode node={node} tone={entry.id} ref={firstStage.get(node.file).title} />
           ))}
-        </ul>
-        {stage.research.length > 0 && (
-          <p class="rt-research">
-            <span>派生研究枝</span>
-            {stage.research.map((id) => <a href={researchHref} target="_blank" rel="noreferrer">{id}</a>)}
-          </p>
-        )}
-        {stage.researchNote && <p class="rt-research"><span>派生研究枝</span>{stage.researchNote}</p>}
-      </li>
+        </div>
+      </div>
     ))}
 
     {entry.extra.length > 0 && (
-      <li class="rt-stage">
-        <div class="rt-stage-head">
-          <span class="rt-order">附</span>
-          <h3>未归入阶段的讲义与附录</h3>
-          <button class="rt-focus-btn" type="button" data-rt-focus aria-label="放大到「未归入阶段的讲义与附录」">⤢</button>
+      <div class="rt-bubble rt-b-stage" data-rt-bubble>
+        <div class="rt-b-tag">
+          <span class="rt-b-order">附</span>
+          <strong class="rt-b-name rt-lv-mid">未归入阶段的讲义与附录</strong>
         </div>
-        <ul class="rt-nodes">
+        <div class="rt-b-kids">
           {entry.extra.map((node) => (
             <ResearchTreeNode node={node} tone={entry.id} relations={stageRelations(node)} />
           ))}
-        </ul>
-      </li>
+        </div>
+      </div>
     )}
 
     {entry.research.length > 0 && (
-      <li class="rt-stage">
-        <div class="rt-stage-head">
-          <span class="rt-order">机</span>
-          <h3>因果机会（按作用位点）</h3>
-          <button class="rt-focus-btn" type="button" data-rt-focus aria-label="放大到「因果机会（按作用位点）」">⤢</button>
+      <div class="rt-bubble rt-b-leaf rt-b-stage" data-rt-bubble>
+        <div class="rt-b-tag">
+          <span class="rt-b-order">机</span>
+          <strong class="rt-b-name rt-lv-mid">因果机会（按作用位点）</strong>
         </div>
-        <ul class="rt-opps">
-          {entry.research.map((item) => (
-            <li>
-              <span class="rt-oid">{item.id}</span><b>{item.title}</b>
-              <small>{item.detail}</small>
-            </li>
-          ))}
-        </ul>
-      </li>
+        <div class="rt-b-body">
+          <ul class="rt-opps rt-lv-near">
+            {entry.research.map((item) => (
+              <li>
+                <span class="rt-oid">{item.id}</span><b>{item.title}</b>
+                <small>{item.detail}</small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     )}
-  </ol>
+  </div>
 </section>
