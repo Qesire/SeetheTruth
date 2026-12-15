@@ -30,6 +30,7 @@
     --highlight-green: #d3ead6;
     --highlight-blue: #d7e5f0;
     --highlight-red: #f3d6cf;
+    --highlight-violet: #e8e1f1;
 
     /* 字 */
     --font-book: "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, "Times New Roman", "SimSun", serif;
@@ -164,7 +165,7 @@
     justify-content: space-between;
     gap: .4rem 2rem;
     flex-wrap: wrap;
-    padding: .85rem clamp(16px, 3vw, 40px);
+    padding: .85rem calc(max(0px, (100% - 80rem) / 2) + clamp(14px, 3vw, 40px));
     background: var(--paper-sheet);
     border-bottom: 3px double var(--edge);
   }
@@ -352,8 +353,21 @@
 
   .course { border-bottom: 1px solid var(--rule); padding: .6rem 0; }
   .course:first-of-type { border-top: 1px solid var(--rule); }
-  .course summary { cursor: pointer; font-weight: 700; }
-  .course summary::marker { color: var(--pen-red); }
+  .course > summary {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    padding: .4rem .7rem;
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+    background: var(--paper-2);
+    border: 1.5px dashed var(--ink-3);
+    border-radius: var(--radius-sketch-sm);
+  }
+  .course > summary::before { content: "＋"; color: var(--pen-red); }
+  .course[open] > summary { background: var(--highlight); border-style: solid; margin-bottom: .6rem; }
+  .course[open] > summary::before { content: "−"; }
   .course > p { margin: .4rem 0 0; color: var(--ink-2); }
 
   /* 控件 */
@@ -369,7 +383,13 @@
   button, select { cursor: pointer; font-family: var(--font-ui); font-size: .84rem; font-weight: 600; }
   button:hover:not(:disabled), select:hover { border-color: var(--pen-blue); background: var(--highlight-blue); }
   button:active:not(:disabled) { transform: translate(1px, 1px); }
-  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:disabled, select:disabled, input:disabled {
+    color: var(--ink-3);
+    background: var(--paper-2);
+    border-color: var(--rule);
+    border-style: dashed;
+    cursor: not-allowed;
+  }
   input::placeholder, textarea::placeholder { color: var(--ink-3); }
   select {
     appearance: none;
@@ -437,8 +457,9 @@
   tbody tr:hover { background: var(--highlight-blue); }
   caption { text-align: start; color: var(--ink-2); font-size: .86rem; padding-bottom: .35rem; }
 
-  .research-comparison {
+  .research-comparison, .table-scroll {
     overflow-x: auto;
+    max-width: 100%;
     margin-block: 1.3rem;
     border: 1.5px solid var(--edge);
     border-radius: var(--radius-soft);
@@ -448,6 +469,7 @@
   .research-comparison :is(th, td):first-child { width: 22%; }
   .hardware-key-table { font-size: .88rem; }
   .hardware-key-table :is(th, td) { padding: .35rem .25rem; }
+  :is(th, td)[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
 
   /* 公式 */
   .katex { font-size: 1.05em; }
@@ -511,6 +533,7 @@
 
   @media (max-width: 600px) {
     .reader-outline > div { grid-template-columns: minmax(0, 1fr); gap: .05rem; }
+    .katex-html { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: bottom; }
     dialog.concept-drawer {
       inset: auto 0 0;
       height: auto;

@@ -57,6 +57,12 @@ const { title } = Astro.props;
         toc.hidden = false;
         desk.classList.add('has-toc');
       })();
+      (() => {
+        const numeric = /^[-+]?\d[\d,]*\.?\d*(e[-+]?\d+)?%?$/i;
+        document.querySelectorAll('#content :is(td, th)').forEach(cell => {
+          if (numeric.test(cell.textContent.trim())) cell.dataset.num = '';
+        });
+      })();
     </script>
   </body>
 </html>

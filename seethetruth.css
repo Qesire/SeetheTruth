@@ -21,6 +21,7 @@
 
   /* 笔 */
   --pen-blue:#2f5d8c;
+  --pen-blue-soft:#4a7fb0;
   --pen-red:#b3402f;
   --pen-green:#3f7355;
   --pen-violet:#6b5b95;
@@ -148,9 +149,9 @@ button,.btn,.filebtn,select,input[type=text],input[type=search],input[type=numbe
 button,.btn,.filebtn,select{cursor:pointer;font-family:var(--font-ui);font-size:13px;font-weight:600}
 /* 交互态用 :where() 压低特异性，页面自己的选中/激活状态类始终能覆盖 */
 :where(button,.btn,.filebtn,select):hover{border-color:var(--pen-blue);background:var(--highlight-blue)}
-:where(button,.btn,.filebtn,select):disabled:hover{border-color:var(--edge);background:var(--paper-sheet)}
+:where(button,.btn,.filebtn,select):disabled:hover{border-color:var(--rule);background:var(--paper-2)}
 :where(button,.btn,.filebtn):active:not(:disabled){transform:translate(1px,1px)}
-button:disabled,.btn:disabled{opacity:.45;cursor:not-allowed}
+button:disabled,.btn:disabled,select:disabled{color:var(--ink-3);background:var(--paper-2);border-color:var(--rule);border-style:dashed;cursor:not-allowed}
 :where(button,.btn,.filebtn).primary,:where(button,.btn)[aria-pressed=true]{
   background:var(--ink);color:var(--paper-sheet);border-color:var(--ink);
 }
@@ -264,7 +265,7 @@ tbody tr:hover{background:var(--highlight-blue)}
 /* 条形与图例 */
 .rank{display:grid;grid-template-columns:170px 1fr 76px;align-items:center;gap:10px;margin:9px 0;font:12px/1.4 var(--font-ui);cursor:pointer}
 .rank .bar,.bar{height:10px;border:1.5px solid var(--edge);border-radius:99px;background:var(--paper-3);overflow:hidden}
-.rank .bar i,.bar i{display:block;height:100%;background:repeating-linear-gradient(135deg,var(--pen-blue) 0 6px,#4a7fb0 6px 12px)}
+.rank .bar i,.bar i{display:block;height:100%;background:repeating-linear-gradient(135deg,var(--pen-blue) 0 6px,var(--pen-blue-soft) 6px 12px)}
 .rank em{font-style:normal;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
 .rank:hover span{color:var(--pen-blue)}
 .legend{height:10px;margin-top:12px;border:1.5px solid var(--edge);border-radius:99px;background:linear-gradient(90deg,var(--pen-blue),var(--paper-sheet),var(--pen-red))}

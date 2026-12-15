@@ -254,62 +254,69 @@ const chartPoints = (key: (typeof chartKeys)[number]) => series.map((row) => `${
 </script>
 
 <style>
-  phase-recovery-evidence { display: block; min-width: 0; margin: 2rem 0; padding: clamp(.8rem, 2.4vw, 1.6rem); border: 1px solid #d7d6de; border-radius: 12px; background: #faf9f5; color: #242631; font-size: .94rem; line-height: 1.65; --pre-blue: #344fa3; --pre-purple: #715282; }
+  phase-recovery-evidence { display: block; min-width: 0; margin: 2rem 0; padding: clamp(.8rem, 2.4vw, 1.6rem); border: 1.5px solid var(--rule); border-radius: var(--radius-soft); background: var(--paper-sheet); color: var(--ink); font-size: .94rem; line-height: 1.65; --pre-blue: var(--pen-blue); --pre-purple: var(--pen-violet); }
   phase-recovery-evidence [hidden] { display: none !important; }
-  .pre-kicker { color: #655b78; font-size: .78rem; letter-spacing: .05em; }
-  h3 { margin: .4rem 0 .7rem; font: 600 clamp(1.15rem, 3.8vw, 1.6rem)/1.4 Georgia, 'Noto Serif SC', serif; }
-  h4 { margin: 0 0 .7rem; font: 600 1.1rem/1.5 Georgia, 'Noto Serif SC', serif; }
+  .pre-kicker { color: var(--ink-2); font-size: .78rem; letter-spacing: .05em; }
+  h3 { margin: .4rem 0 .7rem; font: 600 clamp(1.15rem, 3.8vw, 1.6rem)/1.4 var(--font-book); }
+  h4 { margin: 0 0 .7rem; font: 600 1.1rem/1.5 var(--font-book); }
   p { margin: .6rem 0; }
-  .pre-section { min-width: 0; margin-top: 1.5rem; padding-top: 1.4rem; border-top: 1px solid #dedce3; }
+  .pre-section { min-width: 0; margin-top: 1.5rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
   .pre-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: 1rem 0; }
   .pre-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-weight: 600; }
-  select { max-width: 100%; min-height: 42px; padding: .45rem 2rem .45rem .65rem; border: 1px solid #aba9b7; border-radius: 5px; background: #fff; color: #242631; font: inherit; }
-  select:focus-visible, summary:focus-visible, .pre-table-scroll:focus-visible { outline: 2px solid var(--pre-blue); outline-offset: 3px; }
-  output { color: #605a6c; font-size: .83rem; }
+  select { max-width: 100%; }
+  output { color: var(--ink-2); font-size: .83rem; }
   .pre-chart { margin: .6rem 0 1.1rem; }
   .pre-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .pre-chart text { fill: #615d6b; font: 12px system-ui, sans-serif; }
-  .pre-grid line { stroke: #dddbe3; stroke-width: 1; }
-  .pre-axis line { stroke: #8f8a99; }
+  .pre-chart text { fill: var(--ink-2); font: 12px var(--font-ui); }
+  .pre-grid line { stroke: var(--rule-soft); stroke-width: 1; }
+  .pre-axis line { stroke: var(--ink-3); }
   .pre-curve { fill: none; stroke-width: 2.4; stroke-linejoin: round; }
   .pre-curve-dense { stroke: var(--pre-blue); }
-  .pre-curve-mean_pool { stroke: #827868; stroke-dasharray: 6 4; }
+  .pre-curve-mean_pool { stroke: var(--ink-2); stroke-dasharray: 6 4; }
   .pre-curve-taylor2 { stroke: var(--pre-purple); stroke-dasharray: 3 3; }
-  .pre-selection { stroke: #a5a0b3; stroke-width: 1; stroke-dasharray: 3 4; }
-  .pre-dot { stroke: #faf9f5; stroke-width: 1.4; }
+  .pre-selection { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 4; }
+  .pre-dot { stroke: var(--paper-sheet); stroke-width: 1.4; }
   .pre-dot-dense { fill: var(--pre-blue); }
-  .pre-dot-mean_pool { fill: #827868; }
+  .pre-dot-mean_pool { fill: var(--ink-2); }
   .pre-dot-taylor2 { fill: var(--pre-purple); }
-  figcaption { color: #696271; font-size: .79rem; line-height: 1.6; }
+  figcaption { color: var(--ink-2); font-size: .79rem; line-height: 1.6; }
   .pre-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-bottom: .35rem; }
   .pre-legend span::before { content: ''; display: inline-block; width: 1.4rem; margin: 0 .35rem .2rem 0; border-bottom: 2px solid currentColor; }
   .pre-legend-dense { color: var(--pre-blue); }
-  .pre-legend-mean_pool { color: #827868; }
+  .pre-legend-mean_pool { color: var(--ink-2); }
   .pre-legend-taylor2 { color: var(--pre-purple); }
   .pre-legend-mean_pool::before, .pre-legend-taylor2::before { border-bottom-style: dashed !important; }
-  .pre-table-scroll { display: block; max-width: 100%; margin: .9rem 0; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid #dedce3; border-radius: 7px; background: #fffefa; }
+  .pre-table-scroll { display: block; max-width: 100%; margin: .9rem 0; overflow-x: auto; overscroll-behavior-x: contain; border: 1.5px solid var(--edge); border-radius: var(--radius-soft); background: var(--paper-sheet); }
   table { width: 100%; min-width: 530px; margin: 0; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
   .pre-method-table { min-width: 760px; }
   .pre-harmonic-table { min-width: 1040px; }
-  caption { padding: .65rem .75rem; color: #655d71; text-align: left; font-size: .8rem; caption-side: top; }
-  th, td { padding: .6rem .75rem; border-bottom: 1px solid #e7e4ea; text-align: right; white-space: nowrap; }
+  caption { padding: .65rem .75rem; color: var(--ink-2); text-align: left; font-size: .8rem; caption-side: top; }
+  th, td { padding: .6rem .75rem; border-bottom: 1px solid var(--rule-soft); text-align: right; white-space: nowrap; }
   th:first-child { text-align: left; }
-  thead th { color: #4f485e; background: #f0edf3; font-weight: 600; }
+  thead th { color: var(--ink-2); background: var(--paper-2); font-weight: 600; }
   tbody th { font-weight: 500; }
   tbody tr:last-child > * { border-bottom: 0; }
-  [data-method='dense'] { background: #eef1f8; }
-  .pre-note { color: #696271; font-size: .8rem; line-height: 1.65; }
-  details { margin: .8rem 0; padding: .7rem .8rem; border: 1px solid #dedce3; border-radius: 7px; }
-  summary { cursor: pointer; font-size: .85rem; font-weight: 600; }
+  [data-method='dense'] { background: var(--highlight-blue); }
+  .pre-note { color: var(--ink-2); font-size: .8rem; line-height: 1.65; }
+  details { margin: .9rem 0; }
+  summary {
+    display: flex; align-items: baseline; gap: .5rem; padding: .4rem .7rem;
+    font-size: .88rem; font-weight: 700; list-style: none; cursor: pointer;
+    background: var(--paper-2); border: 1.5px dashed var(--ink-3); border-radius: var(--radius-sketch-sm);
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "＋"; color: var(--pen-red); }
+  details[open] > summary { background: var(--highlight); border-style: solid; margin-bottom: .7rem; }
+  details[open] > summary::before { content: "−"; }
   .pre-method-help dl { margin: .9rem 0 0; }
-  .pre-method-help dt { margin-top: .7rem; color: #4c4261; font-size: .86rem; font-weight: 600; }
+  .pre-method-help dt { margin-top: .7rem; color: var(--pen-violet); font-size: .86rem; font-weight: 600; }
   .pre-method-help dd { margin: .2rem 0 0; font-size: .84rem; }
   .pre-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .65rem; margin: 1rem 0; }
-  .pre-metrics > div { padding: .65rem .8rem; border: 1px solid #dedce3; border-radius: 7px; background: #f2f0f6; }
-  .pre-metrics dt { color: #696271; font-size: .76rem; }
-  .pre-metrics dd { margin: .2rem 0 0; color: #433958; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-  .pre-negative { color: #9a3a24; font-weight: 600; }
-  .pre-provenance { display: grid; gap: .3rem; margin-top: 1.4rem; padding-top: .9rem; border-top: 1px solid #dedce3; color: #696271; font-size: .75rem; }
+  .pre-metrics > div { padding: .65rem .8rem; border: 1px solid var(--rule); border-radius: var(--radius-soft); background: var(--paper-2); }
+  .pre-metrics dt { color: var(--ink-2); font-size: .76rem; }
+  .pre-metrics dd { margin: .2rem 0 0; color: var(--ink); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .pre-negative { color: var(--pen-red); font-weight: 600; }
+  .pre-provenance { display: grid; gap: .3rem; margin-top: 1.4rem; padding-top: .9rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: .75rem; }
   .pre-provenance code { overflow-wrap: anywhere; font-size: .72rem; }
-  @media (max-width: 420px) { .pre-controls label { width: 100%; } select { flex: 1; } .pre-metrics { grid-template-columns: 1fr; } details { padding: .65rem; } }
+  @media (max-width: 420px) { .pre-controls label { width: 100%; } select { flex: 1; } .pre-metrics { grid-template-columns: 1fr; } }
 </style>
