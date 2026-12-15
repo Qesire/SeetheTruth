@@ -8,6 +8,9 @@ const SPREAD = 2.3;
 const DEPTH_F = [0, 0.5, 0.9, 1];
 const CANVAS_PAD = 320;
 const SAMPLES = 14;
+const ZOOM_REF = 0.04;
+const MIN_LINE = 1.3;
+const LINK_W = { strong: 1.5, weak: 1.1, shared: 1.3 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const depthFactor = (depth) => DEPTH_F[Math.min(depth, DEPTH_F.length - 1)];
@@ -79,7 +82,10 @@ export function initResearchTree() {
   let tree = null;
   let branches = [];
   let tips = [];
+  let links = [];
   let svg = null;
+  let canvasSize = { w: 0, h: 0 };
+  let drawnZ = 0;
   let miniMap = { scale: 1, ox: 0, oy: 0 };
   let focused = null;
   let dragMoved = false;
@@ -200,7 +206,87 @@ export function initResearchTree() {
     };
   };
 
-  const drawRoots = (size) => {
+  /* ── 逻辑链接：讲义之间的引用、对照、派生与共用，画成细线 ── */
+  const linkKindOf = (anchor) => {
+    if (anchor.closest('.rt-b-cap')) return 'strong';
+    if (anchor.closest('.rt-cross')) return 'strong';
+    if (anchor.closest('.rt-compare')) return 'strong';
+    if (anchor.closest('.rt-internal')) return 'weak';
+    if (anchor.classList.contains('rt-chip') && !anchor.classList.contains('rt-chip-portal')) return 'strong';
+    return null;
+  };
+
+  const collectLinks = () => {
+    const keys = new Map();
+    const addKey = (href, el, kind) => {
+      if (!href) return;
+      if (!keys.has(href)) keys.set(href, []);
+      keys.get(href).push({ el, kind });
+    };
+    bubbles.forEach((el) => {
+      const title = el.querySelector(':scope > .rt-b-body .rt-node-title');
+      if (title) addKey(title.getAttribute('href'), el, 'file');
+      const portal = el.querySelector(':scope > .rt-b-body a.rt-chip-portal');
+      if (portal) addKey(portal.getAttribute('href'), el, 'portal');
+    });
+
+    const found = new Map();
+    const put = (a, b, kind) => {
+      if (a === b || a.contains(b) || b.contains(a)) return;
+      const ia = bubbles.indexOf(a);
+      const ib = bubbles.indexOf(b);
+      const id = ia < ib ? `${ia}-${ib}` : `${ib}-${ia}`;
+      const prev = found.get(id);
+      if (!prev || (prev.kind === 'weak' && kind === 'strong')) found.set(id, { a, b, kind });
+    };
+
+    canvas.querySelectorAll('a[href]').forEach((anchor) => {
+      const kind = linkKindOf(anchor);
+      if (!kind) return;
+      const owner = anchor.closest('.rt-bubble');
+      const targets = keys.get(anchor.getAttribute('href'));
+      if (!owner || !targets) return;
+      targets.forEach((target) => put(owner, target.el, kind));
+    });
+
+    keys.forEach((list) => {
+      if (list.length < 2 || list[0].kind !== 'file') return;
+      for (let i = 0; i < list.length; i += 1) {
+        for (let j = i + 1; j < list.length; j += 1) put(list[i].el, list[j].el, 'shared');
+      }
+    });
+
+    return Array.from(found.values());
+  };
+
+  const linkPath = (link, index) => {
+    const from = geometry.get(link.a);
+    const to = geometry.get(link.b);
+    if (!from || !to) return null;
+    const dx = to.cx - from.cx;
+    const dy = to.cy - from.cy;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const padFrom = (from.isTip ? from.rv : 0) + 12;
+    const padTo = (to.isTip ? to.rv : 0) + 12;
+    const span = len - padFrom - padTo;
+    if (span < 40) return null;
+    const sx = from.cx + ux * padFrom;
+    const sy = from.cy + uy * padFrom;
+    const ex = to.cx - ux * padTo;
+    const ey = to.cy - uy * padTo;
+    const bow = span * 0.13 * (index % 2 ? 1 : -1);
+    const mx = (sx + ex) / 2 - uy * bow;
+    const my = (sy + ey) / 2 + ux * bow;
+    return `M${sx.toFixed(1)},${sy.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+  };
+
+  // 线宽跟着缩放走：放大时根与连线在屏幕上不变粗，整张图始终保持笔触比例。
+  const thickScale = (z) => Math.pow(ZOOM_REF / z, 0.75);
+  const lineWidth = (base, z) => Math.max(base * thickScale(z), MIN_LINE / z);
+
+  const drawRoots = (size, z) => {
     if (!svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'rt-roots');
@@ -210,17 +296,40 @@ export function initResearchTree() {
     svg.setAttribute('width', String(size.w));
     svg.setAttribute('height', String(size.h));
     svg.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
-    const parts = branches.map(
-      (branch) => `<path d="${taperPath(branch.p0, branch.p1, branch.p2, branch.p3, branch.w0, branch.w1)}" style="fill:${TONE_VAR[branch.tone]}" />`,
-    );
+
+    const parts = [];
+    const hot = [];
+    const within = (el) => Boolean(focused) && (el === focused || focused.contains(el));
+    links.forEach((link, index) => {
+      const d = linkPath(link, index);
+      if (!d) return;
+      const isHot = Boolean(focused) && (link.a === focused || link.b === focused);
+      const isDim = Boolean(focused) && !isHot && !within(link.a) && !within(link.b);
+      const dash = link.kind === 'shared' ? ` stroke-dasharray="${(9 / z).toFixed(1)} ${(7 / z).toFixed(1)}"` : '';
+      const markup = `<path class="rt-link rt-link-${link.kind}${isHot ? ' is-hot' : ''}${isDim ? ' is-dim' : ''}" d="${d}" style="stroke-width:${(LINK_W[link.kind] / z).toFixed(2)}"${dash} />`;
+      (isHot ? hot : parts).push(markup);
+    });
+
+    branches.forEach((branch) => {
+      parts.push(
+        `<path d="${taperPath(branch.p0, branch.p1, branch.p2, branch.p3, lineWidth(branch.w0, z), lineWidth(branch.w1, z))}" style="fill:${TONE_VAR[branch.tone]}" />`,
+      );
+    });
     const nodes = collect(tree, []);
     nodes.forEach((node) => {
       if (node.isTip) return;
       parts.push(
-        `<circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${(node.thick / 2 + 3).toFixed(1)}" style="fill:${TONE_VAR[node.tone]}" />`,
+        `<circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${(lineWidth(node.thick, z) / 2 + 3 * thickScale(z)).toFixed(1)}" style="fill:${TONE_VAR[node.tone]}" />`,
       );
     });
-    svg.innerHTML = parts.join('');
+    svg.innerHTML = parts.concat(hot).join('');
+  };
+
+  const refreshRoots = (force = false) => {
+    if (!tree || !svg) return;
+    if (!force && drawnZ && Math.abs(state.z - drawnZ) / drawnZ < 0.06) return;
+    drawnZ = state.z;
+    drawRoots(canvasSize, state.z);
   };
 
   const layout = () => {
@@ -274,7 +383,10 @@ export function initResearchTree() {
 
     branches = nodes.filter((node) => node.parent).map(branchOf);
     tips = nodes.filter((node) => node.isTip);
-    drawRoots(size);
+    links = collectLinks();
+    canvasSize = size;
+    drawnZ = 0;
+    drawRoots(size, state.z);
 
     root.classList.remove('is-measuring');
     natural.w = size.w;
@@ -350,8 +462,11 @@ export function initResearchTree() {
     canvas.classList.toggle('is-animating', animate && !reduced.matches);
     canvas.style.transform = `translate3d(${state.x.toFixed(2)}px, ${state.y.toFixed(2)}px, 0) scale(${state.z.toFixed(4)})`;
     root.style.setProperty('--inv', (1 / state.z).toFixed(3));
+    root.style.setProperty('--link-o', clamp(0.22 + state.z * 0.9, 0.22, 0.72).toFixed(3));
+    root.style.setProperty('--link-weak-o', clamp(0.08 + state.z * 1.3, 0.08, 0.5).toFixed(3));
     if (readout) readout.textContent = `${Math.round(state.z * 100)}%`;
     updateLevels();
+    refreshRoots();
     drawMini();
   };
 
@@ -387,6 +502,7 @@ export function initResearchTree() {
     });
     if (crumb) crumb.textContent = focused ? labelOf(focused) : '全图';
     updateLevels();
+    refreshRoots(true);
   };
 
   // 气泡连同标签、整段枝条在画布坐标系里的包围盒；标签高度随层级变化，所以量的是当前 DOM。
