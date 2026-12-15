@@ -210,6 +210,8 @@
     padding: clamp(18px, 3vw, 40px) clamp(14px, 3vw, 40px) clamp(40px, 6vw, 72px);
   }
   .desk.has-toc { grid-template-columns: 13.5rem minmax(0, 1fr); }
+  .desk.is-wide { max-width: 96rem; }
+  .desk.is-wide .page { max-width: none; }
 
   .toc {
     position: sticky;

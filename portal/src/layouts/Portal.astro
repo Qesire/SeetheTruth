@@ -3,7 +3,7 @@ import { portalPath } from '../lib/catalog.js';
 import 'katex/dist/katex.min.css';
 import '../styles/portal.css';
 
-const { title } = Astro.props;
+const { title, wide = false, toc = true } = Astro.props;
 ---
 <!doctype html>
 <html lang="zh-CN">
@@ -25,7 +25,7 @@ const { title } = Astro.props;
         <a href={portalPath('#reading')}>我的阅读</a>
       </nav>
     </header>
-    <div class="desk" id="desk">
+    <div class:list={['desk', { 'is-wide': wide }]} id="desk" data-toc={toc ? 'on' : 'off'}>
       <nav class="toc" id="toc" aria-label="本页目录" hidden></nav>
       <main id="content" class="page" tabindex="-1"><slot /></main>
     </div>
@@ -35,6 +35,7 @@ const { title } = Astro.props;
         const toc = document.getElementById('toc');
         const desk = document.getElementById('desk');
         if (!page || !toc || !desk) return;
+        if (desk.dataset.toc === 'off') return;
         const heads = Array.from(page.querySelectorAll('h2'))
           .filter(head => !head.closest('dialog, [hidden], template'));
         if (heads.length < 2) return;
