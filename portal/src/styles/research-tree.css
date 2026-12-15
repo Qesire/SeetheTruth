@@ -129,25 +129,20 @@
 }
 .rt-bubble.is-dim { opacity: .32; }
 
-/* ── 根系：分叉点不画圆，只留标签；根冠的标签立在冠上 ───── */
+/* ── 根系：每一层排成一道环，枝干也画成气泡把中间填满 ───── */
 .rt-roots { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 
-/* ── 逻辑链接：粗线是结构性关系，细线是正文关联 ─────────── */
-.rt-link { fill: none; stroke: var(--ink-2); stroke-linecap: round; }
-.rt-link-t0 { opacity: var(--link-o, .35); }
-.rt-link-t1 { opacity: var(--link-o, .35); }
-.rt-link-t2 { stroke: var(--ink-3); opacity: var(--link-weak-o, .18); }
+/* ── 逻辑链接：三级由粗到细，线宽编码聚合条数 ───────────── */
+.rt-link { fill: none; stroke: var(--ink-2); stroke-linecap: round; opacity: var(--lv-o, 0); }
+.rt-link-l0 { --lv-o: var(--link-o0, .4); }
+.rt-link-l1 { --lv-o: var(--link-o1, 0); }
+.rt-link-l2 { --lv-o: var(--link-o2, 0); stroke: var(--ink-3); }
+.rt-link.is-dim { opacity: calc(var(--lv-o, 0) * .12); }
 .rt-link.is-hot { stroke: var(--pen-red); opacity: .95; }
-.rt-link.is-dim { opacity: .05; }
-.rt.is-ready .rt-bubble.rt-junction { border: 0; background: none; box-shadow: none; }
 .rt.is-ready .rt-bubble.rt-junction > .rt-b-tag { top: 50%; transform: translate(-50%, -50%); }
-.rt.is-ready .rt-bubble.rt-junction.rt-b-root > .rt-b-tag { transform: translate(-50%, -100%); }
 .rt.is-ready .rt-bubble.rt-junction > .rt-b-cap { top: calc(50% + var(--tag-h, 0px) / 2 + 8px); transform: translate(-50%, 0); }
-.rt.is-ready .rt-bubble.rt-junction.is-focus { box-shadow: none; }
-.rt.is-ready .rt-bubble.rt-junction.is-focus > .rt-b-tag {
-  border-color: var(--pen-red);
-  box-shadow: var(--shadow-lift), 0 0 0 4px var(--highlight);
-}
+/* 根冠的标题在中景立在冠上，免得盖住紧挨着它的三根主枝 */
+.rt.is-ready .rt-bubble.rt-junction.rt-b-root[data-lv='mid'] > .rt-b-tag { top: 0; transform: translate(-50%, -100%); }
 
 .rt-b-kids { position: static; }
 
@@ -316,7 +311,7 @@ a.rt-side:hover { background: var(--highlight-blue); }
 
 /* 远景：只留圆的分割与核点，不放文字 */
 .rt-bubble[data-lv='far'] > .rt-b-tag { display: none; }
-.rt-bubble[data-lv='far'].rt-b-leaf::after {
+.rt-bubble[data-lv='far']::after {
   content: '';
   position: absolute;
   inset: 38%;

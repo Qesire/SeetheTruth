@@ -4,8 +4,10 @@ const NEAR_ZOOM = 0.8;
 const MID_RADIUS = 64;
 const PAD = 14;
 const GAP = 14;
-const SPREAD = 2.3;
-const DEPTH_F = [0, 0.5, 0.9, 1];
+// 半圆扇面：扇面面积与张角成反比，扇面越宽整张图越紧凑，层次环也读成真正的半圆环。
+const SPREAD = Math.PI;
+// 每一层各自排成一道环，环内留白按层给：枝干之间要留出跨枝粗链接的位置。
+const RING_GAP = [0, 700, 90, 14];
 const CANVAS_PAD = 320;
 const SAMPLES = 14;
 const ZOOM_REF = 0.04;
@@ -13,13 +15,18 @@ const MIN_LINE = 1.3;
 // 叶子气泡：内容外接圆超过 RV_MAX 时整体缩到上限，避免个别长清单独占画面。
 const RV_MAX = 220;
 const MIN_BODY_K = 0.7;
-// 逻辑链接分三档：0 档是结构性关系（跨树、对照、派生、共用），1 档是讲义间关系，2 档是正文里的关联讲义。
+// 逻辑链接分三级：0 级是枝干之间，1 级是阶段之间，2 级是气泡之间；线宽编码聚合条数。
 const LINK_TIER = { cross: 0, compare: 0, cap: 0, shared: 0, relation: 1, internal: 2 };
-const LINK_WIDTH = [2, 1.3, 0.9];
-const LINK_ZOOM = [0, 0.09, NEAR_ZOOM];
+const LINK_WIDTH = [2.2, 1.5, 1];
+// 0 级几乎拉直：三根主枝围成三角，跨枝粗链接才不会绕到对照带气泡背后去。
+const LINK_BOW = [0.12, 0.28, 0.18];
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const depthFactor = (depth) => DEPTH_F[Math.min(depth, DEPTH_F.length - 1)];
+const ringGap = (depth) => RING_GAP[Math.min(depth, RING_GAP.length - 1)];
+const smooth = (from, to, value) => {
+  const t = clamp((value - from) / (to - from), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 const TONE_VAR = { wan: 'var(--pen-blue)', h3: 'var(--pen-violet)', band: 'var(--pen-amber)', root: 'var(--ink)' };
 const TONE_HEX = { wan: '#2f5d8c', h3: '#6b5b95', band: '#b9782b', root: '#3a342b' };
@@ -88,7 +95,9 @@ export function initResearchTree() {
   let tree = null;
   let branches = [];
   let tips = [];
-  let links = [];
+  let junctions = [];
+  let linkLevels = [];
+  let crown = null;
   let svg = null;
   let canvasSize = { w: 0, h: 0 };
   let drawnZ = 0;
@@ -96,7 +105,7 @@ export function initResearchTree() {
   let focused = null;
   let dragMoved = false;
 
-  /* ── 量内容：叶子定半径，枝干定张角 ─────────────────────── */
+  /* ── 量内容：叶子按正文定半径，枝干按标签定半径 ─────────── */
   const measureNode = (el, depth) => {
     const body = el.querySelector(':scope > .rt-b-body');
     const tag = el.querySelector(':scope > .rt-b-tag');
@@ -109,14 +118,19 @@ export function initResearchTree() {
     const bodyH = body ? body.offsetHeight : 0;
     const tagW = tag ? tag.offsetWidth : 0;
     const tagH = tag ? tag.offsetHeight : 0;
+    const capW = cap ? cap.offsetWidth : 0;
     const capH = cap ? cap.offsetHeight : 0;
-    const diag = Math.hypot(bodyW, bodyH);
-    const ideal = diag / 2 + PAD;
-    const rv = isTip ? Math.max(Math.min(ideal, RV_MAX), (diag / 2) * MIN_BODY_K + PAD) : 0;
-    const bodyK = isTip && diag > 0 ? Math.min(1, ((rv - PAD) * 2) / diag) : 1;
+    let rv;
+    let bodyK = 1;
+    if (isTip) {
+      const diag = Math.hypot(bodyW, bodyH);
+      rv = Math.max(Math.min(diag / 2 + PAD, RV_MAX), (diag / 2) * MIN_BODY_K + PAD);
+      bodyK = diag > 0 ? Math.min(1, ((rv - PAD) * 2) / diag) : 1;
+    } else {
+      // 枝干也是气泡：标签与派生研究枝都装进圆里，中间才不留空。
+      rv = Math.hypot(Math.max(tagW, capW), tagH + (capH > 0 ? capH + 8 : 0)) / 2 + PAD;
+    }
     const span = isTip ? rv * 2 + GAP : kids.reduce((sum, kid) => sum + kid.span, 0);
-    // 张角按"该层半径上的弧长"折算，越靠近根冠的枝要占越大的角度。
-    const angleWidth = isTip ? span / depthFactor(depth) : kids.reduce((sum, kid) => sum + kid.angleWidth, 0);
     const node = {
       el,
       depth,
@@ -126,14 +140,14 @@ export function initResearchTree() {
       rv,
       bodyK,
       span,
-      angleWidth,
       bodyW,
       bodyH,
       tagW,
       tagH,
+      capW,
       capH,
-      hx: isTip ? rv : Math.max(tagW, 140) / 2,
-      hy: isTip ? rv : Math.max(tagH, 140) / 2,
+      hx: rv,
+      hy: rv,
       thick: clamp(0.2 * Math.pow(span, 0.585), 6, 90),
       tone: toneOf(el),
       x: 0,
@@ -148,17 +162,44 @@ export function initResearchTree() {
     return node;
   };
 
-  const assign = (node, radius, start, width) => {
-    node.angle = start + width / 2;
-    node.radius = radius * depthFactor(node.depth);
-    node.x = Math.sin(node.angle) * node.radius;
-    node.y = Math.cos(node.angle) * node.radius;
-    node.arc = node.radius * width;
-    let cursor = start;
-    node.kids.forEach((kid) => {
-      const share = node.angleWidth > 0 ? (kid.angleWidth / node.angleWidth) * width : width / node.kids.length;
-      assign(kid, radius, cursor, share);
-      cursor += share;
+  /* ── 层次环：同一层的节点排在一道环上，环半径由该层自己的宽度需求决定 ── */
+  const ringRadii = (nodes) => {
+    const maxDepth = nodes.reduce((max, node) => Math.max(max, node.depth), 0);
+    const widest = [];
+    nodes.forEach((node) => {
+      widest[node.depth] = Math.max(widest[node.depth] ?? 0, node.rv);
+    });
+    const radii = [0];
+    for (let depth = 1; depth <= maxDepth; depth += 1) {
+      const demand = nodes
+        .filter((node) => node.depth === depth)
+        .reduce((sum, node) => sum + node.rv * 2 + ringGap(depth), 0);
+      const clearance = Math.max(ringGap(depth), 0.6 * Math.max(widest[depth - 1], widest[depth]));
+      radii.push(Math.max(demand / SPREAD, radii[depth - 1] + widest[depth - 1] + widest[depth] + clearance));
+    }
+    return radii;
+  };
+
+  const placeRings = (nodes, radii) => {
+    const rings = [];
+    nodes.forEach((node) => {
+      if (!rings[node.depth]) rings[node.depth] = [];
+      rings[node.depth].push(node);
+    });
+    rings.forEach((list, depth) => {
+      if (!list) return;
+      const total = list.reduce((sum, node) => sum + node.rv * 2 + ringGap(depth), 0);
+      const arc = depth === 0 ? 0 : Math.min(SPREAD, total / radii[depth]);
+      let cursor = -arc / 2;
+      list.forEach((node) => {
+        const width = depth === 0 ? 0 : ((node.rv * 2 + ringGap(depth)) / total) * arc;
+        node.angle = cursor + width / 2;
+        node.radius = radii[depth];
+        node.x = Math.sin(node.angle) * node.radius;
+        node.y = Math.cos(node.angle) * node.radius;
+        node.arc = width * node.radius;
+        cursor += width;
+      });
     });
   };
 
@@ -173,9 +214,7 @@ export function initResearchTree() {
       for (let j = i + 1; j < nodes.length; j += 1) {
         const a = nodes[i];
         const b = nodes[j];
-        const ra = a.isTip ? a.rv : 36;
-        const rb = b.isTip ? b.rv : 36;
-        if (Math.hypot(a.x - b.x, a.y - b.y) < ra + rb + (a.isTip && b.isTip ? GAP * 0.5 : 0)) return true;
+        if (Math.hypot(a.x - b.x, a.y - b.y) < a.rv + b.rv + 2) return true;
       }
     }
     return false;
@@ -183,32 +222,37 @@ export function initResearchTree() {
 
   const boxOf = (node, boxes) => {
     if (boxes.has(node)) return boxes.get(node);
-    let box;
-    if (node.isTip) {
-      box = { left: node.x - node.rv, top: node.y - node.rv - node.tagH, w: node.rv * 2, h: node.rv * 2 + node.tagH + node.capH };
-    } else {
-      const kids = node.kids.map((kid) => boxOf(kid, boxes));
-      const tagTop = node.depth === 0 ? node.y - node.tagH : node.y - node.tagH / 2;
-      const tagBox = { left: node.x - node.tagW / 2, top: tagTop, w: node.tagW, h: node.tagH + node.capH };
-      const left = Math.min(tagBox.left, ...kids.map((kid) => kid.left));
-      const top = Math.min(tagBox.top, ...kids.map((kid) => kid.top));
-      const right = Math.max(tagBox.left + tagBox.w, ...kids.map((kid) => kid.left + kid.w));
-      const bottom = Math.max(tagBox.top + tagBox.h, ...kids.map((kid) => kid.top + kid.h));
-      box = { left, top, w: right - left, h: bottom - top };
+    const parts = [{ left: node.x - node.rv, top: node.y - node.rv, w: node.rv * 2, h: node.rv * 2 }];
+    if (node.tagW > 0) {
+      const above = node.isTip || node.depth === 0;
+      const top = above ? node.y - node.rv - node.tagH : node.y - node.tagH / 2;
+      parts.push({ left: node.x - node.tagW / 2, top, w: node.tagW, h: node.tagH + (above ? 0 : node.capH + 8) });
     }
+    node.kids.forEach((kid) => parts.push(boxOf(kid, boxes)));
+    const left = Math.min(...parts.map((part) => part.left));
+    const top = Math.min(...parts.map((part) => part.top));
+    const right = Math.max(...parts.map((part) => part.left + part.w));
+    const bottom = Math.max(...parts.map((part) => part.top + part.h));
+    const box = { left, top, w: right - left, h: bottom - top };
     boxes.set(node, box);
     return box;
   };
 
   const branchOf = (node) => {
     const parent = node.parent;
-    const start = { x: parent.x, y: parent.y };
+    const dx = node.x - parent.x;
+    const dy = node.y - parent.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    // 根从父气泡的边缘出发，沿子气泡的径向扎进去。
+    const start = { x: parent.x + ux * parent.rv, y: parent.y + uy * parent.rv };
     const end = { x: node.x - Math.sin(node.angle) * node.rv, y: node.y - Math.cos(node.angle) * node.rv };
-    const len = Math.hypot(end.x - start.x, end.y - start.y);
+    const reach = Math.hypot(end.x - start.x, end.y - start.y);
     return {
       p0: start,
-      p1: { x: start.x + Math.sin(parent.angle) * len * 0.42, y: start.y + Math.cos(parent.angle) * len * 0.42 },
-      p2: { x: end.x - Math.sin(node.angle) * len * 0.42, y: end.y - Math.cos(node.angle) * len * 0.42 },
+      p1: { x: start.x + ux * reach * 0.42, y: start.y + uy * reach * 0.42 },
+      p2: { x: end.x - Math.sin(node.angle) * reach * 0.42, y: end.y - Math.cos(node.angle) * reach * 0.42 },
       p3: end,
       w0: parent.thick,
       w1: node.thick,
@@ -216,13 +260,34 @@ export function initResearchTree() {
     };
   };
 
-  /* ── 逻辑链接：讲义之间的引用、对照、派生与共用，按关系强弱分档 ── */
+  /* ── 逻辑链接：讲义之间的引用、对照、派生与共用，按枝干/阶段/气泡聚成三级 ── */
   const linkKindOf = (anchor) => {
     if (anchor.closest('.rt-b-cap')) return 'cap';
     if (anchor.closest('.rt-cross')) return 'cross';
     if (anchor.closest('.rt-compare')) return 'compare';
     if (anchor.closest('.rt-internal')) return 'internal';
     if (anchor.classList.contains('rt-chip') && !anchor.classList.contains('rt-chip-portal')) return 'relation';
+    return null;
+  };
+
+  const depthOf = (el) => {
+    let depth = 0;
+    let node = el.parentElement?.closest('.rt-bubble') ?? null;
+    while (node) {
+      depth += 1;
+      node = node.parentElement?.closest('.rt-bubble') ?? null;
+    }
+    return depth;
+  };
+
+  const ancestorAt = (el, depth) => {
+    let node = el;
+    let level = depthOf(el);
+    while (node) {
+      if (level === depth) return node;
+      node = node.parentElement?.closest('.rt-bubble') ?? null;
+      level -= 1;
+    }
     return null;
   };
 
@@ -240,14 +305,14 @@ export function initResearchTree() {
       if (portal) addKey(portal.getAttribute('href'), el, 'portal');
     });
 
-    const found = new Map();
-    const put = (a, b, kind) => {
+    const raw = new Map();
+    const putRaw = (a, b, kind) => {
       if (a === b || a.contains(b) || b.contains(a)) return;
       const ia = bubbles.indexOf(a);
       const ib = bubbles.indexOf(b);
       const id = ia < ib ? `${ia}-${ib}` : `${ib}-${ia}`;
-      const prev = found.get(id);
-      if (!prev || LINK_TIER[kind] < LINK_TIER[prev.kind]) found.set(id, { a, b, kind });
+      const prev = raw.get(id);
+      if (!prev || LINK_TIER[kind] < LINK_TIER[prev.kind]) raw.set(id, { a, b, kind });
     };
 
     canvas.querySelectorAll('a[href]').forEach((anchor) => {
@@ -256,20 +321,40 @@ export function initResearchTree() {
       const owner = anchor.closest('.rt-bubble');
       const targets = keys.get(anchor.getAttribute('href'));
       if (!owner || !targets) return;
-      targets.forEach((target) => put(owner, target.el, kind));
+      targets.forEach((target) => putRaw(owner, target.el, kind));
     });
 
     keys.forEach((list) => {
       if (list.length < 2 || list[0].kind !== 'file') return;
       for (let i = 0; i < list.length; i += 1) {
-        for (let j = i + 1; j < list.length; j += 1) put(list[i].el, list[j].el, 'shared');
+        for (let j = i + 1; j < list.length; j += 1) putRaw(list[i].el, list[j].el, 'shared');
       }
     });
 
-    return Array.from(found.values());
+    // 同一对节点在不同层级各留一条，条数累加，线宽因此编码聚合后的关系密度。
+    const levels = [new Map(), new Map(), new Map()];
+    const put = (level, a, b, kind) => {
+      if (!a || !b || a === b) return;
+      const ia = bubbles.indexOf(a);
+      const ib = bubbles.indexOf(b);
+      const id = ia < ib ? `${ia}-${ib}` : `${ib}-${ia}`;
+      const prev = levels[level].get(id);
+      if (!prev) levels[level].set(id, { a, b, kind, count: 1 });
+      else {
+        prev.count += 1;
+        if (LINK_TIER[kind] < LINK_TIER[prev.kind]) prev.kind = kind;
+      }
+    };
+    raw.forEach((link) => {
+      put(2, link.a, link.b, link.kind);
+      put(1, ancestorAt(link.a, 2), ancestorAt(link.b, 2), link.kind);
+      put(0, ancestorAt(link.a, 1), ancestorAt(link.b, 1), link.kind);
+    });
+
+    return levels.map((level) => Array.from(level.values()));
   };
 
-  const linkPath = (link, index) => {
+  const linkPath = (link, level) => {
     const from = geometry.get(link.a);
     const to = geometry.get(link.b);
     if (!from || !to) return null;
@@ -278,18 +363,25 @@ export function initResearchTree() {
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len;
     const uy = dy / len;
-    const padFrom = (from.isTip ? from.rv : 0) + 12;
-    const padTo = (to.isTip ? to.rv : 0) + 12;
+    const padFrom = from.rv + 12;
+    const padTo = to.rv + 12;
     const span = len - padFrom - padTo;
     if (span < 40) return null;
     const sx = from.cx + ux * padFrom;
     const sy = from.cy + uy * padFrom;
     const ex = to.cx - ux * padTo;
     const ey = to.cy - uy * padTo;
-    const bow = span * 0.13 * (index % 2 ? 1 : -1);
-    const mx = (sx + ex) / 2 - uy * bow;
-    const my = (sy + ey) / 2 + ux * bow;
-    return `M${sx.toFixed(1)},${sy.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    const mx = (sx + ex) / 2;
+    const my = (sy + ey) / 2;
+    // 弧线一律朝远离根冠的方向鼓，免得横穿中间的枝干气泡。
+    const bow = len * LINK_BOW[level];
+    let cxp = mx - uy * bow;
+    let cyp = my + ux * bow;
+    if (crown && Math.hypot(cxp - crown.cx, cyp - crown.cy) < Math.hypot(mx - crown.cx, my - crown.cy)) {
+      cxp = mx + uy * bow;
+      cyp = my - ux * bow;
+    }
+    return `M${sx.toFixed(1)},${sy.toFixed(1)}Q${cxp.toFixed(1)},${cyp.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
   };
 
   // 线宽跟着缩放走：放大时根与连线在屏幕上不变粗，整张图始终保持笔触比例。
@@ -310,29 +402,22 @@ export function initResearchTree() {
     const parts = [];
     const hot = [];
     const within = (el) => Boolean(focused) && (el === focused || focused.contains(el));
-    links.forEach((link, index) => {
-      const tier = LINK_TIER[link.kind] ?? 2;
-      const isHot = Boolean(focused) && (link.a === focused || link.b === focused);
-      // 尺度策略：远景只画结构性关系，放大才逐档补上关系与正文关联；聚焦节点自己的链接始终保留。
-      if (!isHot && z < LINK_ZOOM[tier]) return;
-      const d = linkPath(link, index);
-      if (!d) return;
-      const isDim = Boolean(focused) && !isHot && !within(link.a) && !within(link.b);
-      const dash = link.kind === 'shared' ? ` stroke-dasharray="${(9 / z).toFixed(1)} ${(7 / z).toFixed(1)}"` : '';
-      const markup = `<path class="rt-link rt-link-t${tier}${isHot ? ' is-hot' : ''}${isDim ? ' is-dim' : ''}" d="${d}" style="stroke-width:${(LINK_WIDTH[tier] / z).toFixed(2)}"${dash} />`;
-      (isHot ? hot : parts).push(markup);
+    linkLevels.forEach((list, level) => {
+      list.forEach((link) => {
+        const isHot = Boolean(focused) && (link.a === focused || link.b === focused);
+        const d = linkPath(link, level);
+        if (!d) return;
+        const isDim = Boolean(focused) && !isHot && !within(link.a) && !within(link.b);
+        const width = LINK_WIDTH[level] * Math.pow(link.count, 0.35);
+        const dash = link.kind === 'shared' ? ` stroke-dasharray="${(9 / z).toFixed(1)} ${(7 / z).toFixed(1)}"` : '';
+        const markup = `<path class="rt-link rt-link-l${level}${isHot ? ' is-hot' : ''}${isDim ? ' is-dim' : ''}" d="${d}" style="stroke-width:${(width / z).toFixed(2)}"${dash} />`;
+        (isHot ? hot : parts).push(markup);
+      });
     });
 
     branches.forEach((branch) => {
       parts.push(
         `<path d="${taperPath(branch.p0, branch.p1, branch.p2, branch.p3, lineWidth(branch.w0, z), lineWidth(branch.w1, z))}" style="fill:${TONE_VAR[branch.tone]}" />`,
-      );
-    });
-    const nodes = collect(tree, []);
-    nodes.forEach((node) => {
-      if (node.isTip) return;
-      parts.push(
-        `<circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${(lineWidth(node.thick, z) / 2 + 3 * thickScale(z)).toFixed(1)}" style="fill:${TONE_VAR[node.tone]}" />`,
       );
     });
     svg.innerHTML = parts.concat(hot).join('');
@@ -351,12 +436,13 @@ export function initResearchTree() {
     bubbles.forEach((el) => setLevel(el, 'near'));
     tree = measureNode(rootBubble, 0);
 
-    let radius = tree.angleWidth / SPREAD;
     const nodes = collect(tree, []);
-    for (let pass = 0; pass < 40; pass += 1) {
-      assign(tree, radius, -SPREAD / 2, SPREAD);
+    const base = ringRadii(nodes);
+    let grow = 1;
+    for (let pass = 0; pass < 30; pass += 1) {
+      placeRings(nodes, base.map((radius) => radius * grow));
       if (!hasOverlap(nodes)) break;
-      radius *= 1.05;
+      grow *= 1.04;
     }
 
     const boxes = new Map();
@@ -397,7 +483,9 @@ export function initResearchTree() {
 
     branches = nodes.filter((node) => node.parent).map(branchOf);
     tips = nodes.filter((node) => node.isTip);
-    links = collectLinks();
+    junctions = nodes.filter((node) => !node.isTip);
+    crown = geometry.get(rootBubble);
+    linkLevels = collectLinks();
     canvasSize = size;
     drawnZ = 0;
     drawRoots(size, state.z);
@@ -461,10 +549,9 @@ export function initResearchTree() {
       if (!info) return;
       let level;
       if (zoom >= NEAR_ZOOM) level = 'near';
-      else if (info.isTip) level = info.rv * zoom >= MID_RADIUS ? 'mid' : 'far';
-      else level = info.depth === 0 || info.arc * zoom >= info.tagW * (info.depth <= 1 ? 0.6 : 1.25) ? 'mid' : 'far';
-      // 聚焦时，焦点自己与它的上级枝干始终带标签，否则只看到光秃秃的一截根。
-      if (level === 'far' && focused && (el === focused || el.contains(focused))) level = 'mid';
+      else level = info.rv * zoom >= MID_RADIUS ? 'mid' : 'far';
+      // 根冠始终带标题；聚焦时，焦点自己与它的上级枝干也带标签，否则只看到光秃秃的一截根。
+      if (level === 'far' && (info.depth === 0 || (focused && (el === focused || el.contains(focused))))) level = 'mid';
       setLevel(el, level);
     });
   };
@@ -476,8 +563,10 @@ export function initResearchTree() {
     canvas.classList.toggle('is-animating', animate && !reduced.matches);
     canvas.style.transform = `translate3d(${state.x.toFixed(2)}px, ${state.y.toFixed(2)}px, 0) scale(${state.z.toFixed(4)})`;
     root.style.setProperty('--inv', (1 / state.z).toFixed(3));
-    root.style.setProperty('--link-o', clamp(0.22 + state.z * 0.9, 0.22, 0.72).toFixed(3));
-    root.style.setProperty('--link-weak-o', clamp(0.08 + state.z * 1.3, 0.08, 0.5).toFixed(3));
+    // 尺度策略：远景只留枝干之间的粗线，放大后阶段级与气泡级逐级淡入，而不是硬切。
+    root.style.setProperty('--link-o0', clamp(0.3 + state.z * 0.8, 0.3, 0.75).toFixed(3));
+    root.style.setProperty('--link-o1', (smooth(0.12, 0.26, state.z) * 0.6).toFixed(3));
+    root.style.setProperty('--link-o2', (smooth(0.3, 0.6, state.z) * 0.4).toFixed(3));
     if (readout) readout.textContent = `${Math.round(state.z * 100)}%`;
     updateLevels();
     refreshRoots();
@@ -619,6 +708,13 @@ export function initResearchTree() {
       ctx.lineWidth = Math.max(1, ((branch.w0 + branch.w1) / 2) * scale);
       ctx.globalAlpha = 0.45;
       ctx.stroke();
+    });
+    junctions.forEach((node) => {
+      ctx.beginPath();
+      ctx.arc(ox + node.x * scale, oy + node.y * scale, Math.max(1, node.rv * scale), 0, Math.PI * 2);
+      ctx.fillStyle = TONE_HEX[node.tone] ?? '#3a342b';
+      ctx.globalAlpha = 0.22;
+      ctx.fill();
     });
     tips.forEach((tip) => {
       ctx.beginPath();
