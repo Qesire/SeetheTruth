@@ -1,16 +1,22 @@
 const MIN_ZOOM = 0.012;
 const MAX_ZOOM = 3.2;
-const NEAR_ZOOM = 0.65;
+const NEAR_ZOOM = 0.8;
 const MID_RADIUS = 64;
-const PAD = 18;
-const GAP = 18;
+const PAD = 14;
+const GAP = 14;
 const SPREAD = 2.3;
 const DEPTH_F = [0, 0.5, 0.9, 1];
 const CANVAS_PAD = 320;
 const SAMPLES = 14;
 const ZOOM_REF = 0.04;
 const MIN_LINE = 1.3;
-const LINK_W = { strong: 1.5, weak: 1.1, shared: 1.3 };
+// 叶子气泡：内容外接圆超过 RV_MAX 时整体缩到上限，避免个别长清单独占画面。
+const RV_MAX = 220;
+const MIN_BODY_K = 0.7;
+// 逻辑链接分三档：0 档是结构性关系（跨树、对照、派生、共用），1 档是讲义间关系，2 档是正文里的关联讲义。
+const LINK_TIER = { cross: 0, compare: 0, cap: 0, shared: 0, relation: 1, internal: 2 };
+const LINK_WIDTH = [2, 1.3, 0.9];
+const LINK_ZOOM = [0, 0.09, NEAR_ZOOM];
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const depthFactor = (depth) => DEPTH_F[Math.min(depth, DEPTH_F.length - 1)];
@@ -104,7 +110,10 @@ export function initResearchTree() {
     const tagW = tag ? tag.offsetWidth : 0;
     const tagH = tag ? tag.offsetHeight : 0;
     const capH = cap ? cap.offsetHeight : 0;
-    const rv = isTip ? Math.hypot(bodyW, bodyH) / 2 + PAD : 0;
+    const diag = Math.hypot(bodyW, bodyH);
+    const ideal = diag / 2 + PAD;
+    const rv = isTip ? Math.max(Math.min(ideal, RV_MAX), (diag / 2) * MIN_BODY_K + PAD) : 0;
+    const bodyK = isTip && diag > 0 ? Math.min(1, ((rv - PAD) * 2) / diag) : 1;
     const span = isTip ? rv * 2 + GAP : kids.reduce((sum, kid) => sum + kid.span, 0);
     // 张角按"该层半径上的弧长"折算，越靠近根冠的枝要占越大的角度。
     const angleWidth = isTip ? span / depthFactor(depth) : kids.reduce((sum, kid) => sum + kid.angleWidth, 0);
@@ -115,6 +124,7 @@ export function initResearchTree() {
       kids,
       parent: null,
       rv,
+      bodyK,
       span,
       angleWidth,
       bodyW,
@@ -206,13 +216,13 @@ export function initResearchTree() {
     };
   };
 
-  /* ── 逻辑链接：讲义之间的引用、对照、派生与共用，画成细线 ── */
+  /* ── 逻辑链接：讲义之间的引用、对照、派生与共用，按关系强弱分档 ── */
   const linkKindOf = (anchor) => {
-    if (anchor.closest('.rt-b-cap')) return 'strong';
-    if (anchor.closest('.rt-cross')) return 'strong';
-    if (anchor.closest('.rt-compare')) return 'strong';
-    if (anchor.closest('.rt-internal')) return 'weak';
-    if (anchor.classList.contains('rt-chip') && !anchor.classList.contains('rt-chip-portal')) return 'strong';
+    if (anchor.closest('.rt-b-cap')) return 'cap';
+    if (anchor.closest('.rt-cross')) return 'cross';
+    if (anchor.closest('.rt-compare')) return 'compare';
+    if (anchor.closest('.rt-internal')) return 'internal';
+    if (anchor.classList.contains('rt-chip') && !anchor.classList.contains('rt-chip-portal')) return 'relation';
     return null;
   };
 
@@ -237,7 +247,7 @@ export function initResearchTree() {
       const ib = bubbles.indexOf(b);
       const id = ia < ib ? `${ia}-${ib}` : `${ib}-${ia}`;
       const prev = found.get(id);
-      if (!prev || (prev.kind === 'weak' && kind === 'strong')) found.set(id, { a, b, kind });
+      if (!prev || LINK_TIER[kind] < LINK_TIER[prev.kind]) found.set(id, { a, b, kind });
     };
 
     canvas.querySelectorAll('a[href]').forEach((anchor) => {
@@ -301,12 +311,15 @@ export function initResearchTree() {
     const hot = [];
     const within = (el) => Boolean(focused) && (el === focused || focused.contains(el));
     links.forEach((link, index) => {
+      const tier = LINK_TIER[link.kind] ?? 2;
+      const isHot = Boolean(focused) && (link.a === focused || link.b === focused);
+      // 尺度策略：远景只画结构性关系，放大才逐档补上关系与正文关联；聚焦节点自己的链接始终保留。
+      if (!isHot && z < LINK_ZOOM[tier]) return;
       const d = linkPath(link, index);
       if (!d) return;
-      const isHot = Boolean(focused) && (link.a === focused || link.b === focused);
       const isDim = Boolean(focused) && !isHot && !within(link.a) && !within(link.b);
       const dash = link.kind === 'shared' ? ` stroke-dasharray="${(9 / z).toFixed(1)} ${(7 / z).toFixed(1)}"` : '';
-      const markup = `<path class="rt-link rt-link-${link.kind}${isHot ? ' is-hot' : ''}${isDim ? ' is-dim' : ''}" d="${d}" style="stroke-width:${(LINK_W[link.kind] / z).toFixed(2)}"${dash} />`;
+      const markup = `<path class="rt-link rt-link-t${tier}${isHot ? ' is-hot' : ''}${isDim ? ' is-dim' : ''}" d="${d}" style="stroke-width:${(LINK_WIDTH[tier] / z).toFixed(2)}"${dash} />`;
       (isHot ? hot : parts).push(markup);
     });
 
@@ -365,6 +378,7 @@ export function initResearchTree() {
       el.style.left = `${node.x - ox - node.hx}px`;
       el.style.top = `${node.y - oy - node.hy}px`;
       el.style.setProperty('--tag-h', `${node.tagH}px`);
+      el.style.setProperty('--body-k', node.bodyK.toFixed(3));
       el.dataset.rv = String(Math.round(node.rv));
       const box = boxes.get(node);
       geometry.set(el, {

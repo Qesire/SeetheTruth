@@ -132,9 +132,11 @@
 /* ── 根系：分叉点不画圆，只留标签；根冠的标签立在冠上 ───── */
 .rt-roots { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 
-/* ── 逻辑链接：讲义之间的引用、对照、派生与共用 ─────────── */
-.rt-link { fill: none; stroke: var(--ink-2); stroke-linecap: round; opacity: var(--link-o, .35); }
-.rt-link-weak { stroke: var(--ink-3); opacity: var(--link-weak-o, .18); }
+/* ── 逻辑链接：粗线是结构性关系，细线是正文关联 ─────────── */
+.rt-link { fill: none; stroke: var(--ink-2); stroke-linecap: round; }
+.rt-link-t0 { opacity: var(--link-o, .35); }
+.rt-link-t1 { opacity: var(--link-o, .35); }
+.rt-link-t2 { stroke: var(--ink-3); opacity: var(--link-weak-o, .18); }
 .rt-link.is-hot { stroke: var(--pen-red); opacity: .95; }
 .rt-link.is-dim { opacity: .05; }
 .rt.is-ready .rt-bubble.rt-junction { border: 0; background: none; box-shadow: none; }
@@ -158,6 +160,11 @@
   max-width: 380px;
   text-align: center;
 }
+/* 近景内容按 --body-k 整体收紧，气泡半径因此封顶 */
+.rt-bubble[data-lv='near'] > .rt-b-body { transform: translate(-50%, -50%) scale(var(--body-k, 1)); }
+.rt-bubble[data-lv='near'].rt-b-leaf.rt-b-stage > .rt-b-body { max-width: 640px; }
+.rt-bubble[data-lv='near'].rt-b-leaf.rt-b-stage .rt-opps { grid-template-columns: 1fr 1fr; column-gap: .7rem; }
+.rt-bubble[data-lv='near'].rt-b-leaf.rt-b-stage .rt-opps li { border-radius: 14px; }
 .rt-b-tag,
 .rt-b-cap {
   position: absolute;
