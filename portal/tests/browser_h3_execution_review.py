@@ -45,6 +45,7 @@ class H3ExecutionReview(unittest.TestCase):
                                 self.check_lesson(browser, base + TOPIC, width)
                                 self.check_tower(browser, base + "/portal/dist/questions/wan-h3-tower/", width)
                                 self.check_spectrum(browser, base + "/portal/dist/questions/wan-h3-research-spectrum/", width)
+                                self.check_phase_recovery(browser, base + "/portal/dist/questions/wan-h3-phase-recovery/", width)
                         exported = os.getenv("H3_REVIEW_HTML")
                         if exported:
                             url = Path(exported).resolve().as_uri()
@@ -55,6 +56,7 @@ class H3ExecutionReview(unittest.TestCase):
                                     )
                                     self.check_tower(browser, url + "#wan-h3-tower", width)
                                     self.check_spectrum(browser, url + "#wan-h3-research-spectrum", width)
+                                    self.check_phase_recovery(browser, url + "#wan-h3-phase-recovery", width)
                             self.check_export_chapters(browser, url)
                         self.check_supporting_pages(browser, base)
                     finally:
@@ -193,10 +195,10 @@ class H3ExecutionReview(unittest.TestCase):
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
             page.goto(url + "#h3-mechanism-review")
-            expect(page.locator("article[data-chapter]")).to_have_count(18)
+            expect(page.locator("article[data-chapter]")).to_have_count(19)
             for chapter in ("h3-geometry-review", "h3-attention-review", "h3-timeline-review",
                             "wan-h3-tower", "wan-model-tower", "h3-model-tower",
-                            "wan-h3-research-spectrum", "wan-h3-literature-audit",
+                            "wan-h3-research-spectrum", "wan-h3-literature-audit", "wan-h3-phase-recovery",
                             "h3-input-loop", "wan-self-attention", "h3-hardware-review"):
                 page.locator(f'.book-chapter[href="#{chapter}"]').click()
                 expect(page.locator(f"article#{chapter}")).to_be_visible()
@@ -213,6 +215,29 @@ class H3ExecutionReview(unittest.TestCase):
                 .map(a => a.getAttribute('href'))"""
             )
             self.assertEqual(unresolved, [])
+        finally:
+            page.close()
+
+    def check_phase_recovery(self, browser, url, width):
+        page = browser.new_page(viewport={"width": width, "height": 1000})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(url)
+            evidence = page.locator("phase-recovery-evidence:visible")
+            expect(evidence).to_have_count(1)
+            expect(evidence.locator("[data-query-panel]")).to_have_count(9)
+            expect(evidence.locator("[data-query-select]")).to_be_enabled()
+            evidence.locator("[data-query-select]").select_option("7")
+            panel = evidence.locator('[data-query-panel][data-q="2"]')
+            expect(panel).to_be_visible()
+            expect(evidence.locator("[data-query-panel]:visible")).to_have_count(1)
+            self.assertAlmostEqual(float(panel.locator('[data-method="dense"]').get_attribute("data-o")), 0.9640275800758169, places=12)
+            self.assertGreater(float(panel.locator('[data-method="dense"]').get_attribute("data-response")), 0)
+            self.assertLess(float(panel.locator('[data-method="taylor2"]').get_attribute("data-response")), 0)
+            expect(evidence.locator("[data-cubature-count]")).to_have_attribute("data-cubature-count", "18")
+            self.no_overflow(page, width)
+            self.assertEqual(errors, [])
         finally:
             page.close()
 

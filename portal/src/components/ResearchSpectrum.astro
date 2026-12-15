@@ -6,7 +6,7 @@ const { stages, opportunities, lifetimes } = spectrum;
 
 <research-spectrum>
   <header class="rs-heading">
-    <div><span class="rs-kicker">从整模型继续研究</span><h3>先找到读者，再决定保留什么</h3></div>
+    <div><span class="rs-kicker">从依赖继续构造恢复</span><h3>找到读者，把所需功能写成可恢复的量</h3></div>
     <span class="rs-scope">源码与推导 · 2026-12-15</span>
   </header>
   <p class="rs-intro">红车经过路灯，喇叭同时响起。沿执行位置选择一个问题，再查看它读取的状态、可改变的计算和最有区分力的检验。这里的路径来自固定源码，尚无 H3 实测响应。</p>
@@ -38,6 +38,9 @@ const { stages, opportunities, lifetimes } = spectrum;
               <div><dt>写给谁</dt><dd>{item.writes}</dd></div>
               <div><dt>有效多久</dt><dd>{item.lifetime}</dd></div>
               <div class="rs-action"><dt>可以怎样改</dt><dd>{item.action}</dd></div>
+              <div><dt>具体后果</dt><dd>{item.consequence}</dd></div>
+              <div class="rs-action"><dt>恢复构造</dt><dd>{item.recovery}</dd></div>
+              <div><dt>数学结构</dt><dd>{item.structure} <a href={item.constructionLink}>查看恢复推导</a></dd></div>
               <div><dt>成立条件</dt><dd>{item.equivalence}</dd></div>
               <div><dt>区分性检验</dt><dd>{item.discriminating}</dd></div>
               <div><dt>真实代价</dt><dd>{item.cost}</dd></div>

@@ -48,6 +48,7 @@
       "title": "视频与扩散生成",
       "prompt": "每次去噪会读取上一步留下的什么？",
       "items": [
+        "question:wan-h3-phase-recovery",
         "question:wan-h3-research-spectrum",
         "question:wan-h3-literature-audit",
         "question:wan-h3-tower",
@@ -121,7 +122,8 @@
         "question:multimodal-diffusion-blocks": "从原始编码与位置追踪联合注意力，检查分块、重排和归一化如何改变音画写回。",
         "question:h3-single-stream": "观察同一个视频查询怎样把权重分给画面和声音。",
         "question:wan-cross-attention": "对比同一张文本键值表如何响应两份视频查询。",
-        "question:wan-self-attention": "固定一个视频查询，只修改另一个位置，观察其余键的权重怎样联动。"
+        "question:wan-self-attention": "固定一个视频查询，只修改另一个位置，观察其余键的权重怎样联动。",
+        "question:wan-h3-phase-recovery": "比较相位联合矩、query局部恢复与正权原token，查看实际CPU证据和构造步骤。"
       }
     },
     "low-rank": {

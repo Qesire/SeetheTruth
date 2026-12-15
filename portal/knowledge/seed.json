@@ -937,7 +937,7 @@
       "id": "question:wan-h3-research-spectrum",
       "type": "question",
       "title": "从整模型依赖与数据寿命，展开研究机会谱",
-      "summary": "沿条件编码、入口、联合读取、残差、采样与解码追踪24个研究入口，区分精确改写与功能稳定候选。",
+      "summary": "沿整模型依赖与数据寿命追踪24个研究入口，每项给出具体后果、恢复构造和数学结构。",
       "tracks": [
         "video",
         "efficient"
@@ -963,6 +963,25 @@
       "test": "按同一源版本、原坐标、实际执行成本和成对干预比较；本轮仅源码、文献与合成CPU证据。",
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md"
+      ]
+    },
+    {
+      "id": "question:wan-h3-phase-recovery",
+      "type": "question",
+      "title": "从相位聚合到读取恢复：构造可以保持功能的摘要",
+      "summary": "把RoPE联合矩、局部核展开和正权原token求积接成具体恢复流程，比较输出、分母与源方向响应。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "有限响应及其方向导数可由原支持点上的正权组合保持；需要的特征秩、查询域和构建成本决定实际压缩。",
+      "test": "独立CPU正反例比较均值、局部二阶、正权原token与谐波恢复；真实H3/Wan质量与GPU成本仍需测量。",
+      "sources": [
+        "https://arxiv.org/html/2104.09864v5",
+        "https://arxiv.org/pdf/math/0502473",
+        "https://dlmf.nist.gov/10.35",
+        "https://arxiv.org/html/2009.14794v4"
       ]
     }
   ],
@@ -1545,6 +1564,39 @@
       "scope": "conceptual",
       "sources": [
         "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md"
+      ]
+    },
+    {
+      "from": "question:wan-h3-phase-recovery",
+      "to": "question:wan-h3-research-spectrum",
+      "type": "extends",
+      "reason": "将每个边界继续落实为后果、恢复构造与数学结构。",
+      "scope": "conceptual",
+      "sources": [
+        "https://arxiv.org/html/2104.09864v5",
+        "https://arxiv.org/pdf/math/0502473"
+      ]
+    },
+    {
+      "from": "question:wan-h3-phase-recovery",
+      "to": "question:wan-h3-literature-audit",
+      "type": "extends",
+      "reason": "按可以借用的表示与恢复算法组织主源，而不只按相似度排列。",
+      "scope": "conceptual",
+      "sources": [
+        "https://arxiv.org/html/2104.09864v5",
+        "https://arxiv.org/pdf/math/0502473"
+      ]
+    },
+    {
+      "from": "question:wan-h3-phase-recovery",
+      "to": "paper:roformer",
+      "type": "extends",
+      "reason": "从原旋转群作用推导相位联合矩、谐波与原位置代表点。",
+      "scope": "conceptual",
+      "sources": [
+        "https://arxiv.org/html/2104.09864v5",
+        "https://arxiv.org/pdf/math/0502473"
       ]
     }
   ]
