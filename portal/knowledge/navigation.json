@@ -48,6 +48,7 @@
       "title": "视频与扩散生成",
       "prompt": "每次去噪会读取上一步留下的什么？",
       "items": [
+        "question:h3-receiver-lookahead",
         "question:wan-h3-phase-recovery",
         "question:wan-h3-research-spectrum",
         "question:wan-h3-literature-audit",
@@ -123,7 +124,8 @@
         "question:h3-single-stream": "观察同一个视频查询怎样把权重分给画面和声音。",
         "question:wan-cross-attention": "对比同一张文本键值表如何响应两份视频查询。",
         "question:wan-self-attention": "固定一个视频查询，只修改另一个位置，观察其余键的权重怎样联动。",
-        "question:wan-h3-phase-recovery": "比较相位联合矩、query局部恢复与正权原token，查看实际CPU证据和构造步骤。"
+        "question:wan-h3-phase-recovery": "比较相位联合矩、query局部恢复与正权原token，查看实际CPU证据和构造步骤。",
+        "question:h3-receiver-lookahead": "提前得到下一层实际query，比较8组真实行精修对跨模态读取的影响与误差，推导细粒度块训练目标。"
       }
     },
     "low-rank": {
@@ -144,7 +146,8 @@
         "question:cache-feature": "检验视频中间特征能否按状态身份被复用。",
         "paper:omniforcing": "让不同帧率的音频和视频按物理秒共用块边界。",
         "question:wan-information-flow": "选择去噪步，沿上一次写回追踪文本怎样影响当前的首层输入。",
-        "question:wan-h3-tower": "把媒体时间、主干层号和采样步骤分开，追踪顶层预测如何返回下一轮入口。"
+        "question:wan-h3-tower": "把媒体时间、主干层号和采样步骤分开，追踪顶层预测如何返回下一轮入口。",
+        "question:h3-receiver-lookahead": "利用层内逐行独立性前移真实接收者，追踪当前query怎样成为下一层key/value来源。"
       }
     },
     "scheduling-cache": {

@@ -19,6 +19,9 @@ const option = (name) => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : undefined;
 };
+// A caller may bind a verified, Git-free snapshot to its exact remote commit.
+// Without this option, keep resolving the source commit from the local Git tree.
+const SOURCE_COMMIT = option('--source-commit');
 
 const PORTAL_LINKS = {
   '01_INPUT_BRANCHES.md': 'question:wan-information-flow',
@@ -47,6 +50,9 @@ const PORTAL_LINKS = {
   '09_CONSTRUCTIVE_PHASE_RECOVERY.md': 'question:wan-h3-phase-recovery',
   '09A_CONSTRUCTION_LITERATURE.md': 'question:wan-h3-phase-recovery',
   '09B_FULL_SPECTRUM_SOLUTIONS.md': 'question:wan-h3-phase-recovery',
+  '10_H3_CAUSAL_RECEIVER_SPARSITY.md': 'question:h3-receiver-lookahead',
+  '10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md': 'question:h3-receiver-lookahead',
+  '10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md': 'question:h3-receiver-lookahead',
   'PORTAL_REVIEW.md': 'question:wan-information-flow',
 };
 
@@ -119,7 +125,7 @@ function kindOf(file) {
 }
 
 function sourceHref(file) {
-  return `${REPO_URL}/blob/${BRANCH}/${TREE_PATH}/${file}`;
+  return `${REPO_URL}/blob/${SOURCE_COMMIT || BRANCH}/${TREE_PATH}/${file}`;
 }
 
 function extractLinks(markdown) {
@@ -162,7 +168,7 @@ function buildNode(dir, file, context) {
       const resolved = path.join(dir, path.dirname(link.href.split('#')[0]), path.basename(target));
       if (fs.existsSync(resolved)) {
         const relative = path.relative(dir, resolved).split(path.sep).join('/');
-        evidence.push({ label: link.label, file: relative, href: `${REPO_URL}/blob/${BRANCH}/${TREE_PATH}/${relative}` });
+        evidence.push({ label: link.label, file: relative, href: sourceHref(relative) });
       }
     }
   }
@@ -304,11 +310,13 @@ function buildResearchTree(dir) {
     return { id: `compare-${index + 1}`, question: cellInfo(row[0]).text, wan: side(row[1]), h3: side(row[2]) };
   });
 
-  let commit = '';
-  try {
-    commit = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 10000 }).trim();
-  } catch {
-    commit = '';
+  let commit = SOURCE_COMMIT || '';
+  if (!SOURCE_COMMIT) {
+    try {
+      commit = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 10000 }).trim();
+    } catch {
+      commit = '';
+    }
   }
 
   return {
@@ -388,6 +396,10 @@ function validate(tree, seed) {
 }
 
 function main() {
+  if (flag('--source-commit') && !/^[a-f\d]{40}$/i.test(SOURCE_COMMIT || '')) {
+    console.error('--source-commit 必须是已核查快照对应的完整 40 位 Git commit SHA');
+    process.exit(1);
+  }
   const seed = readJson(SEED_FILE);
   const dir = resolveTreeDir();
 
@@ -412,7 +424,7 @@ function main() {
   }
 
   if (!flag('--write')) {
-    console.error('用法：node scripts/build-research-tree.cjs --write [--tree <FFNDS learning_tree 目录>] | --check');
+    console.error('用法：node scripts/build-research-tree.cjs (--write | --check) [--tree <FFNDS learning_tree 目录>] [--source-commit <完整 commit SHA>]');
     process.exit(1);
   }
   if (!dir) {

@@ -983,6 +983,23 @@
         "https://dlmf.nist.gov/10.35",
         "https://arxiv.org/html/2009.14794v4"
       ]
+    },
+    {
+      "id": "question:h3-receiver-lookahead",
+      "type": "question",
+      "title": "真实下一层读者如何指导当前稀疏？",
+      "summary": "从H3逐行依赖导出实际next-Q，局部补齐视频query后穿过原FFN，以ΔZ/U恢复下一次跨模态读取，并得到可抽样训练的正权目标。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "固定当前共同入口、仅近似VV时，完整S行使实际next-Q可提前得到；当前视频query补算的后果在下一层Z/U按来源严格可加。",
+      "test": "独立Float64双层验证与块门梯度验证已通过；以同预算真实H3比较当前输出和下一次跨模态目标，计入FFN重算与状态驻留。",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py",
+        "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/10_H3_CAUSAL_RECEIVER_SPARSITY.md"
+      ]
     }
   ],
   "relations": [
@@ -1597,6 +1614,36 @@
       "sources": [
         "https://arxiv.org/html/2104.09864v5",
         "https://arxiv.org/pdf/math/0502473"
+      ]
+    },
+    {
+      "from": "question:h3-receiver-lookahead",
+      "to": "question:h3-single-stream",
+      "type": "extends",
+      "reason": "受保护动态行提前完成，为下一次联合读取提供实际query。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+      ]
+    },
+    {
+      "from": "question:h3-receiver-lookahead",
+      "to": "question:h3-ffn",
+      "type": "extends",
+      "reason": "视频query的局部精算经过原逐行FFN后成为下一层来源。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
+      ]
+    },
+    {
+      "from": "question:h3-receiver-lookahead",
+      "to": "question:wan-h3-research-spectrum",
+      "type": "extends",
+      "reason": "将S03/S09/S22连接为可查询跨层通信目标与训练路线。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
       ]
     }
   ]

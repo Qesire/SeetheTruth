@@ -46,6 +46,7 @@ class H3ExecutionReview(unittest.TestCase):
                                 self.check_tower(browser, base + "/portal/dist/questions/wan-h3-tower/", width)
                                 self.check_spectrum(browser, base + "/portal/dist/questions/wan-h3-research-spectrum/", width)
                                 self.check_phase_recovery(browser, base + "/portal/dist/questions/wan-h3-phase-recovery/", width)
+                                self.check_receiver_lookahead(browser, base + "/portal/dist/questions/h3-receiver-lookahead/", width)
                         exported = os.getenv("H3_REVIEW_HTML")
                         if exported:
                             url = Path(exported).resolve().as_uri()
@@ -57,6 +58,7 @@ class H3ExecutionReview(unittest.TestCase):
                                     self.check_tower(browser, url + "#wan-h3-tower", width)
                                     self.check_spectrum(browser, url + "#wan-h3-research-spectrum", width)
                                     self.check_phase_recovery(browser, url + "#wan-h3-phase-recovery", width)
+                                    self.check_receiver_lookahead(browser, url + "#h3-receiver-lookahead", width)
                             self.check_export_chapters(browser, url)
                         self.check_supporting_pages(browser, base)
                     finally:
@@ -195,10 +197,11 @@ class H3ExecutionReview(unittest.TestCase):
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
             page.goto(url + "#h3-mechanism-review")
-            expect(page.locator("article[data-chapter]")).to_have_count(19)
+            expect(page.locator("article[data-chapter]")).to_have_count(20)
             for chapter in ("h3-geometry-review", "h3-attention-review", "h3-timeline-review",
                             "wan-h3-tower", "wan-model-tower", "h3-model-tower",
                             "wan-h3-research-spectrum", "wan-h3-literature-audit", "wan-h3-phase-recovery",
+                            "h3-receiver-lookahead",
                             "h3-input-loop", "wan-self-attention", "h3-hardware-review"):
                 page.locator(f'.book-chapter[href="#{chapter}"]').click()
                 expect(page.locator(f"article#{chapter}")).to_be_visible()
@@ -236,6 +239,33 @@ class H3ExecutionReview(unittest.TestCase):
             self.assertGreater(float(panel.locator('[data-method="dense"]').get_attribute("data-response")), 0)
             self.assertLess(float(panel.locator('[data-method="taylor2"]').get_attribute("data-response")), 0)
             expect(evidence.locator("[data-cubature-count]")).to_have_attribute("data-cubature-count", "18")
+            self.no_overflow(page, width)
+            self.assertEqual(errors, [])
+        finally:
+            page.close()
+
+    def check_receiver_lookahead(self, browser, url, width):
+        page = browser.new_page(viewport={"width": width, "height": 1000})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(url)
+            evidence = page.locator("receiver-lookahead-evidence:visible")
+            expect(evidence).to_have_count(1)
+            expect(evidence.locator("[data-refinement-panel]")).to_have_count(8)
+            select = evidence.locator("[data-refinement-select]")
+            expect(select).to_be_enabled()
+            select.select_option("5")
+            panel = evidence.locator('[data-refinement-panel][data-set-id="six_alternating"]')
+            expect(panel).to_be_visible()
+            expect(evidence.locator("[data-refinement-panel]:visible")).to_have_count(1)
+            self.assertAlmostEqual(float(panel.get_attribute("data-block-error")), 0.3412274179933181, places=12)
+            expect(panel.locator('[data-group="audio_L"]')).to_have_count(1)
+            expect(panel.locator('[data-group="audio_R"]')).to_have_count(1)
+            select.select_option("7")
+            all_rows = evidence.locator('[data-refinement-panel][data-set-id="all"]')
+            expect(all_rows).to_be_visible()
+            self.assertLess(float(all_rows.get_attribute("data-block-error")), 1e-12)
             self.no_overflow(page, width)
             self.assertEqual(errors, [])
         finally:

@@ -1,12 +1,12 @@
 {
   "schema": "seethetruth-research-tree-v1",
-  "generatedAt": "2026-12-15T05:36:39.059Z",
+  "generatedAt": "2026-12-15T12:55:45.038Z",
   "source": {
     "repo": "https://github.com/Qesire/FFNDS",
     "branch": "research/wan-learning-tree",
     "path": "research/learning_tree",
-    "commit": "b9763d76d19342d6ecd3c43c1994f0f0b0c0b0e1",
-    "tree": "C:\\Users\\H\\Documents\\Qoder\\2026-12-15\\0a97a258\\FFNDS\\research\\learning_tree"
+    "commit": "a3b9e9fcb081c29213bc43ac3de5508eb199e7c0",
+    "tree": "/workspace/scratch/594f4fbf1a80/receiver-tree-snapshot-a3b9e9fc/research/learning_tree"
   },
   "root": {
     "title": "按真实计算流程拆解两座模型",
@@ -29,7 +29,7 @@
               "file": "01_INPUT_BRANCHES.md",
               "title": "第一讲 · 输入",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/01_INPUT_BRANCHES.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/01_INPUT_BRANCHES.md",
               "portal": "question:wan-information-flow",
               "fix": "照片、初始噪声和网格相同，只换提示词",
               "earliest": "文本编码可变，Wan 的首次分块投影保持原样",
@@ -142,7 +142,7 @@
               "file": "02_FLOW_MATCHING_AND_SAMPLING.md",
               "title": "第二讲 · 采样",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/02_FLOW_MATCHING_AND_SAMPLING.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/02_FLOW_MATCHING_AND_SAMPLING.md",
               "portal": "question:wan-information-flow",
               "fix": "让两个提示词各走完第一次更新",
               "earliest": "经交叉注意力和速度预测，两份潜视频可以分开",
@@ -247,7 +247,7 @@
               "file": "01_INPUT_BRANCHES.md",
               "title": "第一讲 · 输入",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/01_INPUT_BRANCHES.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/01_INPUT_BRANCHES.md",
               "portal": "question:wan-information-flow",
               "fix": "照片、初始噪声和网格相同，只换提示词",
               "earliest": "文本编码可变，Wan 的首次分块投影保持原样",
@@ -346,7 +346,7 @@
               "file": "MECHANISM_REVIEW.md",
               "title": "Wan 机制学习 · 阶段回顾（2026-12-11）",
               "kind": "阶段回顾",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/MECHANISM_REVIEW.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/MECHANISM_REVIEW.md",
               "portal": null,
               "fix": "",
               "earliest": "",
@@ -425,7 +425,7 @@
               "file": "03_INFORMATION_DEPENDENCY.md",
               "title": "第三讲 · 状态与时间",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/03_INFORMATION_DEPENDENCY.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/03_INFORMATION_DEPENDENCY.md",
               "portal": "question:wan-information-flow",
               "fix": "把第二次调用的入口视频换回相同状态，保持两条不同的指令",
               "earliest": "首层自注意力重新一致，当前文字稍后再进入视频",
@@ -514,7 +514,7 @@
               "file": "04_SELF_ATTENTION.md",
               "title": "第四讲 · 跨帧",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/04_SELF_ATTENTION.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/04_SELF_ATTENTION.md",
               "portal": "question:wan-self-attention",
               "fix": "在首层入口只改车身附近的一行，再关掉自注意力门控",
               "earliest": "远处可以读到差异，写回时又被挡住",
@@ -620,7 +620,7 @@
               "file": "05_CROSS_ATTENTION.md",
               "title": "第五讲 · 文字",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05_CROSS_ATTENTION.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05_CROSS_ATTENTION.md",
               "portal": "question:wan-cross-attention",
               "fix": "比较车头相对灯杆和相对画框的两条轨迹",
               "earliest": "过灯时刻可相同，路灯相对画框的运动能区分拍法",
@@ -723,7 +723,7 @@
               "file": "06_FFN.md",
               "title": "第六讲 · 前馈写回",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/06_FFN.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/06_FFN.md",
               "portal": "question:wan-ffn",
               "fix": "先复制车头收到的文字更新，再复制加完更新的整行",
               "earliest": "前者保留两处原有差异，后者在相同时间调制下使本层的两行输出一致",
@@ -806,7 +806,7 @@
               "file": "06_FFN_LAB.md",
               "title": "第六讲实验附录 · 拿掉同一组通道，车身两侧会一起变吗？",
               "kind": "实验附录",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/06_FFN_LAB.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/06_FFN_LAB.md",
               "portal": "question:wan-ffn",
               "fix": "",
               "earliest": "",
@@ -824,12 +824,12 @@
                 {
                   "label": "第五讲的输入",
                   "file": "check_cross_attention.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/check_cross_attention.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/check_cross_attention.py"
                 },
                 {
                   "label": "本讲复算脚本",
                   "file": "check_ffn.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/check_ffn.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/check_ffn.py"
                 }
               ],
               "external": [
@@ -878,7 +878,7 @@
               "file": "07_WAN_H3_COMPLETE_TOWERS.md",
               "title": "Wan 与 H3 全模型逐层讲义",
               "kind": "全模型",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/07_WAN_H3_COMPLETE_TOWERS.md",
               "portal": "question:wan-h3-tower",
               "fix": "",
               "earliest": "",
@@ -904,12 +904,12 @@
                 {
                   "label": "Wan 逐层来源数据",
                   "file": "assets/model_towers/wan_source_facts.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/model_towers/wan_source_facts.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/model_towers/wan_source_facts.json"
                 },
                 {
                   "label": "H3 逐层来源数据",
                   "file": "assets/model_towers/h3_source_facts.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/model_towers/h3_source_facts.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/model_towers/h3_source_facts.json"
                 }
               ],
               "external": [
@@ -964,7 +964,7 @@
               "file": "07A_WAN_WHOLE_MODEL.md",
               "title": "Wan：从四十层主干到完整生成闭环",
               "kind": "全模型",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07A_WAN_WHOLE_MODEL.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/07A_WAN_WHOLE_MODEL.md",
               "portal": "question:wan-model-tower",
               "fix": "",
               "earliest": "",
@@ -973,7 +973,7 @@
                 {
                   "label": "Wan 完整索引",
                   "file": "assets/model_towers/wan_source_facts.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/model_towers/wan_source_facts.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/model_towers/wan_source_facts.json"
                 }
               ],
               "external": [
@@ -1038,7 +1038,7 @@
           "file": "04_SELF_ATTENTION_LAB.md",
           "title": "第四讲 · 自注意力实验附录",
           "kind": "实验附录",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/04_SELF_ATTENTION_LAB.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/04_SELF_ATTENTION_LAB.md",
           "portal": "question:wan-self-attention",
           "fix": "",
           "earliest": "",
@@ -1072,12 +1072,12 @@
             {
               "label": "门户例子独立复算",
               "file": "check_portal_attention.py",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/check_portal_attention.py"
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/check_portal_attention.py"
             },
             {
               "label": "双头与紧凑表示核查",
               "file": "check_self_attention.py",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/check_self_attention.py"
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/check_self_attention.py"
             }
           ],
           "external": [
@@ -1136,7 +1136,7 @@
           "file": "05_CROSS_ATTENTION_LAB.md",
           "title": "第五讲 · 文本交叉注意力实验附录",
           "kind": "实验附录",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05_CROSS_ATTENTION_LAB.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05_CROSS_ATTENTION_LAB.md",
           "portal": "question:wan-cross-attention",
           "fix": "",
           "earliest": "",
@@ -1158,7 +1158,7 @@
             {
               "label": "独立复算",
               "file": "check_cross_attention.py",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/check_cross_attention.py"
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/check_cross_attention.py"
             }
           ],
           "external": [
@@ -1209,7 +1209,7 @@
           "file": "08B_WAN_WHOLE_SYSTEM.md",
           "title": "Wan 与完整生成闭环：从依赖和寿命导出的研究机会",
           "kind": "全模型",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08B_WAN_WHOLE_SYSTEM.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/08B_WAN_WHOLE_SYSTEM.md",
           "portal": "question:wan-h3-research-spectrum",
           "fix": "",
           "earliest": "",
@@ -1218,7 +1218,7 @@
             {
               "label": "系统文献证据",
               "file": "assets/research_spectrum/system-evidence.json",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/system-evidence.json"
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/system-evidence.json"
             }
           ],
           "external": [
@@ -1291,7 +1291,7 @@
               "file": "02B_H3_INPUT_AND_LOOP.md",
               "title": "H3 · 输入",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/02B_H3_INPUT_AND_LOOP.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/02B_H3_INPUT_AND_LOOP.md",
               "portal": "question:h3-input-loop",
               "fix": "加一句“过灯时鸣笛”，单独替换音频或视频",
               "earliest": "本层直接读取、下一层经文字中转、下一步经采样保留是三个观察点",
@@ -1366,7 +1366,7 @@
               "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "title": "H3 · 执行机制总复盘",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "portal": null,
               "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
               "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
@@ -1404,42 +1404,42 @@
                 {
                   "label": "功能响应 oracle",
                   "file": "h3_functional_sparse_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_functional_sparse_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle_results.json"
                 },
                 {
                   "label": "边界补全 oracle",
                   "file": "h3_border_completion_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_border_completion_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle_results.json"
                 },
                 {
                   "label": "布局 oracle",
                   "file": "h3_geometry_layout_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_layout_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle_results.json"
                 },
                 {
                   "label": "张量积 oracle",
                   "file": "h3_geometry_tensor_product_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_tensor_product_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
                 }
               ],
               "external": []
@@ -1459,7 +1459,7 @@
               "file": "05B_H3_SINGLE_STREAM.md",
               "title": "联合读取",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05B_H3_SINGLE_STREAM.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05B_H3_SINGLE_STREAM.md",
               "portal": "question:h3-single-stream",
               "fix": "加一句“过灯时鸣笛”，单独替换音频或视频",
               "earliest": "本层直接读取、下一层经文字中转、下一步经采样保留是三个观察点",
@@ -1542,7 +1542,7 @@
               "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "title": "H3 · 执行机制总复盘",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "portal": null,
               "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
               "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
@@ -1580,42 +1580,42 @@
                 {
                   "label": "功能响应 oracle",
                   "file": "h3_functional_sparse_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_functional_sparse_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle_results.json"
                 },
                 {
                   "label": "边界补全 oracle",
                   "file": "h3_border_completion_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_border_completion_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle_results.json"
                 },
                 {
                   "label": "布局 oracle",
                   "file": "h3_geometry_layout_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_layout_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle_results.json"
                 },
                 {
                   "label": "张量积 oracle",
                   "file": "h3_geometry_tensor_product_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_tensor_product_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
                 }
               ],
               "external": []
@@ -1635,7 +1635,7 @@
               "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
               "title": "H3 · 原生坐标、布局与张量积候选",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
               "portal": null,
               "fix": "先固定原 Q/K/V、逻辑边与位置，再分开考察评分摘要与内容投影",
               "earliest": "独立 Q/K 置换、条件成立时的满矩阵秩/低分离秩与完整 Value 收缩；两个合成 oracle 和平滑 RMS 反例分别登记",
@@ -1653,22 +1653,22 @@
                 {
                   "label": "布局与共同归一化验证",
                   "file": "h3_geometry_layout_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_layout_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle_results.json"
                 },
                 {
                   "label": "张量积核验证",
                   "file": "h3_geometry_tensor_product_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_tensor_product_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
                 }
               ],
               "external": [
@@ -1693,7 +1693,7 @@
                   "href": "https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/minimax_h3/packed_sequence.py"
                 },
                 {
-                  "label": "64,128) 还会混合 L 的 64…99 与 R 的 0…27，它们不是同步配对。\r\n\r\n## 3. 哪些重排严格保持 attention\r\n\r\n令 A(Q,K,V;M) 表示携带可见性 mask M 的 attention，Q/K 已使用原坐标完成 RoPE。对任意 query 与 key 置换 P_Q、P_K：\r\n\r\n$$\r\n\\boxed{\r\nA(P_QQ,P_KK,P_KV;P_QMP_K^\\top)=P_QA(Q,K,V;M).\r\n}\r\n$$\r\n\r\n所以 query 与 key 可以分别采用最适合各自关系的排列。输出通过 P_Q 的逆映射返回原 query 身份。实数等价不保证不同归约顺序逐 bit 一致。\r\n\r\n若先排列再执行 RoPE，原 position IDs 必须同行排列：\r\n\r\n$$\r\nR(Pp)(PX)=P(R(p)X).\r\n$$\r\n\r\n新地址不能取代原 p。K 与 V 必须共享 key 映射，mask、有效长度、实例、声道、角色、逐行调制和量化分组等也要随各自轴正确映射。任意重复 gather 还会重复进入 softmax，除非用边所有权或明确权重消除重复。\r\n\r\n因此需区分三种改动：置换地址；在新排列下重新分组；根据新分组重新选边。只有第一种在上述条件下自动等价。后两种分别改变路由表示和模型实际读取的支持集合。\r\n\r\n## 4. 一个立方体布局仍可能无法紧凑表达多种关系\r\n\r\n设一个合成视频网格为 64×8×8，共 4096 token。固定要保留的语义边为“同帧全部空间”与“同空间位置全部时间”的并集。该并集恰有\r\n\r\n$$\r\n4096\\times64+4096\\times64-4096=520192\r\n$$\r\n\r\n条边。按 64×64 执行 tile，只要 tile 内有保留边就执行整个 tile，并用内部 mask 保证原支持。\r\n\r\n| 布局 | 活跃 tile 数 | 执行 pair 容量 | 相对有效边的膨胀 |\r\n| --- | ---: | ---: | ---: |\r\n| frame-major 单视图 | 4096 | 16777216 | 32.252× |\r\n| time-fiber-major 单视图 | 4096 | 16777216 | 32.252× |\r\n| 4×4×4 cube-major 单视图 | 1216 | 4980736 | 9.575× |\r\n| 空间关系和时间关系各用自己的布局 | 128 | 524288 | 1.008× |\r\n\r\n双视图中的时间分支屏蔽 4096 条已由空间分支计算的自边。相同边集合的 tile 容量相对 cube 布局减少 9.5 倍；这是静态精确计数，不是 GPU 加速实测，也没有证明所有可能的单一置换都无法改进。\r\n\r\n这个例子说明，布局应根据需要执行的关系选择。对单流多模态，关系还包括 video query/audio key、audio query/video key、条件 query/媒体 key，以及每个模态内部不同的读取模式。相同 token 可以参加多个执行视图，而逻辑身份只保留一份。\r\n\r\n## 5. 多视图通过同一个 softmax 合并\r\n\r\n将每条 query 的 key 域划分为互斥集合 J_r(i)，不同集合可以用不同的 Q/K 布局执行。每个分支返回未归一化 Z_ir、U_ir，最后\r\n\r\n$$\r\no_i=\\frac{\\sum_rU_{ir}}{\\sum_rZ_{ir}}.\r\n$$\r\n\r\n如果接口返回局部输出 o_ir 与 LSE ℓ_ir=log Z_ir，则\r\n\r\n$$\r\no_i=\\sum_r e^{\\ell_{ir}-\\operatorname{LSE}_s\\ell_{is}}o_{ir}.\r\n$$\r\n\r\n执行时各分支用原 query ID 对齐，并以稳定 max/LSE 状态合并。分支独立归一化后直接相加或平均，会改变源模态份额；重叠边未去重会改变计数测度。顺序执行空间 attention 和时间 attention 则一般构成另外一个算子。\r\n\r\n这部分是可以复用的成熟执行自由度。[GNA",
+                  "label": "64,128) 还会混合 L 的 64…99 与 R 的 0…27，它们不是同步配对。\n\n## 3. 哪些重排严格保持 attention\n\n令 A(Q,K,V;M) 表示携带可见性 mask M 的 attention，Q/K 已使用原坐标完成 RoPE。对任意 query 与 key 置换 P_Q、P_K：\n\n$$\n\\boxed{\nA(P_QQ,P_KK,P_KV;P_QMP_K^\\top)=P_QA(Q,K,V;M).\n}\n$$\n\n所以 query 与 key 可以分别采用最适合各自关系的排列。输出通过 P_Q 的逆映射返回原 query 身份。实数等价不保证不同归约顺序逐 bit 一致。\n\n若先排列再执行 RoPE，原 position IDs 必须同行排列：\n\n$$\nR(Pp)(PX)=P(R(p)X).\n$$\n\n新地址不能取代原 p。K 与 V 必须共享 key 映射，mask、有效长度、实例、声道、角色、逐行调制和量化分组等也要随各自轴正确映射。任意重复 gather 还会重复进入 softmax，除非用边所有权或明确权重消除重复。\n\n因此需区分三种改动：置换地址；在新排列下重新分组；根据新分组重新选边。只有第一种在上述条件下自动等价。后两种分别改变路由表示和模型实际读取的支持集合。\n\n## 4. 一个立方体布局仍可能无法紧凑表达多种关系\n\n设一个合成视频网格为 64×8×8，共 4096 token。固定要保留的语义边为“同帧全部空间”与“同空间位置全部时间”的并集。该并集恰有\n\n$$\n4096\\times64+4096\\times64-4096=520192\n$$\n\n条边。按 64×64 执行 tile，只要 tile 内有保留边就执行整个 tile，并用内部 mask 保证原支持。\n\n| 布局 | 活跃 tile 数 | 执行 pair 容量 | 相对有效边的膨胀 |\n| --- | ---: | ---: | ---: |\n| frame-major 单视图 | 4096 | 16777216 | 32.252× |\n| time-fiber-major 单视图 | 4096 | 16777216 | 32.252× |\n| 4×4×4 cube-major 单视图 | 1216 | 4980736 | 9.575× |\n| 空间关系和时间关系各用自己的布局 | 128 | 524288 | 1.008× |\n\n双视图中的时间分支屏蔽 4096 条已由空间分支计算的自边。相同边集合的 tile 容量相对 cube 布局减少 9.5 倍；这是静态精确计数，不是 GPU 加速实测，也没有证明所有可能的单一置换都无法改进。\n\n这个例子说明，布局应根据需要执行的关系选择。对单流多模态，关系还包括 video query/audio key、audio query/video key、条件 query/媒体 key，以及每个模态内部不同的读取模式。相同 token 可以参加多个执行视图，而逻辑身份只保留一份。\n\n## 5. 多视图通过同一个 softmax 合并\n\n将每条 query 的 key 域划分为互斥集合 J_r(i)，不同集合可以用不同的 Q/K 布局执行。每个分支返回未归一化 Z_ir、U_ir，最后\n\n$$\no_i=\\frac{\\sum_rU_{ir}}{\\sum_rZ_{ir}}.\n$$\n\n如果接口返回局部输出 o_ir 与 LSE ℓ_ir=log Z_ir，则\n\n$$\no_i=\\sum_r e^{\\ell_{ir}-\\operatorname{LSE}_s\\ell_{is}}o_{ir}.\n$$\n\n执行时各分支用原 query ID 对齐，并以稳定 max/LSE 状态合并。分支独立归一化后直接相加或平均，会改变源模态份额；重叠边未去重会改变计数测度。顺序执行空间 attention 和时间 attention 则一般构成另外一个算子。\n\n这部分是可以复用的成熟执行自由度。[GNA",
                   "href": "https://arxiv.org/html/2504.16922v1"
                 },
                 {
@@ -1723,7 +1723,7 @@
               "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "title": "H3 · 执行机制总复盘",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "portal": null,
               "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
               "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
@@ -1761,42 +1761,42 @@
                 {
                   "label": "功能响应 oracle",
                   "file": "h3_functional_sparse_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_functional_sparse_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle_results.json"
                 },
                 {
                   "label": "边界补全 oracle",
                   "file": "h3_border_completion_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_border_completion_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle_results.json"
                 },
                 {
                   "label": "布局 oracle",
                   "file": "h3_geometry_layout_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_layout_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle_results.json"
                 },
                 {
                   "label": "张量积 oracle",
                   "file": "h3_geometry_tensor_product_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_tensor_product_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
                 }
               ],
               "external": []
@@ -1816,7 +1816,7 @@
               "file": "05C_H3_SPARSE_ROPE_TRANSFER.md",
               "title": "H3 · 稀疏与 RoPE",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05C_H3_SPARSE_ROPE_TRANSFER.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05C_H3_SPARSE_ROPE_TRANSFER.md",
               "portal": "question:multimodal-diffusion-blocks",
               "fix": "同一层入口与候选名单固定，分别恢复各来源份额和组内读出",
               "earliest": "区分分母变化、内容损失及其交互，并核对位置等价操作",
@@ -1891,7 +1891,7 @@
               "file": "05E_H3_NATIVE_BORDER_COMPLETION.md",
               "title": "H3 · 原生边界重构与残差精算",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05E_H3_NATIVE_BORDER_COMPLETION.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05E_H3_NATIVE_BORDER_COMPLETION.md",
               "portal": null,
               "fix": "固定原始 Q/K/V，用真实模态行列重构 VV 基底",
               "earliest": "四角交互、小字典跨块共享、共同分母与误差界；五组数学验证及必要反例已运行",
@@ -1905,12 +1905,12 @@
                 {
                   "label": "oracle 结果",
                   "file": "h3_border_completion_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle_results.json"
                 },
                 {
                   "label": "独立合成验证",
                   "file": "h3_border_completion_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle.py"
                 }
               ],
               "external": [
@@ -1965,7 +1965,7 @@
               "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "title": "H3 · 执行机制总复盘",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "portal": null,
               "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
               "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
@@ -2003,42 +2003,42 @@
                 {
                   "label": "功能响应 oracle",
                   "file": "h3_functional_sparse_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_functional_sparse_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle_results.json"
                 },
                 {
                   "label": "边界补全 oracle",
                   "file": "h3_border_completion_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_border_completion_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle_results.json"
                 },
                 {
                   "label": "布局 oracle",
                   "file": "h3_geometry_layout_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_layout_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle_results.json"
                 },
                 {
                   "label": "张量积 oracle",
                   "file": "h3_geometry_tensor_product_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_tensor_product_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
                 }
               ],
               "external": []
@@ -2058,7 +2058,7 @@
               "file": "06B_H3_FFN.md",
               "title": "H3 · 逐行写回",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/06B_H3_FFN.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/06B_H3_FFN.md",
               "portal": "question:h3-ffn",
               "fix": "只改视频的本层读出，换到末层再试",
               "earliest": "本层视频 FFN 可以响应，声音最快等到下一次联合读取",
@@ -2137,7 +2137,7 @@
               "file": "05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
               "title": "H3 · 功能稳定与响应诊断",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05D_H3_FUNCTIONAL_SPARSE_METHOD.md",
               "portal": null,
               "fix": "当前值与跨模态边固定，改变条件和 VV 块门",
               "earliest": "观察后续有向响应，区分选边误差与表示适配，六项合成验证已运行",
@@ -2155,12 +2155,12 @@
                 {
                   "label": "合成验证脚本",
                   "file": "h3_functional_sparse_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle.py"
                 },
                 {
                   "label": "同目录 JSON",
                   "file": "h3_functional_sparse_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle_results.json"
                 }
               ],
               "external": [
@@ -2219,7 +2219,7 @@
               "file": "05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "title": "H3 · 执行机制总复盘",
               "kind": "讲义",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md",
               "portal": null,
               "fix": "固定原编码、行身份与 position IDs，沿 12 个阶段定位改动",
               "earliest": "区分请求准备与循环；区分可逆布局、路由摘要、实际核近似及后续传播",
@@ -2257,42 +2257,42 @@
                 {
                   "label": "功能响应 oracle",
                   "file": "h3_functional_sparse_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_functional_sparse_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_functional_sparse_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_functional_sparse_oracle_results.json"
                 },
                 {
                   "label": "边界补全 oracle",
                   "file": "h3_border_completion_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_border_completion_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_border_completion_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_border_completion_oracle_results.json"
                 },
                 {
                   "label": "布局 oracle",
                   "file": "h3_geometry_layout_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_layout_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_layout_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_layout_oracle_results.json"
                 },
                 {
                   "label": "张量积 oracle",
                   "file": "h3_geometry_tensor_product_oracle.py",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle.py"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle.py"
                 },
                 {
                   "label": "结果",
                   "file": "h3_geometry_tensor_product_oracle_results.json",
-                  "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
+                  "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/h3_geometry_tensor_product_oracle_results.json"
                 }
               ],
               "external": []
@@ -2308,7 +2308,7 @@
           "file": "07B_H3_WHOLE_MODEL.md",
           "title": "H3 的整座楼：红车怎样经过五十层，最后带着喇叭声离开？",
           "kind": "全模型",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/07B_H3_WHOLE_MODEL.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/07B_H3_WHOLE_MODEL.md",
           "portal": "question:h3-model-tower",
           "fix": "",
           "earliest": "",
@@ -2317,7 +2317,7 @@
             {
               "label": "H3 完整索引",
               "file": "assets/model_towers/h3_source_facts.json",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/model_towers/h3_source_facts.json"
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/model_towers/h3_source_facts.json"
             }
           ],
           "external": [
@@ -2376,7 +2376,7 @@
           "file": "08A_H3_CAUSAL_LIFECYCLE.md",
           "title": "H3：从数据寿命与实际读出推导研究机会",
           "kind": "讲义",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08A_H3_CAUSAL_LIFECYCLE.md",
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/08A_H3_CAUSAL_LIFECYCLE.md",
           "portal": "question:wan-h3-research-spectrum",
           "fix": "",
           "earliest": "",
@@ -2385,7 +2385,7 @@
             {
               "label": "完整条目",
               "file": "assets/research_spectrum/h3-causal-opportunities.json",
-              "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/h3-causal-opportunities.json"
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/h3-causal-opportunities.json"
             }
           ],
           "external": [
@@ -2432,6 +2432,61 @@
             {
               "label": "官方 H3 FL2VA 主干配置",
               "href": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/config.json"
+            }
+          ]
+        },
+        {
+          "id": "10_H3_CAUSAL_RECEIVER_SPARSITY",
+          "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+          "title": "第十讲：从 H3 的因果执行顺序导出跨模态稀疏方法",
+          "kind": "讲义",
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+          "portal": "question:h3-receiver-lookahead",
+          "fix": "",
+          "earliest": "",
+          "internal": [
+            {
+              "file": "08A_H3_CAUSAL_LIFECYCLE.md",
+              "title": "08A 的因果与生命周期"
+            },
+            {
+              "file": "05F_H3_NATIVE_GEOMETRY_AND_LAYOUT.md",
+              "title": "05F 的原坐标与重排"
+            },
+            {
+              "file": "09_CONSTRUCTIVE_PHASE_RECOVERY.md",
+              "title": "09 的恢复构造"
+            },
+            {
+              "file": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+              "title": "10A"
+            },
+            {
+              "file": "10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md",
+              "title": "10B"
+            }
+          ],
+          "evidence": [
+            {
+              "label": "双层 oracle",
+              "file": "assets/receiver_lookahead/dynamics_oracle.py",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/receiver_lookahead/dynamics_oracle.py"
+            },
+            {
+              "label": "原始 JSON",
+              "file": "assets/receiver_lookahead/dynamics-oracle-results.json",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/receiver_lookahead/dynamics-oracle-results.json"
+            },
+            {
+              "label": "块门梯度程序",
+              "file": "assets/receiver_lookahead/fine_block_gradient_oracle.py",
+              "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/receiver_lookahead/fine_block_gradient_oracle.py"
+            }
+          ],
+          "external": [
+            {
+              "label": "7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9",
+              "href": "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py"
             }
           ]
         }
@@ -2546,12 +2601,12 @@
         "wan": {
           "text": "输入和采样沿视频状态更新",
           "file": "01_INPUT_BRANCHES.md",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/01_INPUT_BRANCHES.md"
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/01_INPUT_BRANCHES.md"
         },
         "h3": {
           "text": "输入与两套时间表分别写回目标音频和视频",
           "file": "02B_H3_INPUT_AND_LOOP.md",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/02B_H3_INPUT_AND_LOOP.md"
         }
       },
       {
@@ -2560,12 +2615,12 @@
         "wan": {
           "text": "视频自注意力后，由交叉注意力接入",
           "file": "04_SELF_ATTENTION.md",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/04_SELF_ATTENTION.md"
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/04_SELF_ATTENTION.md"
         },
         "h3": {
           "text": "首轮联合注意力就能读取",
           "file": "05B_H3_SINGLE_STREAM.md",
-          "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05B_H3_SINGLE_STREAM.md"
+          "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/05B_H3_SINGLE_STREAM.md"
         }
       },
       {
@@ -2589,7 +2644,7 @@
         "file": "06C_FFN_INTERVENTIONS.md",
         "title": "三模型对照",
         "kind": "对照实验",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/06C_FFN_INTERVENTIONS.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/06C_FFN_INTERVENTIONS.md",
         "portal": "question:ffn-interventions",
         "fix": "清空前馈激活，再试关写回门",
         "earliest": "混元单流的总门也会挡住注意力，Wan 的输出偏置让两次干预有区别",
@@ -2664,7 +2719,7 @@
         "file": "08C_LITERATURE_AUDIT.md",
         "title": "H3/Wan 注意力文献机制审计",
         "kind": "文献清查",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08C_LITERATURE_AUDIT.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/08C_LITERATURE_AUDIT.md",
         "portal": "question:wan-h3-literature-audit",
         "fix": "",
         "earliest": "",
@@ -2673,12 +2728,12 @@
           {
             "label": "结构化注意力证据",
             "file": "assets/research_spectrum/attention-evidence.json",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/attention-evidence.json"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/attention-evidence.json"
           },
           {
             "label": "系统文献结构化证据",
             "file": "assets/research_spectrum/system-evidence.json",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/system-evidence.json"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/system-evidence.json"
           }
         ],
         "external": [
@@ -2737,7 +2792,7 @@
         "file": "08D_CONDITIONAL_RELAY.md",
         "title": "补遗：H3 动态条件状态与层间中继的有限机制查新",
         "kind": "讲义",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08D_CONDITIONAL_RELAY.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/08D_CONDITIONAL_RELAY.md",
         "portal": "question:wan-h3-research-spectrum",
         "fix": "",
         "earliest": "",
@@ -2779,7 +2834,7 @@
         "file": "08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
         "title": "整模型研究机会的优先级与区分性检验",
         "kind": "研究谱",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/08E_RESEARCH_PRIORITY_AND_DISCRIMINATING_TESTS.md",
         "portal": "question:wan-h3-research-spectrum",
         "fix": "",
         "earliest": "",
@@ -2795,6 +2850,10 @@
           {
             "file": "08C_LITERATURE_AUDIT.md",
             "title": "文献审计"
+          },
+          {
+            "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+            "title": "第十讲"
           }
         ],
         "evidence": [],
@@ -2805,7 +2864,7 @@
         "file": "08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
         "title": "第八讲：从完整结构、因果与数据寿命展开研究机会谱",
         "kind": "研究谱",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md",
         "portal": "question:wan-h3-research-spectrum",
         "fix": "",
         "earliest": "",
@@ -2851,27 +2910,27 @@
           {
             "label": "结构化机会谱",
             "file": "assets/research_spectrum/model-research-spectrum.json",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/model-research-spectrum.json"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/model-research-spectrum.json"
           },
           {
             "label": "独立CPU见证脚本",
             "file": "assets/research_spectrum/source_math_witnesses.py",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/source_math_witnesses.py"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/source_math_witnesses.py"
           },
           {
             "label": "结果",
             "file": "assets/research_spectrum/source_math_witnesses.json",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/source_math_witnesses.json"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/source_math_witnesses.json"
           },
           {
             "label": "H3形状与依赖数学例",
             "file": "assets/research_spectrum/h3_causal_oracle.py",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/h3_causal_oracle.py"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/h3_causal_oracle.py"
           },
           {
             "label": "结果",
             "file": "assets/research_spectrum/causal-oracle-results.json",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/research_spectrum/causal-oracle-results.json"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/research_spectrum/causal-oracle-results.json"
           }
         ],
         "external": [
@@ -2922,7 +2981,7 @@
         "file": "09A_CONSTRUCTION_LITERATURE.md",
         "title": "从相位约束到可执行恢复：八类数学构造及其来源",
         "kind": "文献清查",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/09A_CONSTRUCTION_LITERATURE.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/09A_CONSTRUCTION_LITERATURE.md",
         "portal": "question:wan-h3-phase-recovery",
         "fix": "",
         "earliest": "",
@@ -2984,7 +3043,7 @@
         "file": "09B_FULL_SPECTRUM_SOLUTIONS.md",
         "title": "全结构研究机会的后果、恢复过程与数学结构",
         "kind": "研究谱",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/09B_FULL_SPECTRUM_SOLUTIONS.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/09B_FULL_SPECTRUM_SOLUTIONS.md",
         "portal": "question:wan-h3-phase-recovery",
         "fix": "",
         "earliest": "",
@@ -3043,7 +3102,7 @@
         "file": "09_CONSTRUCTIVE_PHASE_RECOVERY.md",
         "title": "RoPE 聚合之后怎样恢复读取：从相位联合矩到正权块求积",
         "kind": "构造解法",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/09_CONSTRUCTIVE_PHASE_RECOVERY.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/09_CONSTRUCTIVE_PHASE_RECOVERY.md",
         "portal": "question:wan-h3-phase-recovery",
         "fix": "",
         "earliest": "",
@@ -3057,12 +3116,12 @@
           {
             "label": "math_checks.py",
             "file": "assets/phase_recovery/math_checks.py",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/phase_recovery/math_checks.py"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/phase_recovery/math_checks.py"
           },
           {
             "label": "math_checks.json",
             "file": "assets/phase_recovery/math_checks.json",
-            "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/assets/phase_recovery/math_checks.json"
+            "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/assets/phase_recovery/math_checks.json"
           }
         ],
         "external": [
@@ -3089,11 +3148,68 @@
         ]
       },
       {
+        "id": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING",
+        "file": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+        "title": "从可查询来源到可训练块选择：正权接收者能量",
+        "kind": "讲义",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+        "portal": "question:h3-receiver-lookahead",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+            "title": "10"
+          }
+        ],
+        "evidence": [],
+        "external": []
+      },
+      {
+        "id": "10B_RECEIVER_METHOD_LITERATURE_BOUNDARY",
+        "file": "10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md",
+        "title": "第十讲的针对性查新边界",
+        "kind": "文献清查",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/10B_RECEIVER_METHOD_LITERATURE_BOUNDARY.md",
+        "portal": "question:h3-receiver-lookahead",
+        "fix": "",
+        "earliest": "",
+        "internal": [
+          {
+            "file": "10_H3_CAUSAL_RECEIVER_SPARSITY.md",
+            "title": "10的具体构造"
+          },
+          {
+            "file": "10A_RECEIVER_ENERGY_AND_BLOCK_TRAINING.md",
+            "title": "10A的训练目标"
+          }
+        ],
+        "evidence": [],
+        "external": [
+          {
+            "label": "EarlySelectKV, EMNLP 2026",
+            "href": "https://aclanthology.org/2026.emnlp-main.229.pdf"
+          },
+          {
+            "label": "SparDA",
+            "href": "https://arxiv.org/html/2606.04511v1"
+          },
+          {
+            "label": "Efficient Attention via Control Variates, ICLR 2023",
+            "href": "https://arxiv.org/pdf/2302.04542"
+          },
+          {
+            "label": "vAttention",
+            "href": "https://arxiv.org/html/2510.05688v2"
+          }
+        ]
+      },
+      {
         "id": "LITERATURE_AUDIT_20261211",
         "file": "LITERATURE_AUDIT_20261211.md",
         "title": "阶段性文献清查（2026-12-11）",
         "kind": "文献清查",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/LITERATURE_AUDIT_20261211.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/LITERATURE_AUDIT_20261211.md",
         "portal": null,
         "fix": "",
         "earliest": "",
@@ -3168,7 +3284,7 @@
         "file": "MECHANISM_LITERATURE_MATRIX.md",
         "title": "机制位点—文献—效果矩阵（2026-12-12）",
         "kind": "文献清查",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/MECHANISM_LITERATURE_MATRIX.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/MECHANISM_LITERATURE_MATRIX.md",
         "portal": null,
         "fix": "",
         "earliest": "",
@@ -3279,7 +3395,7 @@
         "file": "PORTAL_REVIEW.md",
         "title": "首帧固定，Wan 每一步还要重算什么？",
         "kind": "门户回顾",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/PORTAL_REVIEW.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/PORTAL_REVIEW.md",
         "portal": "question:wan-information-flow",
         "fix": "",
         "earliest": "",
@@ -3342,7 +3458,7 @@
         "file": "RESEARCH_OPPORTUNITIES.md",
         "title": "从这里已经能够推导哪些研究机会？（G00–G09）",
         "kind": "研究队列",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/RESEARCH_OPPORTUNITIES.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/RESEARCH_OPPORTUNITIES.md",
         "portal": null,
         "fix": "",
         "earliest": "",
@@ -3437,7 +3553,7 @@
         "file": "RESEARCH_PRIORITY_QUEUE.md",
         "title": "研究机会优先队列（2026-12-12，机制位点与潜力修订）",
         "kind": "研究队列",
-        "href": "https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md",
+        "href": "https://github.com/Qesire/FFNDS/blob/a3b9e9fcb081c29213bc43ac3de5508eb199e7c0/research/learning_tree/RESEARCH_PRIORITY_QUEUE.md",
         "portal": null,
         "fix": "",
         "earliest": "",
