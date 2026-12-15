@@ -1,4 +1,6 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
+// Numerical guard for layout calculations. Interactive zoom stops at the
+// current viewport's overview fit, computed separately below.
 const MIN_SCALE = 0.06;
 const MAX_SCALE = 3.2;
 const TOPIC_SCALE = 0.65;
@@ -8,7 +10,7 @@ let instanceNumber = 0;
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const centre = (node) => ({ x: node.x + node.width / 2, y: node.y + node.height / 2 });
-const finiteCamera = (camera) => camera && ['x', 'y', 'z'].every((key) => Number.isFinite(camera[key]));
+const finiteCamera = (camera) => camera && camera.z > 0 && ['x', 'y', 'z'].every((key) => Number.isFinite(camera[key]));
 const boundsOf = (nodes) => {
   const x = Math.min(...nodes.map((node) => node.x));
   const y = Math.min(...nodes.map((node) => node.y));
@@ -71,6 +73,7 @@ function createController(root) {
   const edgeById = new Map(edges.map((edge) => [edge.id, edge]));
   const overview = nodes.filter((node) => !node.level);
   if (!overview.length) return null;
+  const overviewBounds = boundsOf(overview);
   const allBounds = boundsOf(nodes);
   const adjacent = new Map(nodes.map((node) => [node.id, []]));
   edges.forEach((edge) => {
@@ -159,7 +162,27 @@ function createController(root) {
     const box = viewport.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
-  const snapshot = () => ({ ...camera, selected, selectionKind, focusedGroup });
+  const snapshot = () => ({ ...camera, selected, selectionKind, focusedGroup, view: viewRect() });
+
+  function fitScale(bounds, view, maximum, padding) {
+    return clamp(Math.min(
+      Math.max(100, view.width - padding * 2) / Math.max(1, bounds.width),
+      Math.max(100, view.height - padding * 2) / Math.max(1, bounds.height), maximum,
+    ), MIN_SCALE, MAX_SCALE);
+  }
+  function overviewScale(view = viewRect()) {
+    return fitScale(overviewBounds, view, 0.62, view.width < 600 ? 16 : 40);
+  }
+  function normalizedCamera(next, view = viewRect()) {
+    const z = clamp(next.z, overviewScale(view), MAX_SCALE);
+    if (z === next.z) return { x: next.x, y: next.y, z };
+    // Restored cameras and resized viewports keep their world-space centre.
+    // Gesture paths clamp before computing x/y, so their pointer anchor is
+    // preserved instead of being replaced by this centre anchor.
+    const point = viewCentre(view);
+    const ratio = z / next.z;
+    return { x: point.x + (next.x - point.x) * ratio, y: point.y + (next.y - point.y) * ratio, z };
+  }
 
   function persist() {
     clearTimeout(persistTimer);
@@ -181,7 +204,7 @@ function createController(root) {
   }
   function setCamera(next, animate = false) {
     cancelAnimation();
-    const target = { x: next.x, y: next.y, z: clamp(next.z, MIN_SCALE, MAX_SCALE) };
+    const target = normalizedCamera(next);
     if (!animate || reducedMotion.matches) { Object.assign(camera, target); requestRender(); return; }
     const start = { ...camera };
     const began = performance.now();
@@ -199,16 +222,13 @@ function createController(root) {
   function fittedCamera(records, maximum = 1.05, padding = 42) {
     const bounds = boundsOf(records.length ? records : overview);
     const view = viewRect();
-    const z = clamp(Math.min(
-      Math.max(100, view.width - padding * 2) / Math.max(1, bounds.width),
-      Math.max(100, view.height - padding * 2) / Math.max(1, bounds.height), maximum,
-    ), MIN_SCALE, MAX_SCALE);
+    const z = fitScale(bounds, view, maximum, padding);
     return { x: view.x + (view.width - bounds.width * z) / 2 - bounds.x * z, y: view.y + (view.height - bounds.height * z) / 2 - bounds.y * z, z };
   }
   function zoomAt(factor, point) {
     fitIntent = null;
     const world = toWorld(point);
-    const z = clamp(camera.z * factor, MIN_SCALE, MAX_SCALE);
+    const z = clamp(camera.z * factor, overviewScale(), MAX_SCALE);
     setCamera({ x: point.x - world.x * z, y: point.y - world.y * z, z });
   }
   function stageFor(node) {
@@ -445,11 +465,13 @@ function createController(root) {
   }
   function clearSelection(restoreFocus = false) {
     const previous = selectionKind === 'node' && elements.get(selected);
+    const world = toWorld(viewCentre());
     selected = null;
     selectionKind = 'none';
     updateInspector();
+    const point = viewCentre();
+    setCamera({ x: point.x - world.x * camera.z, y: point.y - world.y * camera.z, z: camera.z });
     updateURL();
-    requestRender();
     if (restoreFocus) (previous && !previous.hidden ? previous : viewport).focus({ preventScroll: true });
   }
   function showAll(rememberView = true, animate = true) {
@@ -482,7 +504,10 @@ function createController(root) {
     focusedGroup = ['wan', 'h3', 'shared'].includes(record.focusedGroup) ? record.focusedGroup : null;
     fitIntent = null;
     updateInspector();
-    setCamera(record, animate);
+    const point = viewCentre();
+    const oldView = record.view && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(record.view[key])) ? record.view : viewRect();
+    const oldPoint = viewCentre(oldView);
+    setCamera({ x: record.x + point.x - oldPoint.x, y: record.y + point.y - oldPoint.y, z: record.z }, animate);
     updateURL();
   }
   function closeSearch() {
@@ -564,6 +589,7 @@ function createController(root) {
     root.dataset.cameraX = camera.x.toFixed(4);
     root.dataset.cameraY = camera.y.toFixed(4);
     root.dataset.cameraScale = camera.z.toFixed(6);
+    root.dataset.minScale = overviewScale(view).toFixed(6);
     root.style.setProperty('--rt-scale', camera.z.toFixed(6));
     canvas.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})`;
     canvas.style.transformOrigin = '0 0';
@@ -687,7 +713,7 @@ function createController(root) {
     if (pointers.size === 2 && gesture.kind === 'pinch') {
       const [a, b] = Array.from(pointers.values());
       const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const z = clamp(gesture.z * Math.hypot(b.x - a.x, b.y - a.y) / gesture.distance, MIN_SCALE, MAX_SCALE);
+      const z = clamp(gesture.z * Math.hypot(b.x - a.x, b.y - a.y) / gesture.distance, overviewScale(), MAX_SCALE);
       fitIntent = null;
       setCamera({ x: midpoint.x - gesture.world.x * z, y: midpoint.y - gesture.world.y * z, z });
       root.dataset.dragging = 'true';

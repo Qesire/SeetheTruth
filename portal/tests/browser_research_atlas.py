@@ -94,14 +94,16 @@ class ResearchAtlas(unittest.TestCase):
         expect(atlas).to_have_attribute("data-rt-ready", "true")
         return atlas, json.loads(atlas.locator("[data-rt-data]").text_content())
 
-    def screenshot(self, page, name):
+    def screenshot(self, page, name, viewport=False):
         location = os.environ.get("ATLAS_REVIEW_SCREENSHOTS")
         if not location:
             return
         folder = Path(location)
         folder.mkdir(parents=True, exist_ok=True)
         atlas = page.locator("[data-rt]")
-        if atlas.count() and atlas.is_visible():
+        if viewport:
+            page.screenshot(path=str(folder / f"{name}.png"), full_page=False)
+        elif atlas.count() and atlas.is_visible():
             atlas.screenshot(path=str(folder / f"{name}.png"))
         else:
             page.screenshot(path=str(folder / f"{name}.png"), full_page=True)
@@ -147,6 +149,41 @@ class ResearchAtlas(unittest.TestCase):
             atlas.locator('[data-rt-act="in"]').click()
             self.after_frame(atlas)
         self.assertIn(atlas.get_attribute("data-detail"), ("topics", "detail"))
+
+    def assert_overview_floor(self, atlas):
+        scale = self.camera(atlas)["z"]
+        for _ in range(10):
+            atlas.locator('[data-rt-act="out"]').click()
+            self.after_frame(atlas)
+        self.assertAlmostEqual(self.camera(atlas)["z"], scale, places=5)
+        expect(atlas).to_have_attribute("data-detail", "overview")
+        viewport = atlas.locator('[data-rt-viewport]')
+        viewport.scroll_into_view_if_needed()
+        box = viewport.bounding_box()
+        before = self.camera(atlas)
+        atlas.page.mouse.move(box['x'] + box['width'] * 0.32, box['y'] + box['height'] * 0.42)
+        atlas.page.mouse.wheel(0, 2000)
+        self.after_frame(atlas)
+        after = self.camera(atlas)
+        for key in ('x', 'y', 'z'):
+            self.assertAlmostEqual(after[key], before[key], delta=0.001)
+
+    def assert_chinese_font(self, page):
+        # A browser can pass text assertions while drawing every Chinese glyph
+        # as a missing-character box. Verify the font that painted a real label.
+        session = page.context.new_cdp_session(page)
+        try:
+            session.send("DOM.enable")
+            session.send("CSS.enable")
+            document = session.send("DOM.getDocument")
+            node = session.send("DOM.querySelector", {
+                "nodeId": document["root"]["nodeId"],
+                "selector": '[data-node-id="stage-wan-encode"] .rt-node-short',
+            })
+            fonts = session.send("CSS.getPlatformFontsForNode", {"nodeId": node["nodeId"]})["fonts"]
+            self.assertTrue(any("CJK" in font["familyName"] and font["glyphCount"] >= 4 for font in fonts), fonts)
+        finally:
+            session.detach()
 
     def assert_card_text(self, atlas, minimum_overview_font=12):
         metrics = atlas.evaluate("""root => {
@@ -231,7 +268,9 @@ class ResearchAtlas(unittest.TestCase):
             self.assertLess(box["x"], right["x"])
 
         expect(atlas.locator('[data-kind="topic"]:visible')).to_have_count(0)
+        self.assert_overview_floor(atlas)
         self.assert_card_text(atlas)
+        self.assert_chinese_font(page)
         self.no_overflow(page)
         self.screenshot(page, "overview-1440")
 
@@ -265,6 +304,9 @@ class ResearchAtlas(unittest.TestCase):
         restored = self.camera(atlas)
         self.assertAlmostEqual(restored["z"], initial_camera["z"], places=3)
         expect(atlas.locator('[data-kind="topic"]:visible')).to_have_count(0)
+        self.open_atlas(page, "/portal/dist/")
+        expect(page.get_by_role("heading", name="模型解析", exact=True)).to_be_visible()
+        self.screenshot(page, "home-1440", viewport=True)
         self.assertEqual(self.errors, [])
 
     def test_shared_theme_search_and_reading_return(self):
@@ -364,6 +406,7 @@ class ResearchAtlas(unittest.TestCase):
         atlas, data = self.open_atlas(mobile)
         self.reset(atlas)
         self.no_overflow(mobile)
+        self.assert_overview_floor(atlas)
         self.assert_card_text(atlas, minimum_overview_font=11)
         viewport = atlas.locator("[data-rt-viewport]")
         viewport.scroll_into_view_if_needed()
@@ -418,6 +461,13 @@ class ResearchAtlas(unittest.TestCase):
         expect(atlas.locator("[data-rt-inspector]")).not_to_be_visible()
         self.reset(atlas)
         self.screenshot(mobile, "overview-390")
+        narrow = self.page(360, 844)
+        narrow_atlas, _ = self.open_atlas(narrow)
+        self.reset(narrow_atlas)
+        self.assert_overview_floor(narrow_atlas)
+        self.assert_card_text(narrow_atlas, minimum_overview_font=11)
+        self.no_overflow(narrow)
+        self.screenshot(narrow, "overview-360")
         self.assertEqual(self.errors, [])
 
     def test_directory_without_javascript(self):

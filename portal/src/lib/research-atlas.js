@@ -52,7 +52,7 @@ export function buildResearchAtlas(tree, { byId = new Map(), itemPath = () => ''
     nodes.push({
       id: rootId, kind: 'model', model: model.id, level: 0,
       x: rootX, y: 14, width: 360, height: 110,
-      title: model.title, shortTitle: left ? 'Wan2.2' : 'MiniMax H3',
+      title: model.title, shortTitle: left ? 'Wan2.2' : 'H3',
       kicker: left ? '视频条件分路' : '音视文联合序列',
       summary: left ? '视频流按层读取外部条件。' : '模态行在联合读取中交换信息。',
       detail: model.summary,

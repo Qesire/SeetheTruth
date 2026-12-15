@@ -35,6 +35,12 @@ jobs:
         run: |
           npm ci --prefix portal
           npm run build --prefix portal
+      - name: Install Chinese fonts for visual review
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y fonts-noto-cjk
+          fc-match -f '%{family}\n' 'Noto Sans CJK SC'
+          fc-match -f '%{family}\n' 'sans-serif:lang=zh-cn'
       - name: Exercise the reader and native lab in Chromium
         env:
           ATLAS_REVIEW_SCREENSHOTS: portal/artifacts/atlas
