@@ -5,6 +5,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildResearchAtlas } from '../src/lib/research-atlas.js';
+import { samplePath } from '../src/lib/atlas-path.js';
+import { knowledgeGraph, toGexf } from '../src/lib/knowledge-gexf.js';
 
 const portal = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -23,6 +25,42 @@ const sourceRecords = [
 const sourceByFile = new Map(sourceRecords.map((record) => [record.file, record]));
 const phases = ['encode', 'entry', 'attention', 'write', 'loop', 'decode'];
 const hasSource = (node, record) => node.sources?.some((source) => source.href === record.href);
+
+test('note anchors sample arc length across line and cubic boundaries', () => {
+  const line = samplePath([['M', 0, 0], ['C', 0, 0, 0, 0, 120, 0], ['L', 120, 120]]);
+  assert.equal(line.length, 21);
+  for (const [i, point] of line.entries()) {
+    assert.ok(Math.abs(point.x - Math.min(i * 12, 120)) < 1e-6);
+    assert.ok(Math.abs(point.y - Math.max(i * 12 - 120, 0)) < 1e-6);
+  }
+  const bend = samplePath([['M', 0, 0], ['C', 0, 100, 100, 100, 100, 0]]);
+  assert.ok(bend.some(({ x, y }) => Math.abs(x - 50) <= 6 && Math.abs(y - 75) < 1));
+  assert.deepEqual(samplePath([['M', 2, 3], ['L', 2, 3]]), [{ x: 2, y: 3 }]);
+  assert.throws(() => samplePath([['M', 0, 0], ['Q', 1, 1, 5, 5]]), /Unsupported/);
+});
+
+test('knowledge export separates lecture links from typed assertions and preserves evidence', () => {
+  const items = ['papers', 'concepts', 'mechanisms', 'experiments', 'instruments', 'questions'].flatMap(group => catalog[group]);
+  const graph = knowledgeGraph(tree, items, catalog.relations, (item) => item.id);
+  const lectures = graph.nodes.filter(n => n.attributes.category === 'lecture');
+  assert.equal(lectures.length, sourceByFile.size);
+  for (const record of sourceByFile.values()) {
+    const links = graph.edges.filter(e => e.source === 'lecture:' + record.file && e.label === 'links_to');
+    assert.equal(links.length, new Set(record.internal.map(link => link.file)).size);
+    for (const link of record.internal) {
+      assert.ok(links.some(e => e.target === 'lecture:' + link.file && e.attributes.reason.includes(link.title)));
+    }
+  }
+  for (const r of catalog.relations) {
+    const edge = graph.edges.find(e => e.source === r.from && e.target === r.to && e.label === r.type);
+    assert.equal(edge.attributes.scope, r.scope);
+    assert.equal(edge.attributes.reason, r.reason);
+    assert.equal(edge.attributes.sources, r.sources.join(' '));
+  }
+  assert.equal(graph.edges.filter(e => e.label === 'comparison').length, tree.band.compare.length * 2);
+  assert.throws(() => knowledgeGraph(tree, items, [{ from: 'missing', to: items[0].id }], () => ''), /Unknown knowledge endpoint/);
+  assert.match(toGexf({ nodes: [{ id: 'a', label: 'A & "B" <C>', attributes: {} }], edges: [] }), /A &amp; &quot;B&quot; &lt;C&gt;/);
+});
 
 test('every reviewed source is reachable from a model root, including shared research', () => {
   // Count the actual reviewed files, rather than accepting a display counter.

@@ -55,9 +55,15 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
             aria-expanded="false" aria-controls="atlas-inspector"
             style={`left:${node.x}px;top:${node.y}px;width:${node.width}px;height:${node.height}px`}
           >
-            <strong class="rt-node-title" data-block="title">{node.order && <b class="rt-node-order">{node.order}</b>}{node.title}</strong>
-            <span class="rt-node-summary" data-block="summary">{node.summary}</span>
-            <span class="rt-node-links" data-block="links">{linksOf(node).map((edge) => <span class="rt-node-link" data-side={sideOf(edge)}>{edge.reason}</span>)}</span>
+            <span class="rt-content">
+              <strong class="rt-node-title" data-block="title">{node.order && <b class="rt-node-order">{node.order}</b>}{node.title}</strong>
+              {[2, 3].map(tier => (
+                <span class="rt-body" data-layout={tier} aria-hidden="true">
+                  <span class="rt-node-summary" data-block="summary">{node.summary}</span>
+                  {tier === 3 && <span class="rt-node-links" data-block="links">{linksOf(node).map((edge) => <span class="rt-node-link" data-side={sideOf(edge)}>{edge.reason}</span>)}</span>}
+                </span>
+              ))}
+            </span>
             <span class="rt-node-port" aria-hidden="true"></span>
           </button>
         ))}
@@ -90,7 +96,7 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
 
   <footer class="rt-caption">
     <div class="rt-legend"><span><i class="rt-line-solid" aria-hidden="true"></i>结构归属</span><span><i class="rt-line-dashed" aria-hidden="true"></i>主题对照</span>{atlas.edges.some((edge) => edge.type === 'dependency') && <span><i class="rt-line-arrow" aria-hidden="true"></i>阅读前置</span>}</div>
-    <p>拉近展开摘要 <span aria-hidden="true">·</span> <a href={sourceHref} target="_blank" rel="noreferrer">FFNDS · {sourceCommit}</a></p>
+    <p><a href={portalPath('knowledge.gexf')} download="knowledge.gexf">导出知识关系（Gephi）</a> <span aria-hidden="true">·</span> <a href={sourceHref} target="_blank" rel="noreferrer">FFNDS · {sourceCommit}</a></p>
   </footer>
   <script type="application/json" data-rt-data set:html={json}></script>
 </section>

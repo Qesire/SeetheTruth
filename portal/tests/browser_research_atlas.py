@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 from threading import Thread
 import unittest
+from xml.etree import ElementTree
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -201,9 +202,10 @@ class ResearchAtlas(unittest.TestCase):
             .map(el => {
               const style = getComputedStyle(el), rect = el.getBoundingClientRect();
               const node = el.closest('[data-node-id]'), card = node.getBoundingClientRect();
+              const local = style.transform === 'none' ? 1 : new DOMMatrix(style.transform).a;
               return {id: node.dataset.nodeId, kind: el.className, tier: Number(node.dataset.tier),
-                screenFont: parseFloat(style.fontSize) * scale,
-                height: rect.height, line: parseFloat(style.lineHeight) * scale,
+                screenFont: parseFloat(style.fontSize) * scale * local,
+                height: rect.height, line: parseFloat(style.lineHeight) * scale * local,
                 overflow: Math.max(card.left - rect.left, rect.right - card.right,
                   card.top - rect.top, rect.bottom - card.bottom),
               };
@@ -220,7 +222,6 @@ class ResearchAtlas(unittest.TestCase):
 
     def assert_topics_follow_selection(self, atlas, data):
         expanded = set((atlas.get_attribute("data-expanded-stages") or "").split())
-        # The live canvas carries the semantics; the pan-only ghost layer is a visual clone.
         visible = set(
             atlas.locator('[data-rt-canvas] [data-kind="topic"]:visible').evaluate_all(
                 "els => els.map(el => el.dataset.nodeId)"
@@ -239,6 +240,61 @@ class ResearchAtlas(unittest.TestCase):
             hidden.evaluate_all("els => els.every(el => el.tabIndex === -1)"),
             "Semantic zoom must remove hidden topics from keyboard navigation.",
         )
+
+    def test_motion_and_note_geometry(self):
+        page = self.page()
+        page.emulate_media(reduced_motion="no-preference")
+        atlas, _ = self.open_atlas(page)
+        page.wait_for_selector('[data-rt-fits="true"]:not([data-rt-intro])')
+        atlas.evaluate("""root => {
+          window.pathReads = 0;
+          for (const key of ['getTotalLength', 'getPointAtLength']) {
+            const original = SVGGeometryElement.prototype[key];
+            SVGGeometryElement.prototype[key] = function (...args) {
+              window.pathReads++;
+              return original.apply(this, args);
+            };
+          }
+          window.titleSizes = [...root.querySelectorAll('.rt-node-title')].map(el => el.style.fontSize);
+          for (let i = 0; i < 4; i++) root.querySelector('[data-rt-act="in"]').click();
+        }""")
+        page.wait_for_selector('.rt-edge-note[data-note="true"]')
+        page.wait_for_function("""() => !document.querySelector('[data-rt-canvas]').getAnimations({subtree:true})
+          .some(a => a instanceof CSSTransition && a.playState === 'running')""")
+        result = atlas.evaluate("""root => {
+          const titles = [...root.querySelectorAll('.rt-node-title')];
+          const cards = [...root.querySelectorAll('.rt-node[data-shown=true]')].map(el => el.getBoundingClientRect());
+          const notes = [...root.querySelectorAll('[data-note=true] rect')].map(el => el.getBoundingClientRect());
+          const overlaps = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          return {
+            fixed: titles.every((el, i) => el.style.fontSize === window.titleSizes[i]),
+            moved: titles.some(el => new DOMMatrix(getComputedStyle(el).transform).a < 0.99),
+            transitions: [...root.querySelectorAll('[data-block]')].map(el => getComputedStyle(el).transitionProperty),
+            pathReads: window.pathReads,
+            clear: notes.length > 0 && notes.every((n,i) => n.width > 0 && n.height > 0 &&
+              !cards.some(c => overlaps(c,n)) && !notes.slice(0,i).some(c => overlaps(c,n)))
+          };
+        }""")
+        self.assertTrue(result["fixed"] and result["moved"] and result["clear"], result)
+        self.assertEqual(result["pathReads"], 0)
+        self.assertTrue(all(p in ("transform", "all") for p in result["transitions"]))
+        self.assert_card_text(atlas)
+        self.assertFalse(self.errors)
+
+    def test_knowledge_download(self):
+        page = self.page(javascript=False)
+        page.goto(self.base + ATLAS_PATH)
+        with page.expect_download() as event:
+            page.locator('a[download="knowledge.gexf"]').click()
+        graph = ElementTree.parse(event.value.path())
+        ns = {"g": "http://gexf.net/1.3"}
+        nodes = graph.findall(".//g:node", ns)
+        edges = graph.findall(".//g:edge", ns)
+        ids = {n.get("id") for n in nodes}
+        self.assertEqual(len(ids), len(nodes))
+        self.assertEqual(len([key for key in ids if key.startswith("lecture:")]), 40)
+        self.assertTrue({"links_to", "requires", "comparison"} <= {e.get("label") for e in edges})
+        self.assertTrue(all({e.get("source"), e.get("target")} <= ids for e in edges))
 
     def test_hierarchy_and_semantic_zoom(self):
         page = self.page()

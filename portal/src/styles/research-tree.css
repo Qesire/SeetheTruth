@@ -40,11 +40,11 @@
 .rt[data-detail="topics"] .rt-canvas-labels, .rt[data-detail="detail"] .rt-canvas-labels, .rt[data-selected]:not([data-selected=""]) .rt-canvas-labels { display: none; opacity: 0; }
 .rt-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -4px; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
 .rt-viewport[data-dragging="true"], .rt-viewport.is-dragging { cursor: grabbing; }
-/* 画布不常驻合成层：平移手势里由影子画布接手，停稳后按最终比例重画，文字保持清晰。 */
 .rt-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 2470px; height: 1580px; }
-/* 影子画布：真画布的克隆，按较低比例钉住栅格，平移手势里只做合成变换。
-   它的过渡与动画和真画布保持一致，两层交接时画面不会跳。 */
-[data-rt-ghost] { pointer-events: none; will-change: transform; }
+/* 只给可见的卡片预留变换层，底图的纸纹与移动的内容分开绘制。 */
+.rt-viewport { transform: translateZ(0); }
+.rt-node[data-shown="true"] { will-change: transform; }
+.rt-viewport[data-dragging="true"] .rt-canvas { will-change: transform; }
 .rt-edges { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .rt-edges path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .rt-edges [data-type="structure"] { stroke: #70978b; stroke-width: 2.3; opacity: .46; }
@@ -68,10 +68,15 @@
 .rt-node[data-dimmed="true"] { opacity: .32; }
 /* 框内三档：标题 → 标题+摘要 → 再加链接阐释。各段字号由脚本按"刚好放满内框"量出，
    档位按"该档最小字号在屏幕上 ≥ 12px"逐框推进，所以放大只增不减。 */
-/* 升档与降档都连续：字号跟着过渡，新段落淡入。过渡途中内框暂时放不下两段，
-   多出来的部分由框上的 overflow:clip 收住，到位后正好放满。 */
-.rt-node-title, .rt-node-summary, .rt-node-links { display: block; flex: 0 0 auto; min-height: 0; margin: 0; overflow: hidden; transition: opacity .26s ease, scale .3s cubic-bezier(.2,.7,.2,1), font-size .34s cubic-bezier(.2,.7,.2,1), margin-top .34s cubic-bezier(.2,.7,.2,1), display .26s allow-discrete; }
-.rt-node-title { color: #2e3831; font-weight: 600; line-height: 1.38; }
+/* 标题保留同一套折行。正文两档各自占据固定位置，换档不插值字号或间距。 */
+.rt-content { position: relative; flex: 1; min-height: 0; }
+.rt-node-title, .rt-node-summary, .rt-node-links { display: block; margin: 0; }
+.rt-node-title { position: absolute; inset: 0 0 auto; transform-origin: top left; transition: transform .28s cubic-bezier(.2,.7,.2,1); }
+.rt-body { position: absolute; inset: 0 0 auto; opacity: 0; visibility: hidden; transition: opacity .1s ease, visibility 0s .1s; }
+.rt-node[data-tier="2"] [data-layout="2"], .rt-node[data-tier="3"] [data-layout="3"] {
+  visibility: visible; opacity: 1; transition: opacity .16s .12s ease, visibility 0s;
+}
+.rt-node-title { color: #2e3831; font-weight: 600; line-height: 1.38; text-wrap: balance; }
 .rt-node-order { margin-right: .34em; font-family: var(--font-mono); font-size: .56em; font-weight: 400; color: var(--node-accent); vertical-align: .1em; }
 .rt-node-summary { line-height: 1.6; color: #697267; }
 .rt-node-links { font-family: var(--font-ui); line-height: 1.5; color: #6f6757; }
@@ -79,8 +84,6 @@
 .rt-node-link + .rt-node-link { margin-top: .34em; }
 .rt-node-link[data-side="wan"] { border-left-color: #3c7d92; }
 .rt-node-link[data-side="h3"] { border-left-color: #8a6fa6; }
-.rt-node[data-tier="1"] .rt-node-summary, .rt-node[data-tier="1"] .rt-node-links, .rt-node[data-tier="2"] .rt-node-links { display: none; opacity: 0; scale: .94; }
-@starting-style { .rt-node[data-tier="2"] .rt-node-summary, .rt-node[data-tier="3"] .rt-node-summary, .rt-node[data-tier="3"] .rt-node-links { opacity: 0; scale: .94; } }
 .rt-node-port { position: absolute; left: -4px; top: calc(50% - 3px); width: 6px; height: 6px; border: 1px solid var(--node-accent); background: #fffefa; border-radius: 50%; opacity: .65; }
 .rt-node[data-model="h3"] .rt-node-port { left: auto; right: -4px; }
 .rt-node[data-kind="shared"] .rt-node-port { display: none; }
@@ -112,7 +115,7 @@
 .rt-legend .rt-line-dashed { border-top-style: dashed; border-color: #bca37a; }
 .rt-legend .rt-line-arrow { border-top-style: dotted; }
 .rt-line-arrow::after { position: absolute; content: ''; right: -1px; top: -3px; width: 5px; height: 5px; border-right: 1px solid #8ca293; border-top: 1px solid #8ca293; transform: rotate(45deg); }
-.rt-inspector { position: absolute; z-index: 9; top: 0; right: 0; bottom: 0; width: 360px; overflow: auto; padding: 21px 24px 30px; background: #fffdf7f7; border-left: 1px solid #ded8c9; backdrop-filter: blur(10px); box-shadow: -8px 0 30px #353a2207; overscroll-behavior: contain; cursor: auto; }
+.rt-inspector { position: absolute; z-index: 9; top: 0; right: 0; bottom: 0; width: 360px; overflow: auto; padding: 21px 24px 30px; background: #fffdf7f7; border-left: 1px solid #ded8c9; box-shadow: -8px 0 30px #353a2207; overscroll-behavior: contain; cursor: auto; }
 .rt-inspector-top { display: flex; justify-content: space-between; align-items: center; color: #9b927d; font-size: 11px; letter-spacing: .06em; margin-bottom: 17px; }
 .rt-inspector-top button { border: 1px solid #dfd9cc; border-radius: 50%; width: 29px; height: 29px; background: transparent; color: #7f7d71; font-size: 20px; }
 .rt-inspector h2 { font: 600 22px/1.5 var(--font-ui); color: #30382e; margin: 0 0 14px; }
@@ -230,7 +233,7 @@
 /* 框外的连线注解：一张小纸条，只在两端之一进入第三档且自身可读时绽放。
    纸条按世界尺寸排布，版式变化后重新定位；holder 的 transform 带过渡，
    换位置时滑过去而不是跳过去。 */
-.rt-edge-note { transition: transform .46s cubic-bezier(.2,.7,.2,1), opacity .3s ease; }
+.rt-edge-note { transition: opacity .3s ease; }
 .rt-edge-note[data-dimmed="true"] { opacity: .12; }
 .rt-edge-tag { pointer-events: auto; cursor: pointer; transform-box: fill-box; transform-origin: center; transition: opacity .3s ease, scale .36s cubic-bezier(.2,.7,.2,1); }
 .rt-edge-note[data-note="false"] .rt-edge-tag { opacity: 0; scale: .55; pointer-events: none; }
@@ -243,6 +246,8 @@
 
 /* 节点：纸片 + 书脊色条 */
 .rt-node {
+  /* 保留静止底图上的纸纹，避免每次缩放都为卡片重新生成噪声。 */
+  --rt-grain: none;
   padding: 18px 22px;
   background-color: #fffefa;
   background-image: var(--rt-grain), linear-gradient(180deg, #ffffff 0%, #fdfbf4 54%, #f7f3e7 100%);
