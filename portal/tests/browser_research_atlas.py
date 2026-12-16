@@ -178,22 +178,30 @@ class ResearchAtlas(unittest.TestCase):
             document = session.send("DOM.getDocument")
             node = session.send("DOM.querySelector", {
                 "nodeId": document["root"]["nodeId"],
-                "selector": '[data-node-id="stage-wan-encode"] .rt-node-short',
+                "selector": '[data-node-id="stage-wan-encode"] .rt-node-title',
             })
             fonts = session.send("CSS.getPlatformFontsForNode", {"nodeId": node["nodeId"]})["fonts"]
-            self.assertTrue(any("CJK" in font["familyName"] and font["glyphCount"] >= 4 for font in fonts), fonts)
+            # 字体栈里的中文字体不一定带 CJK 字样：按家族名里的中文字体标记判断。
+            cjk_marks = ("CJK", "Noto Serif SC", "Noto Sans SC", "Source Han", "YaHei", "PingFang",
+                         "SimSun", "SimHei", "Heiti", "Songti", "KaiTi")
+            self.assertTrue(
+                any(font["glyphCount"] >= 4 and any(mark in font["familyName"] for mark in cjk_marks)
+                    for font in fonts),
+                fonts,
+            )
         finally:
             session.detach()
 
-    def assert_card_text(self, atlas, minimum_overview_font=12):
+    def assert_card_text(self, atlas):
         metrics = atlas.evaluate("""root => {
-          const scale = Number(root.dataset.cameraScale);
-          return [...root.querySelectorAll('.rt-node-short, .rt-node-title, .rt-node-summary')]
+          // 屏幕上的实际放大倍数是相机比例乘以框的放大倍数。
+          const scale = Number(root.dataset.cameraScale) * Number(root.dataset.growth || 1);
+          return [...root.querySelectorAll('[data-rt-canvas] .rt-node-title, [data-rt-canvas] .rt-node-summary, [data-rt-canvas] .rt-node-links')]
             .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
             .map(el => {
               const style = getComputedStyle(el), rect = el.getBoundingClientRect();
               const node = el.closest('[data-node-id]'), card = node.getBoundingClientRect();
-              return {id: node.dataset.nodeId, kind: el.className,
+              return {id: node.dataset.nodeId, kind: el.className, tier: Number(node.dataset.tier),
                 screenFont: parseFloat(style.fontSize) * scale,
                 height: rect.height, line: parseFloat(style.lineHeight) * scale,
                 overflow: Math.max(card.left - rect.left, rect.right - card.right,
@@ -204,15 +212,17 @@ class ResearchAtlas(unittest.TestCase):
         self.assertTrue(metrics)
         for metric in metrics:
             self.assertLessEqual(metric["overflow"], 1, metric)
-            if metric["kind"] == "rt-node-short":
-                self.assertGreaterEqual(metric["screenFont"], minimum_overview_font - 0.15, metric)
+            # 升到第二档以上的段落，屏幕字号不低于降档阈值 11.4px。
+            if metric["tier"] >= 2:
+                self.assertGreaterEqual(metric["screenFont"], 11.4 - 0.15, metric)
             if metric["kind"] == "rt-node-title":
                 self.assertGreaterEqual(metric["height"] + 1, metric["line"], metric)
 
     def assert_topics_follow_selection(self, atlas, data):
         expanded = set((atlas.get_attribute("data-expanded-stages") or "").split())
+        # The live canvas carries the semantics; the pan-only ghost layer is a visual clone.
         visible = set(
-            atlas.locator('[data-kind="topic"]:visible').evaluate_all(
+            atlas.locator('[data-rt-canvas] [data-kind="topic"]:visible').evaluate_all(
                 "els => els.map(el => el.dataset.nodeId)"
             )
         )
@@ -223,7 +233,8 @@ class ResearchAtlas(unittest.TestCase):
         }
         self.assertTrue(visible, "A focused branch should reveal its lecture topics.")
         self.assertTrue(visible.issubset(allowed), (visible, allowed))
-        hidden = atlas.locator('[data-kind="topic"][hidden]')
+        hidden = atlas.locator('[data-rt-canvas] [data-kind="topic"][data-shown="false"]')
+        self.assertGreater(hidden.count(), 0, "Collapsed branches must keep their topics hidden.")
         self.assertTrue(
             hidden.evaluate_all("els => els.every(el => el.tabIndex === -1)"),
             "Semantic zoom must remove hidden topics from keyboard navigation.",
@@ -267,7 +278,7 @@ class ResearchAtlas(unittest.TestCase):
             self.assertGreater(box["x"], left["x"])
             self.assertLess(box["x"], right["x"])
 
-        expect(atlas.locator('[data-kind="topic"]:visible')).to_have_count(0)
+        expect(atlas.locator('[data-rt-canvas] [data-kind="topic"]:visible')).to_have_count(0)
         self.assert_overview_floor(atlas)
         self.assert_card_text(atlas)
         self.assert_chinese_font(page)
@@ -303,7 +314,7 @@ class ResearchAtlas(unittest.TestCase):
         self.reset(atlas)
         restored = self.camera(atlas)
         self.assertAlmostEqual(restored["z"], initial_camera["z"], places=3)
-        expect(atlas.locator('[data-kind="topic"]:visible')).to_have_count(0)
+        expect(atlas.locator('[data-rt-canvas] [data-kind="topic"]:visible')).to_have_count(0)
         self.open_atlas(page, "/portal/dist/")
         expect(page.get_by_role("heading", name="模型解析", exact=True)).to_be_visible()
         self.screenshot(page, "home-1440", viewport=True)
@@ -380,17 +391,22 @@ class ResearchAtlas(unittest.TestCase):
         viewport = atlas.locator("[data-rt-viewport]")
         viewport.scroll_into_view_if_needed()
         box = viewport.bounding_box()
-        anchor = {"x": box["width"] * 0.38, "y": box["height"] * 0.4}
+        # 缩放锚在指针下的那张框上：框心在缩放前后都留在指针下。
+        target = self.node(atlas, "stage-wan-encode")
+        target_box = target.bounding_box()
+        anchor = {"x": target_box["x"] + target_box["width"] / 2, "y": target_box["y"] + target_box["height"] / 2}
         before = self.camera(atlas)
-        page.mouse.move(box["x"] + anchor["x"], box["y"] + anchor["y"])
+        page.mouse.move(anchor["x"], anchor["y"])
         page.mouse.wheel(0, -180)
         page.wait_for_function(
             "z => Number(document.querySelector('[data-rt]').dataset.cameraScale) > z", arg=before["z"]
         )
+        self.after_frame(atlas)
         after = self.camera(atlas)
-        for axis in ("x", "y"):
-            world = (anchor[axis] - before[axis]) / before["z"]
-            self.assertAlmostEqual(after[axis] + world * after["z"], anchor[axis], delta=2)
+        self.assertGreater(after["z"], before["z"])
+        moved = target.bounding_box()
+        self.assertAlmostEqual(moved["x"] + moved["width"] / 2, anchor["x"], delta=2)
+        self.assertAlmostEqual(moved["y"] + moved["height"] / 2, anchor["y"], delta=2)
         page.mouse.move(box["x"] + 12, box["y"] + 12)
         page.mouse.down()
         page.mouse.move(box["x"] + 84, box["y"] + 52, steps=5)
@@ -426,7 +442,7 @@ class ResearchAtlas(unittest.TestCase):
         self.reset(atlas)
         self.no_overflow(mobile)
         self.assert_overview_floor(atlas)
-        self.assert_card_text(atlas, minimum_overview_font=11)
+        self.assert_card_text(atlas)
         viewport = atlas.locator("[data-rt-viewport]")
         viewport.scroll_into_view_if_needed()
         box = viewport.bounding_box()
@@ -493,7 +509,7 @@ class ResearchAtlas(unittest.TestCase):
         narrow_atlas, _ = self.open_atlas(narrow)
         self.reset(narrow_atlas)
         self.assert_overview_floor(narrow_atlas)
-        self.assert_card_text(narrow_atlas, minimum_overview_font=11)
+        self.assert_card_text(narrow_atlas)
         self.no_overflow(narrow)
         self.screenshot(narrow, "overview-360")
         self.assertEqual(self.errors, [])

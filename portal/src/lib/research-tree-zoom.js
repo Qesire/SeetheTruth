@@ -1,3 +1,5 @@
+import { createGrowthLayout, growthFor } from './atlas-growth.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Numerical guard for layout calculations. Interactive zoom stops at the
 // current viewport's overview fit, computed separately below.
@@ -39,7 +41,7 @@ const controllers = new WeakMap();
 let instanceNumber = 0;
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
-const centre = (node) => ({ x: node.x + node.width / 2, y: node.y + node.height / 2 });
+const centreOf = (rect) => ({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
 const finiteCamera = (camera) => camera && camera.z > 0 && ['x', 'y', 'z'].every((key) => Number.isFinite(camera[key]));
 const boundsOf = (nodes) => {
   const x = Math.min(...nodes.map((node) => node.x));
@@ -59,31 +61,36 @@ function svgElement(tag, attributes = {}) {
 
 // Model-to-stage lines share an outer trunk and encode containment.
 // Only an explicitly declared dependency receives an arrowhead.
-function edgePath(edge, source, target) {
-  const a = centre(source);
-  const b = centre(target);
+// 几何按放大后的矩形计算：竖轨与弯曲的余量跟着框一起放大，竖轨不越过相邻列。
+function edgePath(edge, source, target, rectOf, clear = Infinity) {
+  const s = rectOf(source);
+  const t = rectOf(target);
+  const a = centreOf(s);
+  const b = centreOf(t);
+  const k = s.width / source.width;
   if (edge.type === 'structure' && source.kind === 'model' && target.kind === 'stage') {
     const sign = source.model === 'wan' ? -1 : 1;
-    const startX = source.x + (sign > 0 ? source.width : 0);
-    const endX = target.x + (sign > 0 ? target.width : 0);
-    const railX = sign < 0 ? Math.min(source.x - 18, target.x - 48)
-      : Math.max(source.x + source.width + 18, target.x + target.width + 48);
-    const startY = source.y + source.height * 0.64;
-    const bend = Math.min(40, Math.max(12, (b.y - startY) / 3));
-    return `M ${startX} ${startY} C ${railX} ${startY} ${railX} ${startY + bend / 2} ${railX} ${startY + bend} L ${railX} ${b.y - bend} C ${railX} ${b.y} ${endX + sign * 24} ${b.y} ${endX} ${b.y}`;
+    const startX = s.x + (sign > 0 ? s.width : 0);
+    const endX = t.x + (sign > 0 ? t.width : 0);
+    const offset = Math.min(18 * k, clear * 0.6);
+    const railX = sign < 0 ? Math.min(s.x - offset, t.x - 48 * k)
+      : Math.max(s.x + s.width + offset, t.x + t.width + 48 * k);
+    const startY = s.y + s.height * 0.64;
+    const bend = Math.min(40 * k, Math.max(12 * k, (b.y - startY) / 3));
+    return `M ${startX} ${startY} C ${railX} ${startY} ${railX} ${startY + bend / 2} ${railX} ${startY + bend} L ${railX} ${b.y - bend} C ${railX} ${b.y} ${endX + sign * 24 * k} ${b.y} ${endX} ${b.y}`;
   }
   const horizontal = edge.type === 'bridge' || Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) * 0.55;
   if (horizontal) {
     const sign = b.x >= a.x ? 1 : -1;
-    const x1 = a.x + sign * source.width / 2;
-    const x2 = b.x - sign * target.width / 2;
-    const reach = clamp(Math.abs(x2 - x1) * 0.48, 28, 180);
+    const x1 = a.x + sign * s.width / 2;
+    const x2 = b.x - sign * t.width / 2;
+    const reach = clamp(Math.abs(x2 - x1) * 0.48, 28 * k, 180 * k);
     return `M ${x1} ${a.y} C ${x1 + sign * reach} ${a.y} ${x2 - sign * reach} ${b.y} ${x2} ${b.y}`;
   }
   const sign = b.y >= a.y ? 1 : -1;
-  const y1 = a.y + sign * source.height / 2;
-  const y2 = b.y - sign * target.height / 2;
-  const reach = clamp(Math.abs(y2 - y1) * 0.48, 24, 180);
+  const y1 = a.y + sign * s.height / 2;
+  const y2 = b.y - sign * t.height / 2;
+  const reach = clamp(Math.abs(y2 - y1) * 0.48, 24 * k, 180 * k);
   return `M ${a.x} ${y1} C ${a.x} ${y1 + sign * reach} ${b.x} ${y2 - sign * reach} ${b.x} ${y2}`;
 }
 
@@ -104,12 +111,25 @@ function createController(root) {
   const overview = nodes.filter((node) => !node.level);
   if (!overview.length) return null;
   const overviewBounds = boundsOf(overview);
-  const allBounds = boundsOf(nodes);
   const adjacent = new Map(nodes.map((node) => [node.id, []]));
   edges.forEach((edge) => {
     adjacent.get(edge.source).push(edge);
     adjacent.get(edge.target).push(edge);
   });
+
+  // 放大时框按 g 增大、空隙缩短：版式由纯函数模块给出，这里只负责写进 DOM。
+  const layout = createGrowthLayout(nodes);
+  const rectOf = (node) => layout.rectOf(node);
+  const clearOf = (node) => {
+    const band = layout.bandOf(node);
+    return node.model === 'wan' ? band.gapBefore : band.gapAfter;
+  };
+  const growthAt = (z) => growthFor(z, overviewScale());
+  let growth = 1;
+  let appliedGrowth = 0;
+  let notesDirty = true;
+  let notesSolvedAt = 0;
+  let visibleKey = '';
 
   const abort = new AbortController();
   const on = (element, event, listener, options = {}) => element?.addEventListener(event, listener, { ...options, signal: abort.signal });
@@ -146,11 +166,12 @@ function createController(root) {
   let animation = 0;
   let gliding = false;
   const glidePoint = { x: 0, y: 0 };
-  const glideWorld = { x: 0, y: 0 };
+  let glideAnchor = null;
   let glideResidualX = 0;
   let glideResidualY = 0;
   let frame = 0;
   let persistTimer = 0;
+  let introTimer = 0;
   let resizeFrame = 0;
   let destroyed = false;
   let suppressClickUntil = 0;
@@ -174,8 +195,8 @@ function createController(root) {
   const focusButtons = Array.from(root.querySelectorAll('[data-rt-focus]'));
   let appliedDetail = '';
   let appliedExpanded = '';
-  // 手势里只动一张"影子"画布：它是真画布的克隆，按 min(相机缩放, GHOST_CAP) 栅格化并钉住比例，
-  // 缩放时合成器只做变换，不必逐帧重画。真画布在手势中用 clip-path 收起来（焦点与无障碍树都还在），
+  // 平移手势里只动一张"影子"画布：它是真画布的克隆，按 min(相机缩放, GHOST_CAP) 栅格化并钉住比例，
+  // 平移时合成器只做变换，不必逐帧重画。真画布在平移中用 clip-path 收起来（焦点与无障碍树都还在），
   // 相机停稳后再露出来，按最终比例重画一遍，文字就是清晰的。
   const GHOST_CAP = 2;
   const GHOST_REST_MS = 140;
@@ -210,17 +231,24 @@ function createController(root) {
     viewport.insertBefore(clone, canvas);
     const twinNodes = Array.from(clone.querySelectorAll('.rt-node'));
     const twinEdges = Array.from(clone.querySelectorAll('.rt-edge'));
-    return {
-      root: clone,
-      raster,
-      // 新图层先按低比例栅格化，两帧后再套上相机变换；这期间不跟相机走。
-      rastering: true,
+    const twinNotes = Array.from(clone.querySelectorAll('.rt-edge-note'));
+    const maps = {
       nodes: new Map(twinNodes.map((element) => [element.dataset.nodeId, element])),
       blocks: new Map(twinNodes.map((element) => [element.dataset.nodeId,
         Object.fromEntries(GHOST_BLOCKS.map((key) => [key, element.querySelector(`[data-block="${key}"]`)]))])),
       edges: new Map(twinEdges.map((group) => [group.dataset.edgeId, group])),
       lines: new Map(twinEdges.map((group) => [group.dataset.edgeId, group.querySelector('.rt-edge-line')])),
-      notes: new Map(Array.from(clone.querySelectorAll('.rt-edge-note'), (holder) => [holder.dataset.edgeId, holder])),
+      notes: new Map(twinNotes.map((holder) => [holder.dataset.edgeId, holder])),
+    };
+    // 影子层只是画面：去掉身份属性，按节点或连线查元素的工具才不会把它当成第二份图谱。
+    twinNodes.forEach((element) => element.removeAttribute('data-node-id'));
+    [...twinEdges, ...twinNotes].forEach((element) => element.removeAttribute('data-edge-id'));
+    return {
+      root: clone,
+      raster,
+      // 新图层先按低比例栅格化，两帧后再套上相机变换；这期间不跟相机走。
+      rastering: true,
+      ...maps,
     };
   }
   function settleGhostRaster() {
@@ -402,18 +430,18 @@ function createController(root) {
   }
   // 滚轮与按钮缩放走指数逼近：每格滚轮只更新落点，画面连续滑过去。
   // 平移由缩放反推，指针下的内容全程不动，到达落点时没有多余的位置修正。
-  function glideTo(next, point) {
+  function glideTo(next, point, anchor) {
     const target = normalizedCamera(next);
     if (reducedMotion.matches) { setCamera(target); return; }
     if (!gliding) cancelAnimation();
     Object.assign(goal, target);
+    glideAnchor = anchor;
     glidePoint.x = point.x;
     glidePoint.y = point.y;
-    glideWorld.x = (point.x - target.x) / target.z;
-    glideWorld.y = (point.y - target.y) / target.z;
     // 指针换了位置时相机不在这条锚线上，残差随滑行衰减，第一帧不会跳。
-    glideResidualX = camera.x - (glidePoint.x - glideWorld.x * camera.z);
-    glideResidualY = camera.y - (glidePoint.y - glideWorld.y * camera.z);
+    const expected = cameraForAnchor(anchor, camera.z, point);
+    glideResidualX = camera.x - expected.x;
+    glideResidualY = camera.y - expected.y;
     if (gliding) return;
     gliding = true;
     let last = 0;
@@ -421,8 +449,9 @@ function createController(root) {
       const step = 1 - Math.exp(-(last ? clamp(now - last, 0, 64) : 16.7) / 90);
       last = now;
       camera.z = Math.exp(Math.log(camera.z) + (Math.log(goal.z) - Math.log(camera.z)) * step);
-      camera.x = glidePoint.x - glideWorld.x * camera.z + glideResidualX;
-      camera.y = glidePoint.y - glideWorld.y * camera.z + glideResidualY;
+      const expected = cameraForAnchor(glideAnchor, camera.z, glidePoint);
+      camera.x = expected.x + glideResidualX;
+      camera.y = expected.y + glideResidualY;
       glideResidualX *= 1 - step;
       glideResidualY *= 1 - step;
       const view = viewRect();
@@ -441,18 +470,63 @@ function createController(root) {
     animation = requestAnimationFrame(tick);
   }
   function fittedCamera(records, maximum = 1.05, padding = 42) {
-    const bounds = boundsOf(records.length ? records : overview);
+    const list = records.length ? records : overview;
     const view = viewRect();
-    const z = fitScale(bounds, view, maximum, padding);
+    // 框随缩放增大：按目标比例下的版式求适配，迭代几轮收敛。
+    let z = fitScale(boundsOf(list), view, maximum, padding);
+    for (let pass = 0; pass < 5; pass += 1) {
+      layout.apply(growthAt(z));
+      z = fitScale(layout.boundsOf(list), view, maximum, padding);
+    }
+    layout.apply(growthAt(z));
+    const bounds = layout.boundsOf(list);
     return { x: view.x + (view.width - bounds.width * z) / 2 - bounds.x * z, y: view.y + (view.height - bounds.height * z) / 2 - bounds.y * z, z };
+  }
+  // 画面上的实际放大倍数是相机比例乘以框的放大倍数；"1:1" 回到基线尺寸。
+  function scaleForEffective(target) {
+    const low = overviewScale();
+    if (low * growthAt(low) >= target) return low;
+    let from = low;
+    let to = MAX_SCALE;
+    for (let pass = 0; pass < 40; pass += 1) {
+      const mid = Math.sqrt(from * to);
+      if (mid * growthAt(mid) < target) from = mid; else to = mid;
+    }
+    return Math.sqrt(from * to);
+  }
+  // 缩放时指针下的内容不漂移：锚点记的是"哪张框里的哪个相对位置"，版式随 g 变化时
+  // 把它换算回世界坐标，相机再按它反推。落在间隙里的点按列带与行的边缘换算。
+  function captureAnchor(point, from = camera) {
+    layout.apply(growthAt(from.z));
+    const world = { x: (point.x - from.x) / from.z, y: (point.y - from.y) / from.z };
+    const hit = nodes.find((node) => {
+      if (nodeState.get(node.id).shown === false) return false;
+      const rect = rectOf(node);
+      return world.x >= rect.x && world.x <= rect.x + rect.width && world.y >= rect.y && world.y <= rect.y + rect.height;
+    });
+    if (hit) {
+      const rect = rectOf(hit);
+      return { point: { x: point.x, y: point.y }, nodeId: hit.id, fx: (world.x - rect.x) / rect.width, fy: (world.y - rect.y) / rect.height };
+    }
+    return { point: { x: point.x, y: point.y }, baseX: layout.inverseX(world.x), baseY: layout.inverseY(world.y) };
+  }
+  function anchorWorld(anchor) {
+    if (!anchor.nodeId) return { x: layout.mapX(anchor.baseX), y: layout.mapY(anchor.baseY) };
+    const rect = rectOf(byId.get(anchor.nodeId));
+    return { x: rect.x + anchor.fx * rect.width, y: rect.y + anchor.fy * rect.height };
+  }
+  function cameraForAnchor(anchor, z, point = anchor.point) {
+    layout.apply(growthAt(z));
+    const world = anchorWorld(anchor);
+    return { x: point.x - world.x * z, y: point.y - world.y * z, z };
   }
   function zoomAt(factor, point, glide = false) {
     fitIntent = null;
     const base = glide ? goal : camera;
-    const world = { x: (point.x - base.x) / base.z, y: (point.y - base.y) / base.z };
+    const anchor = captureAnchor(point, base);
     const z = clamp(base.z * factor, overviewScale(), MAX_SCALE);
-    const next = { x: point.x - world.x * z, y: point.y - world.y * z, z };
-    if (glide) glideTo(next, point); else setCamera(next);
+    const next = cameraForAnchor(anchor, z);
+    if (glide) glideTo(next, point, anchor); else setCamera(next);
   }
   function stageFor(node) {
     if (!node) return null;
@@ -475,9 +549,9 @@ function createController(root) {
     ['wan', 'h3'].forEach((model) => {
       const candidates = nodes.filter((entry) => entry.kind === 'stage' && entry.model === model);
       if (!candidates.length) return;
-      const nearest = candidates.reduce((best, entry) => Math.abs(centre(entry).y - world.y) < Math.abs(centre(best).y - world.y) ? entry : best);
+      const nearest = candidates.reduce((best, entry) => Math.abs(centreOf(rectOf(entry)).y - world.y) < Math.abs(centreOf(rectOf(best)).y - world.y) ? entry : best);
       const previous = byId.get(autoStages.get(model));
-      const entry = previous && Math.abs(centre(previous).y - world.y) < Math.abs(centre(nearest).y - world.y) + 28 ? previous : nearest;
+      const entry = previous && Math.abs(centreOf(rectOf(previous)).y - world.y) < Math.abs(centreOf(rectOf(nearest)).y - world.y) + 28 ? previous : nearest;
       autoStages.set(model, entry.id);
       chosen.add(entry.id);
     });
@@ -516,6 +590,7 @@ function createController(root) {
   }
 
   const edgeElements = new Map();
+  const edgeHits = new Map();
   const arrowId = `rt-dependency-arrow-${instance}`;
   svg.replaceChildren();
   const defs = svgElement('defs');
@@ -537,7 +612,7 @@ function createController(root) {
       'data-model': source.model === target.model ? source.model : 'shared', role: 'button', tabindex: '-1',
       'aria-label': `${edge.label || (edge.type === 'bridge' ? '对照' : edge.type === 'dependency' ? '依赖' : '所属关系')}：${source.title}，${target.title}` });
     group.style.color = tone[source.model === target.model ? source.model : 'shared'];
-    const path = edgePath(edge, source, target);
+    const path = edgePath(edge, source, target, rectOf, clearOf(source));
     const line = svgElement('path', { class: 'rt-edge-line', d: path, fill: 'none', stroke: 'currentColor',
       'stroke-width': edge.type === 'structure' && source.kind === 'model' ? 2.7 : 1.35,
       'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
@@ -550,16 +625,38 @@ function createController(root) {
     svg.append(group);
     edgeElements.set(edge.id, group);
     edgeLines.set(edge.id, line);
+    edgeHits.set(edge.id, hit);
   });
 
+  // 版式变化写进 DOM：框用 transform 放大并挪位，内边距、边框与文字一起放大，不必重新量字号；
+  // 连线按放大后的矩形重算，所以框变大时连线自然变短。
+  function commitGrowth() {
+    if (growth === appliedGrowth) return;
+    appliedGrowth = growth;
+    nodes.forEach((node) => {
+      const rect = rectOf(node);
+      const dx = rect.x - node.x + ((growth - 1) * node.width) / 2;
+      const dy = rect.y - node.y + ((growth - 1) * node.height) / 2;
+      elements.get(node.id).style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${growth.toFixed(5)})`;
+    });
+    edges.forEach((edge) => {
+      const source = byId.get(edge.source);
+      const path = edgePath(edge, source, byId.get(edge.target), rectOf, clearOf(source));
+      edgeLines.get(edge.id).setAttribute('d', path);
+      edgeHits.get(edge.id).setAttribute('d', path);
+    });
+    if (Math.abs(growth - notesSolvedAt) > 0.045) notesDirty = true;
+  }
+
   // 框内三档的字号只在初始化时量一次：每档把内框交给各段，二分出"刚好放满"的最大字号。
-  // 字号与显隐一步到位：画布内不做过渡，缩放手势里几十张纸片同时升档才不会掉帧。
+  // 这里只写目标字号，升降档之间的连续性交给样式表里的过渡。
   function applyBlocks(element, nodeBlocks, tier, sizes) {
     element.dataset.tier = String(tier);
+    // 本档没有的段落保留上一档的字号：它正在淡出，字号被清掉会让淡出变成闪一下。
     Object.keys(nodeBlocks).forEach((key) => {
-      const block = nodeBlocks[key];
       const size = sizes[key];
-      if (!size) { block.style.removeProperty('font-size'); block.style.removeProperty('margin-top'); return; }
+      if (!size) return;
+      const block = nodeBlocks[key];
       block.style.fontSize = `${size.toFixed(2)}px`;
       if (key === 'title') block.style.removeProperty('margin-top');
       else block.style.marginTop = `${(size * BLOCK_GAP_EM).toFixed(2)}px`;
@@ -622,6 +719,8 @@ function createController(root) {
     const probe = element.cloneNode(true);
     probe.style.left = '0px';
     probe.style.top = '0px';
+    // 量字号用的是基线尺寸：克隆体不能带着放大用的 transform。
+    probe.style.transform = 'none';
     probe.removeAttribute('data-shown');
     stage.style.width = `${boxWidth}px`;
     stage.style.height = `${boxHeight}px`;
@@ -663,6 +762,9 @@ function createController(root) {
     }
     fits.set(node.id, record);
     stage.replaceChildren();
+    // 量完把舞台收回零尺寸：它挂在根节点下，留在那里会把页面撑宽。
+    stage.style.width = '0px';
+    stage.style.height = '0px';
     if (!measured) applyTier(node, 1, record[1].sizes);
   }
   // 放大只增不减：升档看 12px，降档看 11.4px，阈值附近的手势抖动不会让纸片来回闪。
@@ -704,12 +806,6 @@ function createController(root) {
     * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
   const covered = (points, box) => points.reduce((sum, point) => sum
     + (point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height ? 1 : 0), 0) / points.length;
-  const notePaths = new Map(edges.map((edge) => {
-    const line = edgeLines.get(edge.id);
-    const total = line.getTotalLength();
-    const count = Math.max(12, Math.ceil(total / 12));
-    return [edge.id, Array.from({ length: count + 1 }, (_, index) => line.getPointAtLength((total * index) / count))];
-  }));
   const pointsBox = (points) => {
     let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
     points.forEach((point) => {
@@ -720,70 +816,74 @@ function createController(root) {
     });
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   };
-  const pathBounds = new Map(Array.from(notePaths, ([id, points]) => [id, pointsBox(points)]));
-  const placedNotes = [];
-  let noteFallbacks = 0;
-  notes.forEach((note, id) => {
-    let measured = null;
-    try { const box = note.text.getBBox(); if (box.width > 0) measured = box; } catch { measured = null; }
-    const estimated = Array.from(note.text.textContent).reduce((sum, character) => sum
-      + (/[\u2e80-\u9fff\uff00-\uffef]/.test(character) ? 1 : character === ' ' ? 0.3 : 0.58), 0) * NOTE_PX;
-    const width = measured ? measured.width : estimated;
-    const height = measured ? measured.height : NOTE_PX * 1.2;
-    note.width = Math.ceil(width) + 10;
-    note.height = Math.ceil(height) + 6;
-    note.plate.setAttribute('x', ((measured ? measured.x : -width / 2) - 5).toFixed(2));
-    note.plate.setAttribute('y', ((measured ? measured.y : -height / 2) - 3).toFixed(2));
-    note.plate.setAttribute('width', String(note.width));
-    note.plate.setAttribute('height', String(note.height));
-
-    const own = notePaths.get(id);
-    const reach = note.height + 4;
-    // 候选位置只落在自己这条连线周围的带子里：先把带子外的框、纸条、连线剔掉，
-    // 每格候选只扫附近而不是全图，排出来的位置与全量扫描逐格一致。
-    const ownBox = pointsBox(own);
-    const band = { x: ownBox.x - note.width * 1.5, y: ownBox.y - reach * 2 - note.height / 2, width: ownBox.width + note.width * 3, height: ownBox.height + reach * 4 + note.height };
-    const nearNodes = nodes.filter((node) => intersects(band, node, NOTE_CLEAR));
-    const nearNotes = placedNotes.filter((other) => intersects(band, other, 3));
-    const nearPaths = Array.from(notePaths).filter(([otherId]) => otherId !== id && intersects(band, pathBounds.get(otherId), 0));
-    // 竖向让开连线，横向让开框列：两列之间的窄缝只有横向挪一点才塞得进纸条。
-    const offsets = [];
-    [0, -reach, reach, -reach * 2, reach * 2].forEach((dy) => {
-      [0, -note.width / 8, note.width / 8, -note.width / 4, note.width / 4,
-        -note.width / 2, note.width / 2, -note.width, note.width].forEach((dx) => offsets.push([dx, dy]));
-    });
-    let best = null;
-    let leastBad = null;
-    NOTE_T.forEach((t) => {
-      const anchor = own[Math.round(t * (own.length - 1))];
-      offsets.forEach(([dx, dy]) => {
-        const box = { x: anchor.x + dx - note.width / 2, y: anchor.y + dy - note.height / 2, width: note.width, height: note.height };
-        let violation = 0;
-        nearNodes.forEach((node) => { if (intersects(box, node, NOTE_CLEAR)) violation += 4 + overlap(box, node); });
-        if (nearNotes.some((other) => intersects(box, other, 3))) violation += 3;
-        const cost = Math.abs(t - 0.5) + (Math.abs(dx) / note.width) * 0.25 + (Math.abs(dy) / reach) * 0.1;
-        if (violation) {
-          if (!leastBad || violation < leastBad.violation) leastBad = { box, cost, violation, x: anchor.x + dx, y: anchor.y + dy };
-          return;
-        }
-        const ownCover = covered(own, box);
-        let otherCover = 0;
-        nearPaths.forEach(([, points]) => { otherCover = Math.max(otherCover, covered(points, box)); });
-        const excess = Math.max(0, ownCover - NOTE_MAX_COVER) + Math.max(0, otherCover - NOTE_MAX_COVER);
-        if (excess) {
-          if (!leastBad || excess * 10 < leastBad.violation) leastBad = { box, cost, violation: excess * 10, x: anchor.x + dx, y: anchor.y + dy };
-          return;
-        }
-        const total = cost + ownCover * 2 + otherCover;
-        if (!best || total < best.cost) best = { box, cost: total, x: anchor.x + dx, y: anchor.y + dy };
+  // 纸条跟着框一起放大（幅度小一些，才能继续塞进变短的空隙里），位置在版式变化后重排：
+  // 不压可见的框、不压别的纸条、也不盖掉任何一条连线的大半。
+  const noteScale = () => Math.sqrt(growth);
+  function placeNotes() {
+    const scale = noteScale();
+    notesSolvedAt = growth;
+    notesDirty = false;
+    const notePaths = new Map(edges.map((edge) => {
+      const line = edgeLines.get(edge.id);
+      const total = line.getTotalLength();
+      const count = Math.max(12, Math.ceil(total / 12));
+      return [edge.id, Array.from({ length: count + 1 }, (_, index) => line.getPointAtLength((total * index) / count))];
+    }));
+    const pathBounds = new Map(Array.from(notePaths, ([id, points]) => [id, pointsBox(points)]));
+    const visible = nodes.filter((node) => nodeState.get(node.id).shown !== false).map(rectOf);
+    const placedNotes = [];
+    let noteFallbacks = 0;
+    notes.forEach((note, id) => {
+      const width = note.width * scale;
+      const height = note.height * scale;
+      const own = notePaths.get(id);
+      const reach = height + 4 * scale;
+      // 候选位置只落在自己这条连线周围的带子里：先把带子外的框、纸条、连线剔掉，
+      // 每格候选只扫附近而不是全图，排出来的位置与全量扫描逐格一致。
+      const ownBox = pointsBox(own);
+      const band = { x: ownBox.x - width * 1.5, y: ownBox.y - reach * 2 - height / 2, width: ownBox.width + width * 3, height: ownBox.height + reach * 4 + height };
+      const nearNodes = visible.filter((rect) => intersects(band, rect, NOTE_CLEAR * scale));
+      const nearNotes = placedNotes.filter((other) => intersects(band, other, 3 * scale));
+      const nearPaths = Array.from(notePaths).filter(([otherId]) => otherId !== id && intersects(band, pathBounds.get(otherId), 0));
+      // 竖向让开连线，横向让开框列：两列之间的窄缝只有横向挪一点才塞得进纸条。
+      const offsets = [];
+      [0, -reach, reach, -reach * 2, reach * 2].forEach((dy) => {
+        [0, -width / 8, width / 8, -width / 4, width / 4,
+          -width / 2, width / 2, -width, width].forEach((dx) => offsets.push([dx, dy]));
       });
+      let best = null;
+      let leastBad = null;
+      NOTE_T.forEach((t) => {
+        const anchor = own[Math.round(t * (own.length - 1))];
+        offsets.forEach(([dx, dy]) => {
+          const box = { x: anchor.x + dx - width / 2, y: anchor.y + dy - height / 2, width, height };
+          let violation = 0;
+          nearNodes.forEach((rect) => { if (intersects(box, rect, NOTE_CLEAR * scale)) violation += 4 + overlap(box, rect); });
+          if (nearNotes.some((other) => intersects(box, other, 3 * scale))) violation += 3;
+          const cost = Math.abs(t - 0.5) + (Math.abs(dx) / width) * 0.25 + (Math.abs(dy) / reach) * 0.1;
+          if (violation) {
+            if (!leastBad || violation < leastBad.violation) leastBad = { box, cost, violation, x: anchor.x + dx, y: anchor.y + dy };
+            return;
+          }
+          const ownCover = covered(own, box);
+          let otherCover = 0;
+          nearPaths.forEach(([, points]) => { otherCover = Math.max(otherCover, covered(points, box)); });
+          const excess = Math.max(0, ownCover - NOTE_MAX_COVER) + Math.max(0, otherCover - NOTE_MAX_COVER);
+          if (excess) {
+            if (!leastBad || excess * 10 < leastBad.violation) leastBad = { box, cost, violation: excess * 10, x: anchor.x + dx, y: anchor.y + dy };
+            return;
+          }
+          const total = cost + ownCover * 2 + otherCover;
+          if (!best || total < best.cost) best = { box, cost: total, x: anchor.x + dx, y: anchor.y + dy };
+        });
+      });
+      if (!best) noteFallbacks += 1;
+      const spot = best || leastBad;
+      placedNotes.push(spot.box);
+      note.holder.setAttribute('transform', `translate(${spot.x.toFixed(2)} ${spot.y.toFixed(2)}) scale(${scale.toFixed(4)})`);
     });
-    if (!best) noteFallbacks += 1;
-    const spot = best || leastBad;
-    placedNotes.push(spot.box);
-    note.holder.setAttribute('transform', `translate(${spot.x.toFixed(2)} ${spot.y.toFixed(2)})`);
-  });
-  root.dataset.noteFallbacks = String(noteFallbacks);
+    root.dataset.noteFallbacks = String(noteFallbacks);
+  }
 
   function updateURL() {
     const url = new URL(location.href);
@@ -1031,33 +1131,43 @@ function createController(root) {
     const width = mini.width;
     const height = mini.height;
     const margin = 10;
-    const scale = Math.min((width - margin * 2) / allBounds.width, (height - margin * 2) / allBounds.height);
-    const ox = (width - allBounds.width * scale) / 2 - allBounds.x * scale;
-    const oy = (height - allBounds.height * scale) / 2 - allBounds.y * scale;
+    const bounds = layout.boundsOf(nodes);
+    const scale = Math.min((width - margin * 2) / bounds.width, (height - margin * 2) / bounds.height);
+    const ox = (width - bounds.width * scale) / 2 - bounds.x * scale;
+    const oy = (height - bounds.height * scale) / 2 - bounds.y * scale;
     miniProjection = { scale, ox, oy };
     ctx.clearRect(0, 0, width, height);
     overview.forEach((node) => {
+      const rect = rectOf(node);
       ctx.fillStyle = tone[node.model] || tone.shared;
       ctx.globalAlpha = 0.45;
-      ctx.fillRect(ox + node.x * scale, oy + node.y * scale, Math.max(3, node.width * scale), Math.max(2, node.height * scale));
+      ctx.fillRect(ox + rect.x * scale, oy + rect.y * scale, Math.max(3, rect.width * scale), Math.max(2, rect.height * scale));
     });
     nodes.filter((node) => node.level && visibleNodes.has(node.id)).forEach((node) => {
+      const rect = rectOf(node);
       ctx.fillStyle = tone[node.model] || tone.shared;
       ctx.globalAlpha = 0.75;
-      ctx.fillRect(ox + node.x * scale, oy + node.y * scale, Math.max(2, node.width * scale), Math.max(2, node.height * scale));
+      ctx.fillRect(ox + rect.x * scale, oy + rect.y * scale, Math.max(2, rect.width * scale), Math.max(2, rect.height * scale));
     });
     ctx.globalAlpha = 1;
     ctx.strokeStyle = '#2b454f';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(ox + ((view.x - camera.x) / camera.z) * scale, oy + ((view.y - camera.y) / camera.z) * scale, view.width / camera.z * scale, view.height / camera.z * scale);
   }
+  let restScale = 0;
   function render() {
     frame = 0;
     if (destroyed) return;
-    const detail = camera.z >= DETAIL_SCALE ? 'detail' : camera.z >= TOPIC_SCALE ? 'topics' : 'overview';
+    growth = growthAt(camera.z);
+    layout.apply(growth);
+    commitGrowth();
+    const effective = camera.z * growth;
+    const detail = effective >= DETAIL_SCALE ? 'detail' : effective >= TOPIC_SCALE ? 'topics' : 'overview';
     const view = viewRect();
     const atRest = camera.x === goal.x && camera.y === goal.y && camera.z === goal.z;
-    if (!atRest || (pointers.size > 0 && (gesture?.moved || gesture?.kind === 'pinch'))) showGhost();
+    // 缩放时版式本身在变：真画布直接上屏，框与文字按当前比例逐帧重画；只有平移才交给影子画布。
+    if (Math.abs(camera.z - restScale) > 1e-6) { restScale = camera.z; showLive(); }
+    else if (!atRest || (pointers.size > 0 && (gesture?.moved || gesture?.kind === 'pinch'))) showGhost();
     else scheduleLive();
     // The selected comparison keeps its two branch identities at every scale;
     // leaf rendering still waits until the camera reaches the summary level.
@@ -1071,6 +1181,7 @@ function createController(root) {
     root.dataset.cameraX = camera.x.toFixed(4);
     root.dataset.cameraY = camera.y.toFixed(4);
     root.dataset.cameraScale = scaleText;
+    root.dataset.growth = growth.toFixed(4);
     root.dataset.minScale = overviewScale(view).toFixed(6);
     canvas.style.transform = `translate(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px) scale(${scaleText})`;
     canvas.style.transformOrigin = '0 0';
@@ -1085,8 +1196,9 @@ function createController(root) {
       const isRelated = related.has(node.id);
       const inContext = contextNodes.has(node.id);
       const dimmed = Boolean(selected) && !isRelated && !inContext;
-      const onScreen = node.x * camera.z + camera.x < view.x + view.width && (node.x + node.width) * camera.z + camera.x > view.x
-        && node.y * camera.z + camera.y < view.y + view.height && (node.y + node.height) * camera.z + camera.y > view.y;
+      const rect = rectOf(node);
+      const onScreen = rect.x * camera.z + camera.x < view.x + view.width && (rect.x + rect.width) * camera.z + camera.x > view.x
+        && rect.y * camera.z + camera.y < view.y + view.height && (rect.y + rect.height) * camera.z + camera.y > view.y;
       const tab = shown && onScreen ? 0 : -1;
       const state = nodeState.get(node.id);
       if (state.shown !== shown) {
@@ -1104,7 +1216,7 @@ function createController(root) {
       if (state.dimmed !== dimmed) { state.dimmed = dimmed; element.dataset.dimmed = String(dimmed); }
       if (state.tab !== tab) { state.tab = tab; element.tabIndex = tab; }
       // 藏起来的纸片不升档：它在 display:none 里换档没有过渡，等它摊开时字会直接蹦出来。
-      const tier = shown ? tierFor(node, camera.z) : 1;
+      const tier = shown ? tierFor(node, effective) : 1;
       if (state.tier !== tier) { state.tier = tier; applyTier(node, tier, fits.get(node.id)[tier].sizes); }
       if (tier === 3) blooming.add(node.id);
       if (shown) visibleNodes.add(node.id);
@@ -1135,13 +1247,16 @@ function createController(root) {
       const note = notes.get(edge.id);
       if (note) {
         // 注解跟随两端里先开花的那一框；它自己也要读得清才显形。
-        const legible = NOTE_PX * Math.min(1, camera.z) >= (state.note ? READABLE_EXIT_PX : READABLE_PX);
+        const legible = NOTE_PX * noteScale() * camera.z >= (state.note ? READABLE_EXIT_PX : READABLE_PX);
         const open = shown && legible && (blooming.has(edge.source) || blooming.has(edge.target));
         if (state.note !== open) { state.note = open; note.holder.dataset.note = String(open); }
         if (note.dimmed !== dimmed) { note.dimmed = dimmed; note.holder.dataset.dimmed = String(dimmed); }
       }
     });
-    const readoutText = `${Math.round(camera.z * 100)}%`;
+    const shownKey = Array.from(visibleNodes).sort().join(' ');
+    if (shownKey !== visibleKey) { visibleKey = shownKey; notesDirty = true; }
+    if (notesDirty && atRest) placeNotes();
+    const readoutText = `${Math.round(effective * 100)}%`;
     if (readout && appliedReadout !== readoutText) { appliedReadout = readoutText; readout.textContent = readoutText; }
     const levelText = detail === 'overview' ? '结构全景' : detail === 'topics' ? '讲义摘要' : '主题细节';
     if (levelLabel && appliedLevel !== levelText) { appliedLevel = levelText; levelLabel.textContent = levelText; }
@@ -1188,7 +1303,7 @@ function createController(root) {
       if (action === 'all') showAll();
       if (action === 'in') zoomAt(1.25, viewCentre(), true);
       if (action === 'out') zoomAt(1 / 1.25, viewCentre(), true);
-      if (action === 'reset') zoomAt(1 / goal.z, viewCentre(), true);
+      if (action === 'reset') zoomAt(scaleForEffective(1) / goal.z, viewCentre(), true);
       if (action === 'close') clearSelection(true);
       if (action === 'back' && history.length) restoreSnapshot(history.pop());
       if (action === 'fit-selection') {
@@ -1228,7 +1343,7 @@ function createController(root) {
   function startPinch() {
     const [a, b] = Array.from(pointers.values());
     const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    gesture = { kind: 'pinch', distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), world: toWorld(midpoint), z: camera.z, moved: true };
+    gesture = { kind: 'pinch', distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), anchor: captureAnchor(midpoint, camera), z: camera.z, moved: true };
     pointers.forEach((_, id) => { try { viewport.setPointerCapture(id); } catch { /* Pointer can already be released. */ } });
     suppressClickUntil = performance.now() + 300;
   }
@@ -1257,7 +1372,7 @@ function createController(root) {
       const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const z = clamp(gesture.z * Math.hypot(b.x - a.x, b.y - a.y) / gesture.distance, overviewScale(), MAX_SCALE);
       fitIntent = null;
-      setCamera({ x: midpoint.x - gesture.world.x * z, y: midpoint.y - gesture.world.y * z, z });
+      setCamera(cameraForAnchor(gesture.anchor, z, midpoint));
       root.dataset.dragging = 'true';
       viewport.dataset.dragging = 'true';
       event.preventDefault();
@@ -1403,6 +1518,13 @@ function createController(root) {
     restoreSnapshot(stored.state, false);
   } else updateInspector();
   nodes.forEach((node) => measureNode(node, 1));
+  // 入场按从上到下的顺序错开：同一批纸片依次浮上来。
+  [...nodes].sort((a, b) => a.y - b.y || a.x - b.x).forEach((node, index) => {
+    elements.get(node.id).style.setProperty('--rt-order', String(index));
+  });
+  edges.forEach((edge, index) => edgeElements.get(edge.id).style.setProperty('--rt-order', String(index % 12)));
+  root.dataset.rtIntro = 'true';
+  introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 1800);
   root.dataset.rtReady = 'true';
   render();
   ghost = buildGhost();
@@ -1442,6 +1564,8 @@ function createController(root) {
     if (ghost) { ghost.root.remove(); ghost = null; }
     canvas.style.clipPath = '';
     clearTimeout(persistTimer);
+    clearTimeout(introTimer);
+    delete root.dataset.rtIntro;
     resizeObserver.disconnect();
     abort.abort();
     controllers.delete(root);
