@@ -74,7 +74,7 @@
 .rt-node-title { color: #2e3831; font-weight: 600; line-height: 1.38; }
 .rt-node-order { margin-right: .34em; font-family: var(--font-mono); font-size: .56em; font-weight: 400; color: var(--node-accent); vertical-align: .1em; }
 .rt-node-summary { line-height: 1.6; color: #697267; }
-.rt-node-links { font-family: var(--font-ui); line-height: 1.5; color: #57503f; }
+.rt-node-links { font-family: var(--font-ui); line-height: 1.5; color: #6f6757; }
 .rt-node-link { display: block; padding-left: .55em; border-left: .16em solid #b9a57e; }
 .rt-node-link + .rt-node-link { margin-top: .34em; }
 .rt-node-link[data-side="wan"] { border-left-color: #3c7d92; }
@@ -232,7 +232,9 @@
 /* 纸条按世界尺寸排布，随缩放一起变大；不缩回去，放大后画面才不空。 */
 .rt-edge-tag { pointer-events: auto; cursor: pointer; }
 .rt-edge-note[data-note="false"] .rt-edge-tag { opacity: 0; }
-.rt-edge-tag rect { fill: #fbf8ee; stroke: #d8cfb8; stroke-width: 1; }
+.rt-edge-tag rect { fill: #fdf6e6; stroke: #d9bf8e; stroke-width: 1; }
+.rt-edge-note[data-side="wan"] .rt-edge-tag rect { fill: #eff6f7; stroke: #a5c6d1; }
+.rt-edge-note[data-side="h3"] .rt-edge-tag rect { fill: #f6f2f9; stroke: #c6b5d4; }
 .rt-edge-tag text { font-family: var(--font-ui); font-size: 13px; fill: #5f5136; text-anchor: middle; dominant-baseline: central; }
 .rt-edge-note[data-side="wan"] text { fill: #2c5b6c; }
 .rt-edge-note[data-side="h3"] text { fill: #5d4874; }
@@ -243,28 +245,28 @@
   background-color: #fffefa;
   background-image: var(--rt-grain), linear-gradient(180deg, #ffffff 0%, #fdfbf4 54%, #f7f3e7 100%);
   background-size: 240px 240px, 100% 100%;
-  border-color: #b3c9c2;
+  border-color: #a6c0b8;
   color: #2a2620;
   box-shadow: var(--rt-sheet), inset 0 1px 0 #ffffff, inset 0 -1px 0 #2a26200f, inset 3px 0 0 color-mix(in srgb, var(--node-accent) 50%, transparent);
 }
-.rt-node[data-model="h3"] { border-color: #c6b8d0; box-shadow: var(--rt-sheet), inset 0 1px 0 #ffffff, inset 0 -1px 0 #2a26200f, inset -3px 0 0 color-mix(in srgb, var(--node-accent) 50%, transparent); }
+.rt-node[data-model="h3"] { border-color: #b9a8c6; box-shadow: var(--rt-sheet), inset 0 1px 0 #ffffff, inset 0 -1px 0 #2a26200f, inset -3px 0 0 color-mix(in srgb, var(--node-accent) 50%, transparent); }
 .rt-node[data-kind="shared"] {
   background-color: #fdf6e7;
   background-image: var(--rt-grain), linear-gradient(180deg, #fffdf6 0%, #fbf1dc 100%);
-  border-color: #d2b98c;
+  border-color: #c9ab76;
   box-shadow: var(--rt-sheet), inset 0 1px 0 #ffffff, inset 0 -1px 0 #b08a4a24, inset 0 -3px 0 color-mix(in srgb, var(--node-accent) 42%, transparent);
 }
 .rt-node[data-kind="model"] {
   background-color: #e8f0ea;
   background-image: var(--rt-grain), linear-gradient(180deg, #f3f8f4 0%, #e3ece6 100%);
   background-size: 240px 240px, 100% 100%;
-  border-color: #8fa99e;
+  border-color: #86a397;
   box-shadow: 0 1px 0 #ffffffd9, 0 4px 0 #7d9a8e59, 0 18px 32px -18px #263b3047, inset 0 1px 0 #ffffff;
 }
 .rt-node[data-kind="model"][data-model="h3"] {
   background-color: #eeebf2;
   background-image: var(--rt-grain), linear-gradient(180deg, #f6f3f9 0%, #e8e2ef 100%);
-  border-color: #a998ba;
+  border-color: #a08fb3;
   box-shadow: 0 1px 0 #ffffffd9, 0 4px 0 #9a86ad59, 0 18px 32px -18px #3a2f4a47, inset 0 1px 0 #ffffff;
 }
 .rt-node[data-kind][data-model]:hover { border-color: var(--node-accent); box-shadow: var(--rt-sheet-hi), inset 0 1px 0 #ffffff, inset 0 -1px 0 #2a26200f, inset 3px 0 0 color-mix(in srgb, var(--node-accent) 70%, transparent); z-index: 2; }
@@ -278,8 +280,8 @@
 .rt-node[data-kind="shared"][data-model][data-selected="true"] { box-shadow: var(--rt-sheet-hi), inset 0 1px 0 #ffffff, inset 0 -1px 0 #b08a4a24, inset 0 -3px 0 color-mix(in srgb, var(--node-accent) 62%, transparent); }
 
 /* 节点内的字：标题与摘要用衬线，链接阐释用无衬线 */
-.rt-node-title { font-family: var(--rt-display); letter-spacing: .01em; color: #24211b; text-shadow: 0 1px 0 #ffffffcc; }
-.rt-node-summary { font-family: var(--rt-display); color: #5b5447; }
+.rt-node-title { font-family: var(--rt-display); letter-spacing: .01em; color: #1f1c16; text-shadow: 0 1px 0 #ffffffcc; }
+.rt-node-summary { font-family: var(--rt-display); color: #645c4d; }
 .rt-node-port { background-color: #fffefa; box-shadow: 0 0 0 2px #ffffffcc; }
 .rt-empty { color: #6b6452; }
 
