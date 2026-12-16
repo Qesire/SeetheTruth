@@ -3,7 +3,7 @@
 .atlas-page .masthead { border-bottom: 1px solid #d9d3c6; background: #faf8f0; }
 .atlas-page .masthead nav a { font: 12px/1.8 var(--font-ui); text-decoration: none; }
 .is-atlas .page { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
-.rt { --rt-scale: .55; --rt-wan: #2d6580; --rt-h3: #79648e; --rt-shared: #9c7132; --rt-line: #d9d3c6; position: relative; font-family: var(--font-ui); color: #292c2b; }
+.rt { --rt-wan: #2d6580; --rt-h3: #79648e; --rt-shared: #9c7132; --rt-line: #d9d3c6; position: relative; font-family: var(--font-ui); color: #292c2b; }
 .rt *, .rt *::before, .rt *::after { box-sizing: border-box; }
 .rt button, .rt input { font: inherit; }
 .rt button { cursor: pointer; }
@@ -40,7 +40,11 @@
 .rt[data-detail="topics"] .rt-canvas-labels, .rt[data-detail="detail"] .rt-canvas-labels, .rt[data-selected]:not([data-selected=""]) .rt-canvas-labels { display: none; opacity: 0; }
 .rt-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -4px; overscroll-behavior: contain; }
 .rt-viewport[data-dragging="true"], .rt-viewport.is-dragging { cursor: grabbing; }
-.rt-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 2470px; height: 1580px; will-change: transform; }
+/* 画布不常驻合成层：手势里由影子画布接手，停稳后按最终比例重画，文字保持清晰。 */
+.rt-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 2470px; height: 1580px; }
+/* 影子画布：真画布的克隆，按较低比例钉住栅格，缩放手势里只做合成变换。 */
+[data-rt-ghost] { pointer-events: none; will-change: transform; }
+[data-rt-ghost], [data-rt-ghost] *, [data-rt-ghost] *::before, [data-rt-ghost] *::after { transition: none !important; animation: none !important; }
 .rt-edges { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .rt-edges path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .rt-edges [data-type="structure"] { stroke: #70978b; stroke-width: 2.3; opacity: .46; }
@@ -64,13 +68,9 @@
 .rt-node[data-dimmed="true"] { opacity: .32; }
 /* 框内三档：标题 → 标题+摘要 → 再加链接阐释。各段字号由脚本按"刚好放满内框"量出，
    档位按"该档最小字号在屏幕上 ≥ 12px"逐框推进，所以放大只增不减。 */
-.rt-node-title, .rt-node-summary, .rt-node-links {
-  display: block; flex: 0 0 auto; min-height: 0; margin: 0; overflow: hidden;
-  transition-property: font-size, margin-top, opacity, filter, transform, display;
-  transition-duration: .32s, .32s, .26s, .34s, .34s, .34s;
-  transition-timing-function: cubic-bezier(.2, .7, .2, 1), cubic-bezier(.2, .7, .2, 1), ease, cubic-bezier(.2, .7, .2, 1), cubic-bezier(.2, .7, .2, 1), ease;
-  transition-behavior: allow-discrete;
-}
+/* 画布内不做过渡：放大时几十张纸片同时升档，每张的过渡都要提层并重栅格化，
+   一次缩放手势里就是几十帧上百毫秒的卡顿。字号与显隐一步到位，画面始终跟手。 */
+.rt-node-title, .rt-node-summary, .rt-node-links { display: block; flex: 0 0 auto; min-height: 0; margin: 0; overflow: hidden; }
 .rt-node-title { color: #2e3831; font-weight: 600; line-height: 1.38; }
 .rt-node-order { margin-right: .34em; font-family: var(--font-mono); font-size: .56em; font-weight: 400; color: var(--node-accent); vertical-align: .1em; }
 .rt-node-summary { line-height: 1.6; color: #697267; }
@@ -79,10 +79,7 @@
 .rt-node-link + .rt-node-link { margin-top: .34em; }
 .rt-node-link[data-side="wan"] { border-left-color: #3c7d92; }
 .rt-node-link[data-side="h3"] { border-left-color: #8a6fa6; }
-.rt-node[data-tier="1"] .rt-node-summary, .rt-node[data-tier="1"] .rt-node-links, .rt-node[data-tier="2"] .rt-node-links {
-  display: none; opacity: 0; filter: blur(9px); transform: translateY(8px);
-}
-@starting-style { .rt-node-summary, .rt-node-links { opacity: 0; filter: blur(9px); transform: translateY(8px); } }
+.rt-node[data-tier="1"] .rt-node-summary, .rt-node[data-tier="1"] .rt-node-links, .rt-node[data-tier="2"] .rt-node-links { display: none; }
 .rt-node-port { position: absolute; left: -4px; top: calc(50% - 3px); width: 6px; height: 6px; border: 1px solid var(--node-accent); background: #fffefa; border-radius: 50%; opacity: .65; }
 .rt-node[data-model="h3"] .rt-node-port { left: auto; right: -4px; }
 .rt-node[data-kind="shared"] .rt-node-port { display: none; }
@@ -231,10 +228,10 @@
 
 /* 框外的连线注解：一张小纸条，只在两端之一进入第三档且自身可读时绽放。
    字号按世界单位定死，纸条随缩放整体缩放，位置在初始化时排好后不再移动。 */
-.rt-edge-note { transition: opacity .2s ease; }
 .rt-edge-note[data-dimmed="true"] { opacity: .12; }
-.rt-edge-tag { transform-box: fill-box; transform-origin: center; transform: scale(clamp(.46, calc(1 / var(--rt-scale)), 1)); transition: opacity .3s ease, filter .36s cubic-bezier(.2, .7, .2, 1); pointer-events: auto; cursor: pointer; }
-.rt-edge-note[data-note="false"] .rt-edge-tag { opacity: 0; filter: blur(7px); }
+/* 纸条按世界尺寸排布，随缩放一起变大；不缩回去，放大后画面才不空。 */
+.rt-edge-tag { pointer-events: auto; cursor: pointer; }
+.rt-edge-note[data-note="false"] .rt-edge-tag { opacity: 0; }
 .rt-edge-tag rect { fill: #fbf8ee; stroke: #d8cfb8; stroke-width: 1; }
 .rt-edge-tag text { font-family: var(--font-ui); font-size: 13px; fill: #5f5136; text-anchor: middle; dominant-baseline: central; }
 .rt-edge-note[data-side="wan"] text { fill: #2c5b6c; }
@@ -320,19 +317,14 @@
 .rt-reading-index { border-top-color: #d3cab4; }
 .rt-reading-columns h2 { font-family: var(--rt-display); font-weight: 600; font-size: 16px; }
 .rt-reading-columns h3 { color: #7b735e; letter-spacing: .04em; }
-/* 出入场：纸片带着模糊浮上来，退场先虚化再收走 */
-.rt-node, .rt-edge, .rt-inspector {
-  transition-property: opacity, filter, transform, border-color, box-shadow, display;
-  transition-duration: .26s, .34s, .34s, .2s, .2s, .34s;
-  transition-timing-function: ease, cubic-bezier(.2, .7, .2, 1), cubic-bezier(.2, .7, .2, 1), ease, ease, ease;
+/* 画布里的纸片与连线直接显隐；只有画布外的详情抽屉保留出入场过渡。 */
+.rt-inspector {
+  transition-property: opacity, filter, transform, display;
+  transition-duration: .26s, .34s, .34s, .34s;
+  transition-timing-function: ease, cubic-bezier(.2, .7, .2, 1), cubic-bezier(.2, .7, .2, 1), ease;
   transition-behavior: allow-discrete;
 }
-.rt-node[data-shown="false"], .rt-edges [data-shown="false"] { display: none; opacity: 0; pointer-events: none; }
-.rt-node[data-shown="false"] { filter: blur(11px); transform: translateY(10px) scale(.972); }
-.rt-node[data-shown="true"] { animation: rt-node-in .46s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: var(--rt-delay, 0s); }
-.rt-edge[data-shown="true"] { animation: rt-edge-in .5s ease backwards; animation-delay: .12s; }
-@keyframes rt-node-in { from { opacity: 0; filter: blur(11px); transform: translateY(10px) scale(.972); } }
-@keyframes rt-edge-in { from { opacity: 0; } }
+.rt-node[data-shown="false"], .rt-edges [data-shown="false"] { display: none; pointer-events: none; }
 
 /* 详情抽屉：整页附纸滑进来，换内容时文字重新浮起 */
 .rt-inspector[data-open="false"] { display: none; opacity: 0; filter: blur(14px); transform: translateX(28px); pointer-events: none; }

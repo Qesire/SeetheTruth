@@ -174,7 +174,117 @@ function createController(root) {
   const focusButtons = Array.from(root.querySelectorAll('[data-rt-focus]'));
   let appliedDetail = '';
   let appliedExpanded = '';
-  let appliedScale = '';
+  // 手势里只动一张"影子"画布：它是真画布的克隆，按 min(相机缩放, GHOST_CAP) 栅格化并钉住比例，
+  // 缩放时合成器只做变换，不必逐帧重画。真画布在手势中用 clip-path 收起来（焦点与无障碍树都还在），
+  // 相机停稳后再露出来，按最终比例重画一遍，文字就是清晰的。
+  const GHOST_CAP = 2;
+  const GHOST_REST_MS = 140;
+  const GHOST_TUNE_MS = 900;
+  const GHOST_BLOCKS = ['title', 'summary', 'links'];
+  let ghost = null;
+  let ghostActive = false;
+  let ghostTimer = 0;
+  let ghostTuneTimer = 0;
+  function ghostTransform(scale) {
+    return `translate(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px) scale(${scale.toFixed(6)})`;
+  }
+  function buildGhost() {
+    const clone = canvas.cloneNode(true);
+    clone.removeAttribute('data-rt-canvas');
+    clone.setAttribute('data-rt-ghost', '');
+    clone.setAttribute('aria-hidden', 'true');
+    clone.inert = true;
+    const cloneSvg = clone.querySelector('svg');
+    if (cloneSvg) {
+      cloneSvg.removeAttribute('data-rt-edges');
+      const marker = cloneSvg.querySelector('marker');
+      if (marker) {
+        const id = `${marker.id}-ghost`;
+        marker.id = id;
+        cloneSvg.querySelectorAll('[marker-end]').forEach((element) => element.setAttribute('marker-end', `url(#${id})`));
+      }
+    }
+    const raster = Math.min(camera.z, GHOST_CAP);
+    clone.style.transform = ghostTransform(raster);
+    clone.style.opacity = '0.01';
+    viewport.insertBefore(clone, canvas);
+    const twinNodes = Array.from(clone.querySelectorAll('.rt-node'));
+    const twinEdges = Array.from(clone.querySelectorAll('.rt-edge'));
+    return {
+      root: clone,
+      raster,
+      // 新图层先按低比例栅格化，两帧后再套上相机变换；这期间不跟相机走。
+      rastering: true,
+      nodes: new Map(twinNodes.map((element) => [element.dataset.nodeId, element])),
+      blocks: new Map(twinNodes.map((element) => [element.dataset.nodeId,
+        Object.fromEntries(GHOST_BLOCKS.map((key) => [key, element.querySelector(`[data-block="${key}"]`)]))])),
+      edges: new Map(twinEdges.map((group) => [group.dataset.edgeId, group])),
+      lines: new Map(twinEdges.map((group) => [group.dataset.edgeId, group.querySelector('.rt-edge-line')])),
+      notes: new Map(Array.from(clone.querySelectorAll('.rt-edge-note'), (holder) => [holder.dataset.edgeId, holder])),
+    };
+  }
+  function settleGhostRaster() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (destroyed || !ghost) return;
+      ghost.rastering = false;
+      ghost.root.style.transform = canvas.style.transform;
+    }));
+  }
+  // 真画布上的每一次属性写入都同步到影子画布：手势里升档、展开、注解开合，影子都要跟着变。
+  function mirrorGhost(records) {
+    if (!ghost) return;
+    records.forEach(({ target, attributeName }) => {
+      if (target === canvas || !attributeName) return;
+      let twin = null;
+      if (target.matches('.rt-node')) twin = ghost.nodes.get(target.dataset.nodeId);
+      else if (target.matches('[data-block]')) twin = ghost.blocks.get(target.closest('.rt-node')?.dataset.nodeId)?.[target.dataset.block];
+      else if (target.matches('.rt-edge')) twin = ghost.edges.get(target.dataset.edgeId);
+      else if (target.matches('.rt-edge-line')) twin = ghost.lines.get(target.closest('.rt-edge')?.dataset.edgeId);
+      else if (target.matches('.rt-edge-note')) twin = ghost.notes.get(target.dataset.edgeId);
+      if (!twin) return;
+      const value = target.getAttribute(attributeName);
+      if (value === null) twin.removeAttribute(attributeName); else twin.setAttribute(attributeName, value);
+    });
+  }
+  const ghostObserver = new MutationObserver(mirrorGhost);
+  function showGhost() {
+    if (ghostTimer) { clearTimeout(ghostTimer); ghostTimer = 0; }
+    if (ghostTuneTimer) { clearTimeout(ghostTuneTimer); ghostTuneTimer = 0; }
+    if (!ghost || ghostActive) return;
+    ghostActive = true;
+    ghost.rastering = false;
+    ghost.root.style.opacity = '1';
+    canvas.style.clipPath = 'inset(100%)';
+  }
+  function showLive() {
+    if (ghostTimer) { clearTimeout(ghostTimer); ghostTimer = 0; }
+    if (!ghostActive) return;
+    ghostActive = false;
+    ghost.root.style.opacity = '0.01';
+    canvas.style.clipPath = '';
+    // 真画布先按最终比例重画；影子随后换一张比例合适的，下一次手势不必重新栅格。
+    if (ghostTuneTimer) clearTimeout(ghostTuneTimer);
+    ghostTuneTimer = setTimeout(() => {
+      ghostTuneTimer = 0;
+      if (destroyed || !ghost || ghostActive || ghost.rastering) return;
+      const ideal = Math.min(camera.z, GHOST_CAP);
+      if (Math.abs(Math.log(ideal / ghost.raster)) < Math.log(1.5)) return;
+      // 先把新影子插进去再撤旧的：换层期间手势随时可能开始，旧影子得先留着。
+      const next = buildGhost();
+      ghost.root.remove();
+      ghost = next;
+      settleGhostRaster();
+    }, GHOST_TUNE_MS);
+  }
+  function scheduleLive() {
+    if (!ghostActive || ghostTimer) return;
+    ghostTimer = setTimeout(() => {
+      ghostTimer = 0;
+      if (destroyed || !ghostActive) return;
+      if (pointers.size || camera.x !== goal.x || camera.y !== goal.y || camera.z !== goal.z) { scheduleLive(); return; }
+      showLive();
+    }, GHOST_REST_MS);
+  }
   let appliedReadout = '';
   let appliedLevel = '';
   let appliedCrumb = '';
@@ -443,6 +553,7 @@ function createController(root) {
   });
 
   // 框内三档的字号只在初始化时量一次：每档把内框交给各段，二分出"刚好放满"的最大字号。
+  // 字号与显隐一步到位：画布内不做过渡，缩放手势里几十张纸片同时升档才不会掉帧。
   function applyBlocks(element, nodeBlocks, tier, sizes) {
     element.dataset.tier = String(tier);
     Object.keys(nodeBlocks).forEach((key) => {
@@ -458,10 +569,42 @@ function createController(root) {
   // 每档把内框交给各段，二分出"刚好放满"的最大字号。第一档首屏就要用，同步量完；
   // 后两档放到空闲时间补量。
   let stage = null;
+  // 量字号很贵：每档都要在离屏舞台上反复强制重排。结果只取决于框的尺寸与文字，
+  // 和相机、视口都无关，所以存一份到 localStorage，下次打开直接命中。
+  // 改了框的内边距、字体或字号网格，就必须把版本号 rt-fits-1 一起改掉。
+  const fitsStore = (() => {
+    const text = nodes.map((node) => `${node.id}|${node.width}x${node.height}|${elements.get(node.id).textContent}`).join('|');
+    let hash = 0;
+    for (let index = 0; index < text.length; index += 1) hash = (Math.imul(hash, 31) + text.charCodeAt(index)) | 0;
+    const key = `rt-fits-1:${hash}`;
+    let stored = null;
+    try { stored = JSON.parse(window.localStorage.getItem(key) || 'null'); } catch { stored = null; }
+    if (!stored || typeof stored !== 'object') stored = null;
+    return {
+      get: (id) => (stored ? stored[id] : null),
+      save: (records) => {
+        stored = Object.fromEntries(records);
+        try { window.localStorage.setItem(key, JSON.stringify(stored)); } catch { /* Storage may be disabled. */ }
+      },
+    };
+  })();
   function measureNode(node, upTo) {
     const record = fits.get(node.id) || {};
     const measured = Object.keys(record).length;
     if (measured >= upTo) return;
+    const cached = fitsStore.get(node.id);
+    if (cached) {
+      for (let tier = measured + 1; tier <= upTo; tier += 1) {
+        const entry = cached[tier];
+        if (!entry || !entry.sizes || !Number.isFinite(entry.min)) break;
+        record[tier] = entry;
+      }
+      if (Object.keys(record).length >= upTo) {
+        fits.set(node.id, record);
+        if (!measured) applyTier(node, 1, record[1].sizes);
+        return;
+      }
+    }
     const element = elements.get(node.id);
     const style = getComputedStyle(element);
     const boxWidth = parseFloat(element.style.width);
@@ -567,6 +710,17 @@ function createController(root) {
     const count = Math.max(12, Math.ceil(total / 12));
     return [edge.id, Array.from({ length: count + 1 }, (_, index) => line.getPointAtLength((total * index) / count))];
   }));
+  const pointsBox = (points) => {
+    let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+    points.forEach((point) => {
+      if (point.x < x0) x0 = point.x;
+      if (point.y < y0) y0 = point.y;
+      if (point.x > x1) x1 = point.x;
+      if (point.y > y1) y1 = point.y;
+    });
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  };
+  const pathBounds = new Map(Array.from(notePaths, ([id, points]) => [id, pointsBox(points)]));
   const placedNotes = [];
   let noteFallbacks = 0;
   notes.forEach((note, id) => {
@@ -585,6 +739,13 @@ function createController(root) {
 
     const own = notePaths.get(id);
     const reach = note.height + 4;
+    // 候选位置只落在自己这条连线周围的带子里：先把带子外的框、纸条、连线剔掉，
+    // 每格候选只扫附近而不是全图，排出来的位置与全量扫描逐格一致。
+    const ownBox = pointsBox(own);
+    const band = { x: ownBox.x - note.width * 1.5, y: ownBox.y - reach * 2 - note.height / 2, width: ownBox.width + note.width * 3, height: ownBox.height + reach * 4 + note.height };
+    const nearNodes = nodes.filter((node) => intersects(band, node, NOTE_CLEAR));
+    const nearNotes = placedNotes.filter((other) => intersects(band, other, 3));
+    const nearPaths = Array.from(notePaths).filter(([otherId]) => otherId !== id && intersects(band, pathBounds.get(otherId), 0));
     // 竖向让开连线，横向让开框列：两列之间的窄缝只有横向挪一点才塞得进纸条。
     const offsets = [];
     [0, -reach, reach, -reach * 2, reach * 2].forEach((dy) => {
@@ -598,8 +759,8 @@ function createController(root) {
       offsets.forEach(([dx, dy]) => {
         const box = { x: anchor.x + dx - note.width / 2, y: anchor.y + dy - note.height / 2, width: note.width, height: note.height };
         let violation = 0;
-        nodes.forEach((node) => { if (intersects(box, node, NOTE_CLEAR)) violation += 4 + overlap(box, node); });
-        if (placedNotes.some((other) => intersects(box, other, 3))) violation += 3;
+        nearNodes.forEach((node) => { if (intersects(box, node, NOTE_CLEAR)) violation += 4 + overlap(box, node); });
+        if (nearNotes.some((other) => intersects(box, other, 3))) violation += 3;
         const cost = Math.abs(t - 0.5) + (Math.abs(dx) / note.width) * 0.25 + (Math.abs(dy) / reach) * 0.1;
         if (violation) {
           if (!leastBad || violation < leastBad.violation) leastBad = { box, cost, violation, x: anchor.x + dx, y: anchor.y + dy };
@@ -607,7 +768,7 @@ function createController(root) {
         }
         const ownCover = covered(own, box);
         let otherCover = 0;
-        notePaths.forEach((points, otherId) => { if (otherId !== id) otherCover = Math.max(otherCover, covered(points, box)); });
+        nearPaths.forEach(([, points]) => { otherCover = Math.max(otherCover, covered(points, box)); });
         const excess = Math.max(0, ownCover - NOTE_MAX_COVER) + Math.max(0, otherCover - NOTE_MAX_COVER);
         if (excess) {
           if (!leastBad || excess * 10 < leastBad.violation) leastBad = { box, cost, violation: excess * 10, x: anchor.x + dx, y: anchor.y + dy };
@@ -895,6 +1056,9 @@ function createController(root) {
     if (destroyed) return;
     const detail = camera.z >= DETAIL_SCALE ? 'detail' : camera.z >= TOPIC_SCALE ? 'topics' : 'overview';
     const view = viewRect();
+    const atRest = camera.x === goal.x && camera.y === goal.y && camera.z === goal.z;
+    if (!atRest || (pointers.size > 0 && (gesture?.moved || gesture?.kind === 'pinch'))) showGhost();
+    else scheduleLive();
     // The selected comparison keeps its two branch identities at every scale;
     // leaf rendering still waits until the camera reaches the summary level.
     const expanded = expandedStages();
@@ -908,14 +1072,12 @@ function createController(root) {
     root.dataset.cameraY = camera.y.toFixed(4);
     root.dataset.cameraScale = scaleText;
     root.dataset.minScale = overviewScale(view).toFixed(6);
-    // 缩放比例只作用于画布内的连线注解纸条，写在画布上可把样式重算限制在这一棵子树。
-    if (appliedScale !== scaleText) { appliedScale = scaleText; canvas.style.setProperty('--rt-scale', scaleText); }
     canvas.style.transform = `translate(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px) scale(${scaleText})`;
     canvas.style.transformOrigin = '0 0';
+    if (ghost && !ghost.rastering) ghost.root.style.transform = canvas.style.transform;
     visibleNodes.clear();
     const onScreenNodes = new Set();
     const blooming = new Set();
-    let reveal = 0;
     nodes.forEach((node) => {
       const element = elements.get(node.id);
       const shown = !node.level || detail !== 'overview' && (expanded.has(stageFor(node)) || selectionKind === 'node' && selected === node.id);
@@ -930,8 +1092,6 @@ function createController(root) {
       if (state.shown !== shown) {
         state.shown = shown;
         element.dataset.shown = String(shown);
-        // 同一帧里新出现的纸片依次错开，展开时像一页页摊开。
-        if (shown) element.style.setProperty('--rt-delay', `${Math.min(reveal++, 15) * 24}ms`);
       }
       if (state.selected !== isSelected) {
         state.selected = isSelected;
@@ -1003,7 +1163,6 @@ function createController(root) {
     }
     // 小地图在运动中每三帧重画一次，静止后必定补画，拖动时不再抢主画面的帧。
     const cameraKey = `${camera.x.toFixed(1)}|${camera.y.toFixed(1)}|${scaleText}`;
-    const atRest = camera.x === goal.x && camera.y === goal.y && camera.z === goal.z;
     miniFrame += 1;
     if (atRest || cameraKey === lastCameraKey || miniFrame % 3 === 0) { lastCameraKey = cameraKey; drawMini(view); }
     clearTimeout(persistTimer);
@@ -1079,6 +1238,7 @@ function createController(root) {
     if (pointers.size >= 2) return;
     if (!pointers.size) suppressClickUntil = 0;
     cancelAnimation();
+    showLive();
     const point = pointerPosition(event);
     pointers.set(event.pointerId, point);
     if (pointers.size === 1) gesture = {
@@ -1245,8 +1405,12 @@ function createController(root) {
   nodes.forEach((node) => measureNode(node, 1));
   root.dataset.rtReady = 'true';
   render();
+  ghost = buildGhost();
+  ghostObserver.observe(canvas, { attributes: true, subtree: true });
+  settleGhostRaster();
   // 后两档放到空闲时间补量：首屏只等第一档，手势进行中让路，量完再重排一次。
-  const idleQueue = nodes.slice();
+  // 每档单独排一次空闲任务：一次量两档会攒成几十毫秒的长任务，手势插进来就是一帧卡顿。
+  const idleQueue = nodes.flatMap((node) => [2, 3].map((tier) => ({ node, tier })));
   let idleHandle = 0;
   function scheduleIdle(callback) {
     idleHandle = window.requestIdleCallback ? window.requestIdleCallback(callback, { timeout: 120 }) : window.setTimeout(callback, 32);
@@ -1255,9 +1419,10 @@ function createController(root) {
     idleHandle = 0;
     if (destroyed) return;
     if (animation || root.dataset.dragging === 'true') { scheduleIdle(pump); return; }
-    const node = idleQueue.shift();
-    if (node) measureNode(node, 3);
+    const job = idleQueue.shift();
+    if (job) measureNode(job.node, job.tier);
     if (idleQueue.length) { scheduleIdle(pump); return; }
+    fitsStore.save(fits);
     root.dataset.rtFits = 'true';
     requestRender();
   }
@@ -1271,6 +1436,11 @@ function createController(root) {
     if (resizeFrame) cancelAnimationFrame(resizeFrame);
     if (idleHandle) { if (window.cancelIdleCallback) window.cancelIdleCallback(idleHandle); else clearTimeout(idleHandle); }
     if (stage) { stage.remove(); stage = null; }
+    ghostObserver.disconnect();
+    if (ghostTimer) clearTimeout(ghostTimer);
+    if (ghostTuneTimer) clearTimeout(ghostTuneTimer);
+    if (ghost) { ghost.root.remove(); ghost = null; }
+    canvas.style.clipPath = '';
     clearTimeout(persistTimer);
     resizeObserver.disconnect();
     abort.abort();
