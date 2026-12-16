@@ -8,30 +8,13 @@ const MIN_SCALE = 0.06;
 const MAX_SCALE = 3.2;
 const TOPIC_SCALE = 0.65;
 const DETAIL_SCALE = 1.1;
-// Every box reveals three tiers as the camera approaches: title, title with
-// summary, then the link explanations plus the link labels outside the box.
-// A tier is admitted per box once its smallest fitted font is readable on
-// screen, so zooming in only ever adds text.
+// Same-role cards share a type scale and enter each tier together.
 const READABLE_PX = 12;
 const READABLE_EXIT_PX = 11.4;
 const TIER_BLOCKS = { 1: ['title'], 2: ['title', 'summary'], 3: ['title', 'summary', 'links'] };
-const BLOCK_GAP_EM = 0.45;
-const MIN_FONT = 1;
-const MAX_FONT = 140;
-// Font sizes are only ever taken from one shared geometric grid, and the three
-// blocks sit a whole number of grid steps apart. Chrome builds a font instance
-// for every size it has never laid out (~1 ms each) but re-measures a known size
-// in ~0.15 ms, so a per-node free search pays that price 1500 times over while a
-// shared grid pays it once per grid point. What gets measured is still exactly
-// what gets applied.
 const FONT_STEP = 1.5 ** (1 / 21);
 const BLOCK_STEPS = { title: 21, summary: 0, links: -4 };
-const BLOCK_RATIO = Object.fromEntries(Object.entries(BLOCK_STEPS).map(([key, steps]) => [key, FONT_STEP ** steps]));
-const GRID_PAD = 6;
-const GRID_DOUBLE = Math.ceil(Math.log(2) / Math.log(FONT_STEP));
-const GRID_BASE_MAX = Math.ceil(Math.log(MAX_FONT / MIN_FONT) / Math.log(FONT_STEP));
-const FONT_GRID = Array.from({ length: GRID_PAD + GRID_BASE_MAX + 22 }, (_, index) => Number((MIN_FONT * FONT_STEP ** (index - GRID_PAD)).toFixed(2)));
-const gridIndex = (size) => GRID_PAD + Math.ceil(Math.log(size / MIN_FONT) / Math.log(FONT_STEP));
+const fontSize = (index, key) => Number((FONT_STEP ** (index + BLOCK_STEPS[key])).toFixed(2));
 const NOTE_PX = 13;
 const NOTE_CLEAR = 5;
 const NOTE_MAX_COVER = 0.3;
@@ -193,7 +176,11 @@ function createController(root) {
     title: elements.get(id).querySelector('[data-block="title"]'),
     bodies: Array.from(elements.get(id).querySelectorAll('[data-layout]')),
   }]));
-  const fits = new Map();
+  const groups = new Map();
+  for (const node of nodes) {
+    if (!groups.has(node.kind)) groups.set(node.kind, { members: [], tiers: {}, active: 1 });
+    groups.get(node.kind).members.push(node);
+  }
   const backButtons = Array.from(root.querySelectorAll('[data-rt-act="back"]'));
   const fitButtons = Array.from(root.querySelectorAll('[data-rt-act="fit-selection"]'));
   const focusButtons = Array.from(root.querySelectorAll('[data-rt-focus]'));
@@ -535,149 +522,142 @@ function createController(root) {
     });
   }
 
-  // 每份正文只排一次。用同一块标题的实际行高为正文预留空间。
-  function prepareTier(node, tier, entry) {
-    const { title, bodies } = blocks.get(node.id);
-    const { sizes } = entry;
-    if (tier === 1) {
-      title.style.fontSize = `${sizes.title}px`;
-      return;
-    }
-    const body = bodies[tier - 2];
-    body.style.paddingTop = `${entry.titleHeight}px`;
-    for (const block of body.children) {
-      const size = sizes[block.dataset.block];
-      block.style.fontSize = `${size}px`;
-      block.style.marginTop = `${size * BLOCK_GAP_EM}px`;
+  // 一组共用字号和升降档阈值，每张卡片只单独保存留白。
+  function setBody(body, sizes, top, air) {
+    body.style.paddingTop = `${top}px`;
+    body.style.setProperty('--rt-air', `${air}px`);
+    for (const block of body.children) block.style.fontSize = `${sizes[block.dataset.block]}px`;
+  }
+  function prepareTier(group, tier, entry) {
+    group.tiers[tier] = entry;
+    for (const { id } of group.members) {
+      const { title, bodies } = blocks.get(id);
+      const { titleHeight, offset, air } = entry.layout[id];
+      if (tier === 1) title.style.fontSize = `${entry.sizes.title}px`;
+      else setBody(bodies[tier - 2], entry.sizes, titleHeight + offset, air);
     }
   }
   function applyTier(node, tier) {
-    const fit = fits.get(node.id);
-    const scale = fit[tier].sizes.title / fit[1].sizes.title;
+    const { tiers } = groups.get(node.kind);
+    const scale = tiers[tier].sizes.title / tiers[1].sizes.title;
     elements.get(node.id).dataset.tier = String(tier);
-    blocks.get(node.id).title.style.transform = `translateY(${fit[tier].offset}px) scale(${scale})`;
+    blocks.get(node.id).title.style.transform = `translateY(${tiers[tier].layout[node.id].offset}px) scale(${scale})`;
   }
-  // 每档把内框交给各段，二分出"刚好放满"的最大字号。第一档首屏就要用，同步量完；
-  // 后两档放到空闲时间补量。
+
   let stage = null;
-  // 量字号很贵：每档都要在离屏舞台上反复强制重排。结果只取决于框的尺寸与文字，
-  // 和相机、视口都无关，所以存一份到 localStorage，下次打开直接命中。
-  // 改了框的内边距、字体或字号网格，就必须把版本号 rt-fits-2 一起改掉。
-  const fitsStore = (() => {
-    const text = nodes.map((node) => `${node.id}|${node.width}x${node.height}|${elements.get(node.id).textContent}`).join('|');
-    let hash = 0;
-    for (let index = 0; index < text.length; index += 1) hash = (Math.imul(hash, 31) + text.charCodeAt(index)) | 0;
-    const key = `rt-fits-2:${hash}`;
-    let stored = null;
-    try { stored = JSON.parse(window.localStorage.getItem(key) || 'null'); } catch { stored = null; }
-    if (!stored || typeof stored !== 'object') stored = null;
-    return {
-      get: (id) => (stored ? stored[id] : null),
-      save: (records) => {
-        stored = Object.fromEntries(records);
-        try { window.localStorage.setItem(key, JSON.stringify(stored)); } catch { /* Storage may be disabled. */ }
-      },
-    };
-  })();
-  function measureNode(node, upTo) {
-    const record = fits.get(node.id) || {};
-    const measured = Object.keys(record).length;
-    if (measured >= upTo) return;
-    const cached = fitsStore.get(node.id);
-    if (cached) {
-      // 缓存命中时一次恢复全部档位，返回讲义页无需等待空闲队列。
-      for (let tier = measured + 1; tier <= 3; tier += 1) {
-        const entry = cached[tier];
-        if (!entry?.sizes || ![entry.min, entry.index, entry.titleHeight, entry.offset].every(Number.isFinite)
-          || !TIER_BLOCKS[tier].every((key) => entry.sizes[key] > 0)) break;
-        prepareTier(node, tier, entry);
-        record[tier] = entry;
-        fits.set(node.id, record);
-      }
-      if (Object.keys(record).length >= upTo) {
-        return;
-      }
+  // 字体、行距或内框几何改变时更新缓存版本。同组必须完整命中。
+  const text = nodes.map((n) => `${n.kind}|${n.id}|${n.width}x${n.height}|${elements.get(n.id).textContent}`).join('|');
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  const fitKey = `rt-fits-5:${hash}`;
+  function restoreFits() {
+    let cached;
+    try { cached = JSON.parse(localStorage.getItem(fitKey)); } catch { return; }
+    for (const [kind, group] of groups) {
+      const entries = cached?.[kind];
+      const complete = [1, 2, 3].every((tier) => {
+        const entry = entries?.[tier];
+        return entry && Number.isInteger(entry.index) && entry.index >= 0 && entry.index < 300
+          && entry.min === fontSize(entry.index, TIER_BLOCKS[tier].at(-1))
+          && TIER_BLOCKS[tier].every((key) => entry.sizes?.[key] === fontSize(entry.index, key))
+          && group.members.every(({ id }) => {
+            const space = entry.layout?.[id];
+            return space && [space.titleHeight, space.offset, space.air].every(n => Number.isFinite(n) && n >= 0);
+          });
+      });
+      if (complete) for (const tier of [1, 2, 3]) prepareTier(group, tier, entries[tier]);
     }
-    const element = elements.get(node.id);
-    const style = getComputedStyle(element);
-    const boxWidth = parseFloat(element.style.width);
-    const boxHeight = parseFloat(element.style.height);
-    const innerWidth = boxWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
-    const innerHeight = boxHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
-    // 逐张把纸片搬进离屏小舞台再量：一次只排一张，强制重排的代价从整张画布降到一张纸片。
-    // 舞台挂在根节点下而不是画布里：画布带着缩放变换，量出来的尺寸会被缩放比例带偏。
+  }
+
+  // 一轮先写完同类卡片，再一起读取边界。每轮只触发一次离屏布局。
+  function measureGroup(group, tier) {
     if (!stage) {
       stage = document.createElement('div');
       stage.className = 'rt-measure';
-      stage.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;contain:strict;overflow:hidden;';
+      stage.inert = true;
+      stage.style.cssText = 'position:absolute;inset:0 auto auto 0;width:0;height:0;visibility:hidden;pointer-events:none;contain:strict;overflow:hidden;';
       root.append(stage);
     }
-    const probe = element.cloneNode(true);
-    probe.style.left = '0px';
-    probe.style.top = '0px';
-    // 量字号用的是基线尺寸：克隆体不能带着放大用的 transform。
-    probe.style.transform = 'none';
-    probe.removeAttribute('data-shown');
-    stage.style.width = `${boxWidth}px`;
-    stage.style.height = `${boxHeight}px`;
-    stage.replaceChildren(probe);
-    const title = probe.querySelector('[data-block="title"]');
-    title.style.transform = 'none';
-    for (let tier = measured + 1; tier <= upTo; tier++) {
-      const keys = TIER_BLOCKS[tier];
+    const { members, tiers } = group;
+    const probes = members.map(({ id }) => {
+      const probe = elements.get(id).cloneNode(true);
+      probe.removeAttribute('data-shown');
+      probe.removeAttribute('data-node-id');
+      probe.style.transform = 'none';
+      probe.dataset.tier = '1';
+      const title = probe.querySelector('[data-block="title"]');
+      title.style.transform = 'none';
       const body = probe.querySelector(`[data-layout="${tier}"]`);
-      const paragraphs = body ? Array.from(body.children) : [];
-      const fitsAt = (index) => {
-        const titleSize = FONT_GRID[index + BLOCK_STEPS.title];
-        if (tier === 1) {
-          title.style.fontSize = `${titleSize}px`;
-          return title.getBoundingClientRect().height <= innerHeight && title.scrollWidth <= innerWidth + 1;
-        }
-        const height = record[1].titleHeight * titleSize / record[1].sizes.title;
-        body.style.paddingTop = `${height}px`;
-        for (const block of paragraphs) {
-          const size = FONT_GRID[index + BLOCK_STEPS[block.dataset.block]];
-          block.style.fontSize = `${size}px`;
-          block.style.marginTop = `${size * BLOCK_GAP_EM}px`;
-        }
-        return body.getBoundingClientRect().height <= innerHeight && body.scrollWidth <= innerWidth + 1;
-      };
-      // 上界：字号超过内框高度就一定放不下；后面两档比前一档多一段内容，
-      // 放得下的字号只会更小，所以直接沿用上一档量出的结果。
-      let low = GRID_PAD;
-      let high = tier === 1 ? Math.min(GRID_PAD + GRID_BASE_MAX, gridIndex(innerHeight / BLOCK_RATIO.title)) : record[tier - 1].index;
-      // 先从最小字号往上翻倍探到放不下，再在最后一格区间里二分。直接按上界二分会
-      // 先拿大得离谱的字号去排版——一行字折成十几行，每次强制重排都要 1ms 以上。
-      let stride = GRID_DOUBLE;
-      while (low + stride < high) {
-        const candidate = low + stride;
-        if (fitsAt(candidate)) { low = candidate; stride *= 2; } else { high = candidate; break; }
-      }
-      while (low < high) {
-        const mid = (low + high + 1) >> 1;
-        if (fitsAt(mid)) low = mid; else high = mid - 1;
-      }
-      const sizes = Object.fromEntries(keys.map((key) => [key, FONT_GRID[low + BLOCK_STEPS[key]]]));
-      if (tier === 1) title.style.fontSize = `${sizes.title}px`;
-      const titleHeight = tier === 1 ? title.getBoundingClientRect().height : record[1].titleHeight * sizes.title / record[1].sizes.title;
-      const offset = tier === 1 ? (innerHeight - titleHeight) / 2 : 0;
-      record[tier] = { sizes, min: Math.min(...Object.values(sizes)), index: low, titleHeight, offset };
-      prepareTier(node, tier, record[tier]);
+      stage.append(probe);
+      return { id, title, body };
+    });
+    for (const p of probes) {
+      const rect = p.title.parentElement.getBoundingClientRect();
+      p.width = rect.width;
+      p.height = rect.height;
     }
-    fits.set(node.id, record);
+    const keys = TIER_BLOCKS[tier];
+    function trySize(index) {
+      const sizes = Object.fromEntries(keys.map(key => [key, fontSize(index, key)]));
+      for (const p of probes) {
+        if (tier === 1) p.title.style.fontSize = `${sizes.title}px`;
+        else {
+          p.titleHeight = tiers[1].layout[p.id].titleHeight * sizes.title / tiers[1].sizes.title;
+          setBody(p.body, sizes, p.titleHeight, 0);
+        }
+      }
+      for (const p of probes) {
+        const content = p.body || p.title;
+        p.used = content.getBoundingClientRect().height;
+        if (p.used > p.height || content.scrollWidth > p.width + 0.5) return null;
+      }
+      return sizes;
+    }
+    let low = 0;
+    let high = tier === 1 ? Math.ceil(Math.log(Math.min(...probes.map(p => p.height)) / 1.5) / Math.log(FONT_STEP))
+      : tiers[tier - 1].index;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (trySize(mid)) low = mid;
+      else high = mid - 1;
+    }
+    const sizes = trySize(low);
+    if (!sizes) {
+      stage.replaceChildren();
+      // An exceptionally long passage must not prevent the rest of the atlas
+      // from opening. Its full text remains available in the inspector.
+      if (tier > 1) return;
+      throw new Error(`Cannot fit atlas title for ${members[0].kind}`);
+    }
+    // 先在行间和段间消化余量。额外间距设上限，剩余空间上下平分。
+    if (tier > 1) {
+      for (const p of probes) {
+        const paragraphs = p.body.querySelectorAll('.rt-node-summary, .rt-node-link').length;
+        const lines = (p.used - p.titleHeight) / (sizes.summary * 1.4);
+        p.air = Math.min(sizes.summary * 0.85, (p.height - p.used) / (paragraphs + 0.5 * lines));
+      }
+      for (const p of probes) p.body.style.setProperty('--rt-air', `${p.air}px`);
+    }
+    const layout = {};
+    for (const p of probes) {
+      const used = p.body ? p.body.getBoundingClientRect().height : p.used;
+      const fits = used <= p.height;
+      layout[p.id] = {
+        titleHeight: p.titleHeight ?? p.used,
+        offset: (p.height - (fits ? used : p.used)) / 2,
+        air: fits ? p.air || 0 : 0,
+      };
+    }
     stage.replaceChildren();
-    // 量完把舞台收回零尺寸：它挂在根节点下，留在那里会把页面撑宽。
-    stage.style.width = '0px';
-    stage.style.height = '0px';
+    prepareTier(group, tier, { sizes, index: low, min: Math.min(...Object.values(sizes)), layout });
   }
-  // 放大只增不减：升档看 12px，降档看 11.4px，阈值附近的手势抖动不会让纸片来回闪。
-  function tierFor(node, scale) {
-    const fit = fits.get(node.id);
-    let tier = nodeState.get(node.id).tier || 1;
-    // 后两档由空闲时间补量，补到之前先停在当前档，量完会重排一次。
-    while (tier < 3 && fit[tier + 1] && fit[tier + 1].min * scale >= READABLE_PX) tier += 1;
-    while (tier > 1 && fit[tier].min * scale < READABLE_EXIT_PX) tier -= 1;
-    return tier;
+
+  function updateTiers(scale) {
+    for (const group of groups.values()) {
+      const { tiers } = group;
+      while (group.active < 3 && tiers[group.active + 1]?.min * scale >= READABLE_PX) group.active++;
+      while (group.active > 1 && tiers[group.active].min * scale < READABLE_EXIT_PX) group.active--;
+    }
   }
 
   const noteLayer = svgElement('g', { class: 'rt-notes', 'aria-hidden': 'true' });
@@ -1092,6 +1072,7 @@ function createController(root) {
     visibleNodes.clear();
     const onScreenNodes = new Set();
     const blooming = new Set();
+    updateTiers(effective);
     nodes.forEach((node) => {
       const element = elements.get(node.id);
       const shown = !node.level || detail !== 'overview' && (expanded.has(stageFor(node)) || selectionKind === 'node' && selected === node.id);
@@ -1119,7 +1100,7 @@ function createController(root) {
       if (state.dimmed !== dimmed) { state.dimmed = dimmed; element.dataset.dimmed = String(dimmed); }
       if (state.tab !== tab) { state.tab = tab; element.tabIndex = tab; }
       // 藏起来的纸片不升档：它在 display:none 里换档没有过渡，等它摊开时字会直接蹦出来。
-      const tier = shown ? tierFor(node, effective) : 1;
+      const tier = shown ? groups.get(node.kind).active : 1;
       if (state.tier !== tier) { state.tier = tier; applyTier(node, tier); }
       if (tier === 3) blooming.add(node.id);
       if (shown) visibleNodes.add(node.id);
@@ -1435,7 +1416,8 @@ function createController(root) {
     history = Array.isArray(stored.history) ? stored.history.filter(finiteCamera).slice(-16) : [];
     restoreSnapshot(stored.state, false);
   } else updateInspector();
-  nodes.forEach((node) => measureNode(node, 1));
+  restoreFits();
+  for (const group of groups.values()) if (!group.tiers[1]) measureGroup(group, 1);
   // 入场按从上到下的顺序错开：同一批纸片依次浮上来。
   [...nodes].sort((a, b) => a.y - b.y || a.x - b.x).forEach((node, index) => {
     elements.get(node.id).style.setProperty('--rt-order', String(index));
@@ -1445,9 +1427,9 @@ function createController(root) {
   introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 1800);
   root.dataset.rtReady = 'true';
   render();
-  // 后两档放到空闲时间补量：首屏只等第一档，手势进行中让路，量完再重排一次。
-  // 每档单独排一次空闲任务：一次量两档会攒成几十毫秒的长任务，手势插进来就是一帧卡顿。
-  const idleQueue = nodes.flatMap((node) => [2, 3].filter((tier) => !fits.get(node.id)[tier]).map((tier) => ({ node, tier })));
+  // 摘要优先，各层级整组提交，避免同一层在加载过程中出现不同字号。
+  const idleQueue = [2, 3].flatMap(tier => Array.from(groups.values())
+    .filter(group => !group.tiers[tier]).map(group => ({ group, tier })));
   let idleHandle = 0;
   function scheduleIdle(callback) {
     idleHandle = window.requestIdleCallback ? window.requestIdleCallback(callback, { timeout: 120 }) : window.setTimeout(callback, 32);
@@ -1457,9 +1439,11 @@ function createController(root) {
     if (destroyed) return;
     if (animation || root.dataset.dragging === 'true') { scheduleIdle(pump); return; }
     const job = idleQueue.shift();
-    if (job) measureNode(job.node, job.tier);
+    if (job && job.group.tiers[job.tier - 1]) measureGroup(job.group, job.tier);
     if (idleQueue.length) { scheduleIdle(pump); return; }
-    fitsStore.save(fits);
+    try {
+      localStorage.setItem(fitKey, JSON.stringify(Object.fromEntries(Array.from(groups, ([kind, group]) => [kind, group.tiers]))));
+    } catch { /* Storage may be disabled. */ }
     root.dataset.rtFits = 'true';
     requestRender();
   }

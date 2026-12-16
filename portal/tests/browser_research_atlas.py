@@ -241,6 +241,55 @@ class ResearchAtlas(unittest.TestCase):
             "Semantic zoom must remove hidden topics from keyboard navigation.",
         )
 
+    def test_shared_type_scale_and_fill(self):
+        for width, height in [(1440, 1000), (390, 844)]:
+            page = self.page(width, height)
+            atlas, _ = self.open_atlas(page)
+            expect(atlas).to_have_attribute("data-rt-fits", "true", timeout=15000)
+            # Zoom both ways. Compare actual painted title scales, including
+            # the local transform, and use the padded content box as the limit.
+            samples = atlas.evaluate("""async root => {
+              const samples = [];
+              for (const action of [null, ...Array(11).fill('in'), ...Array(11).fill('out')]) {
+                if (action) root.querySelector('[data-rt-act=' + action + ']').click();
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                const cards = [...root.querySelectorAll('.rt-node[data-shown=true]')];
+                samples.push(cards.map(node => {
+                  const {nodeId, kind, tier} = node.dataset;
+                  const area = node.querySelector('.rt-content').getBoundingClientRect();
+                  const title = node.querySelector('.rt-node-title');
+                  const head = title.getBoundingClientRect();
+                  const text = node.querySelector('[data-layout="' + tier + '"]');
+                  const bottom = text ? text.getBoundingClientRect().bottom : head.bottom;
+                  const style = getComputedStyle(title);
+                  const sizes = [parseFloat(style.fontSize) * new DOMMatrix(style.transform).a];
+                  if (text) for (const part of text.children) sizes.push(parseFloat(getComputedStyle(part).fontSize));
+                  return {nodeId, kind, tier, sizes, fill: (bottom - head.top) / area.height,
+                    imbalance: Math.abs((head.top - area.top) - (area.bottom - bottom)),
+                    overflow: [title, ...(text ? [text] : [])].some(el => el.scrollWidth > el.clientWidth + 1)};
+                }));
+              }
+              return samples;
+            }""")
+            tiers = set()
+            for sample in samples:
+                groups = {}
+                for card in sample:
+                    tiers.add(card["tier"])
+                    peer = groups.setdefault(card["kind"], card)
+                    self.assertEqual(card["tier"], peer["tier"], card)
+                    self.assertEqual(card["sizes"], peer["sizes"], card)
+                    self.assertFalse(card["overflow"], card)
+                    self.assertLessEqual(card["imbalance"], 0.5, card)
+                    self.assertLessEqual(card["fill"], 1.005, card)
+                    if card["tier"] != "1":
+                        self.assertGreater(card["fill"], 0.75, card)
+            self.assertEqual(tiers, {"1", "2", "3"})
+            page.reload()
+            expect(atlas).to_have_attribute("data-rt-fits", "true")
+            self.assert_card_text(atlas)
+            self.assertFalse(self.errors)
+
     def test_motion_and_note_geometry(self):
         page = self.page()
         page.emulate_media(reduced_motion="no-preference")
