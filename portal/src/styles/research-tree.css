@@ -38,7 +38,7 @@
 .rt-canvas-labels span:nth-child(2) { color: #9b8868; }
 .rt-canvas-labels span:last-child { color: #8b7a97; }
 .rt[data-detail="topics"] .rt-canvas-labels, .rt[data-detail="detail"] .rt-canvas-labels, .rt[data-selected]:not([data-selected=""]) .rt-canvas-labels { display: none; opacity: 0; }
-.rt-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -4px; overscroll-behavior: contain; }
+.rt-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -4px; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
 .rt-viewport[data-dragging="true"], .rt-viewport.is-dragging { cursor: grabbing; }
 /* 画布不常驻合成层：手势里由影子画布接手，停稳后按最终比例重画，文字保持清晰。 */
 .rt-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 2470px; height: 1580px; }
