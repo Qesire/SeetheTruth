@@ -114,6 +114,11 @@ function createController(root) {
   let focusedGroup = null;
   let history = [];
   let animation = 0;
+  let gliding = false;
+  const glidePoint = { x: 0, y: 0 };
+  const glideWorld = { x: 0, y: 0 };
+  let glideResidualX = 0;
+  let glideResidualY = 0;
   let frame = 0;
   let persistTimer = 0;
   let resizeFrame = 0;
@@ -229,6 +234,9 @@ function createController(root) {
   function cancelAnimation() {
     if (animation) cancelAnimationFrame(animation);
     animation = 0;
+    gliding = false;
+    // 落点不再领先于相机，下一次缩放仍以指针下的内容为锚。
+    Object.assign(goal, camera);
   }
   function setCamera(next, animate = false) {
     cancelAnimation();
@@ -250,21 +258,41 @@ function createController(root) {
     animation = requestAnimationFrame(tick);
   }
   // 滚轮与按钮缩放走指数逼近：每格滚轮只更新落点，画面连续滑过去。
-  function glideTo(next) {
+  // 平移由缩放反推，指针下的内容全程不动，到达落点时没有多余的位置修正。
+  function glideTo(next, point) {
     const target = normalizedCamera(next);
-    Object.assign(goal, target);
     if (reducedMotion.matches) { setCamera(target); return; }
-    cancelAnimation();
-    let last = performance.now();
+    if (!gliding) cancelAnimation();
+    Object.assign(goal, target);
+    glidePoint.x = point.x;
+    glidePoint.y = point.y;
+    glideWorld.x = (point.x - target.x) / target.z;
+    glideWorld.y = (point.y - target.y) / target.z;
+    // 指针换了位置时相机不在这条锚线上，残差随滑行衰减，第一帧不会跳。
+    glideResidualX = camera.x - (glidePoint.x - glideWorld.x * camera.z);
+    glideResidualY = camera.y - (glidePoint.y - glideWorld.y * camera.z);
+    if (gliding) return;
+    gliding = true;
+    let last = 0;
     const tick = (now) => {
-      const step = 1 - Math.exp(-Math.min(64, now - last) / 90);
+      const step = 1 - Math.exp(-(last ? clamp(now - last, 0, 64) : 16.7) / 90);
       last = now;
-      camera.x += (goal.x - camera.x) * step;
-      camera.y += (goal.y - camera.y) * step;
       camera.z = Math.exp(Math.log(camera.z) + (Math.log(goal.z) - Math.log(camera.z)) * step);
-      const settled = Math.abs(goal.x - camera.x) < 0.35 && Math.abs(goal.y - camera.y) < 0.35 && Math.abs(goal.z / camera.z - 1) < 0.0015;
-      if (settled) { Object.assign(camera, goal); animation = 0; }
-      else animation = requestAnimationFrame(tick);
+      camera.x = glidePoint.x - glideWorld.x * camera.z + glideResidualX;
+      camera.y = glidePoint.y - glideWorld.y * camera.z + glideResidualY;
+      glideResidualX *= 1 - step;
+      glideResidualY *= 1 - step;
+      const view = viewRect();
+      const reach = Math.hypot(Math.max(glidePoint.x, view.width - glidePoint.x), Math.max(glidePoint.y, view.height - glidePoint.y));
+      // 收尾这一步在画面上要小于 0.12 px，否则继续逼近而不是硬切到落点。
+      const settled = Math.abs(goal.z / camera.z - 1) * reach < 0.12 && Math.hypot(glideResidualX, glideResidualY) < 0.1;
+      if (settled) {
+        Object.assign(camera, goal);
+        glideResidualX = 0;
+        glideResidualY = 0;
+        animation = 0;
+        gliding = false;
+      } else animation = requestAnimationFrame(tick);
       requestRender();
     };
     animation = requestAnimationFrame(tick);
@@ -281,7 +309,7 @@ function createController(root) {
     const world = { x: (point.x - base.x) / base.z, y: (point.y - base.y) / base.z };
     const z = clamp(base.z * factor, overviewScale(), MAX_SCALE);
     const next = { x: point.x - world.x * z, y: point.y - world.y * z, z };
-    if (glide) glideTo(next); else setCamera(next);
+    if (glide) glideTo(next, point); else setCamera(next);
   }
   function stageFor(node) {
     if (!node) return null;
