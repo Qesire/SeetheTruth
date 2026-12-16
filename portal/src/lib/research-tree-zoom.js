@@ -5,6 +5,36 @@ const MIN_SCALE = 0.06;
 const MAX_SCALE = 3.2;
 const TOPIC_SCALE = 0.65;
 const DETAIL_SCALE = 1.1;
+// Every box reveals three tiers as the camera approaches: title, title with
+// summary, then the link explanations plus the link labels outside the box.
+// A tier is admitted per box once its smallest fitted font is readable on
+// screen, so zooming in only ever adds text.
+const READABLE_PX = 12;
+const READABLE_EXIT_PX = 11.4;
+const TIER_BLOCKS = { 1: ['title'], 2: ['title', 'summary'], 3: ['title', 'summary', 'links'] };
+const BLOCK_GAP_EM = 0.45;
+const MIN_FONT = 1;
+const MAX_FONT = 140;
+// Font sizes are only ever taken from one shared geometric grid, and the three
+// blocks sit a whole number of grid steps apart. Chrome builds a font instance
+// for every size it has never laid out (~1 ms each) but re-measures a known size
+// in ~0.15 ms, so a per-node free search pays that price 1500 times over while a
+// shared grid pays it once per grid point. What gets measured is still exactly
+// what gets applied.
+const FONT_STEP = 1.5 ** (1 / 21);
+const BLOCK_STEPS = { title: 21, summary: 0, links: -4 };
+const BLOCK_RATIO = Object.fromEntries(Object.entries(BLOCK_STEPS).map(([key, steps]) => [key, FONT_STEP ** steps]));
+const GRID_PAD = 6;
+const GRID_DOUBLE = Math.ceil(Math.log(2) / Math.log(FONT_STEP));
+const GRID_BASE_MAX = Math.ceil(Math.log(MAX_FONT / MIN_FONT) / Math.log(FONT_STEP));
+const FONT_GRID = Array.from({ length: GRID_PAD + GRID_BASE_MAX + 22 }, (_, index) => Number((MIN_FONT * FONT_STEP ** (index - GRID_PAD)).toFixed(2)));
+const gridIndex = (size) => GRID_PAD + Math.ceil(Math.log(size / MIN_FONT) / Math.log(FONT_STEP));
+// Link labels are paper tags sized in world units. Their footprint is planned
+// at the largest size they ever take, then they shrink around their centre.
+const NOTE_PX = 13;
+const NOTE_CLEAR = 5;
+const NOTE_MAX_COVER = 0.3;
+const NOTE_T = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9, 0.05, 0.95];
 const controllers = new WeakMap();
 let instanceNumber = 0;
 
@@ -133,9 +163,12 @@ function createController(root) {
   const pointers = new Map();
   let gesture = null;
   // 逐帧渲染只写真正变化的状态，避免每帧重排整张画布。
-  const nodeState = new Map(nodes.map((node) => [node.id, { shown: null, selected: null, related: null, inContext: null, dimmed: null, tab: null }]));
-  const edgeState = new Map(edges.map((edge) => [edge.id, { shown: null, active: null, inContext: null, dimmed: null, selected: null, width: null, tab: null }]));
+  const nodeState = new Map(nodes.map((node) => [node.id, { shown: null, selected: null, related: null, inContext: null, dimmed: null, tab: null, tier: null }]));
+  const edgeState = new Map(edges.map((edge) => [edge.id, { shown: null, active: null, inContext: null, dimmed: null, selected: null, width: null, tab: null, note: null }]));
   const edgeLines = new Map();
+  const blocks = new Map(nodes.map((node) => [node.id, Object.fromEntries(['title', 'summary', 'links']
+    .map((key) => [key, elements.get(node.id).querySelector(`[data-block="${key}"]`)]))]));
+  const fits = new Map();
   const backButtons = Array.from(root.querySelectorAll('[data-rt-act="back"]'));
   const fitButtons = Array.from(root.querySelectorAll('[data-rt-act="fit-selection"]'));
   const focusButtons = Array.from(root.querySelectorAll('[data-rt-focus]'));
@@ -408,6 +441,188 @@ function createController(root) {
     edgeElements.set(edge.id, group);
     edgeLines.set(edge.id, line);
   });
+
+  // 框内三档的字号只在初始化时量一次：每档把内框交给各段，二分出"刚好放满"的最大字号。
+  function applyBlocks(element, nodeBlocks, tier, sizes) {
+    element.dataset.tier = String(tier);
+    Object.keys(nodeBlocks).forEach((key) => {
+      const block = nodeBlocks[key];
+      const size = sizes[key];
+      if (!size) { block.style.removeProperty('font-size'); block.style.removeProperty('margin-top'); return; }
+      block.style.fontSize = `${size.toFixed(2)}px`;
+      if (key === 'title') block.style.removeProperty('margin-top');
+      else block.style.marginTop = `${(size * BLOCK_GAP_EM).toFixed(2)}px`;
+    });
+  }
+  function applyTier(node, tier, sizes) { applyBlocks(elements.get(node.id), blocks.get(node.id), tier, sizes); }
+  // 每档把内框交给各段，二分出"刚好放满"的最大字号。第一档首屏就要用，同步量完；
+  // 后两档放到空闲时间补量。
+  let stage = null;
+  function measureNode(node, upTo) {
+    const record = fits.get(node.id) || {};
+    const measured = Object.keys(record).length;
+    if (measured >= upTo) return;
+    const element = elements.get(node.id);
+    const style = getComputedStyle(element);
+    const boxWidth = parseFloat(element.style.width);
+    const boxHeight = parseFloat(element.style.height);
+    const innerWidth = boxWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const innerHeight = boxHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    // 逐张把纸片搬进离屏小舞台再量：一次只排一张，强制重排的代价从整张画布降到一张纸片。
+    // 舞台挂在根节点下而不是画布里：画布带着缩放变换，量出来的尺寸会被缩放比例带偏。
+    if (!stage) {
+      stage = document.createElement('div');
+      stage.className = 'rt-measure';
+      stage.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;contain:strict;overflow:hidden;';
+      root.append(stage);
+    }
+    const probe = element.cloneNode(true);
+    probe.style.left = '0px';
+    probe.style.top = '0px';
+    probe.removeAttribute('data-shown');
+    stage.style.width = `${boxWidth}px`;
+    stage.style.height = `${boxHeight}px`;
+    stage.replaceChildren(probe);
+    const probeBlocks = Object.fromEntries(Object.keys(blocks.get(node.id)).map((key) => [key, probe.querySelector(`[data-block="${key}"]`)]));
+    for (let tier = measured + 1; tier <= upTo; tier++) {
+      const keys = TIER_BLOCKS[tier];
+      const fitsAt = (index) => {
+        const sizes = Object.fromEntries(keys.map((key) => [key, FONT_GRID[index + BLOCK_STEPS[key]]]));
+        if (probe.dataset.tier !== String(tier)) probe.dataset.tier = String(tier);
+        keys.forEach((key) => {
+          const block = probeBlocks[key];
+          block.style.fontSize = `${sizes[key].toFixed(2)}px`;
+          if (key === 'title') block.style.removeProperty('margin-top');
+          else block.style.marginTop = `${(sizes[key] * BLOCK_GAP_EM).toFixed(2)}px`;
+        });
+        const total = keys.reduce((sum, key) => sum + probeBlocks[key].getBoundingClientRect().height
+          + (key === 'title' ? 0 : sizes[key] * BLOCK_GAP_EM), 0);
+        const fitsWidth = keys.every((key) => probeBlocks[key].scrollWidth <= innerWidth + 1);
+        return total <= innerHeight + 0.5 && fitsWidth;
+      };
+      // 上界：字号超过内框高度就一定放不下；后面两档比前一档多一段内容，
+      // 放得下的字号只会更小，所以直接沿用上一档量出的结果。
+      let low = GRID_PAD;
+      let high = tier === 1 ? Math.min(GRID_PAD + GRID_BASE_MAX, gridIndex(innerHeight / BLOCK_RATIO.title)) : record[tier - 1].index;
+      // 先从最小字号往上翻倍探到放不下，再在最后一格区间里二分。直接按上界二分会
+      // 先拿大得离谱的字号去排版——一行字折成十几行，每次强制重排都要 1ms 以上。
+      let stride = GRID_DOUBLE;
+      while (low + stride < high) {
+        const candidate = low + stride;
+        if (fitsAt(candidate)) { low = candidate; stride *= 2; } else { high = candidate; break; }
+      }
+      while (low < high) {
+        const mid = (low + high + 1) >> 1;
+        if (fitsAt(mid)) low = mid; else high = mid - 1;
+      }
+      const sizes = Object.fromEntries(keys.map((key) => [key, FONT_GRID[low + BLOCK_STEPS[key]]]));
+      record[tier] = { sizes, min: Math.min(...keys.map((key) => sizes[key])), index: low };
+    }
+    fits.set(node.id, record);
+    stage.replaceChildren();
+    if (!measured) applyTier(node, 1, record[1].sizes);
+  }
+  // 放大只增不减：升档看 12px，降档看 11.4px，阈值附近的手势抖动不会让纸片来回闪。
+  function tierFor(node, scale) {
+    const fit = fits.get(node.id);
+    let tier = nodeState.get(node.id).tier || 1;
+    // 后两档由空闲时间补量，补到之前先停在当前档，量完会重排一次。
+    while (tier < 3 && fit[tier + 1] && fit[tier + 1].min * scale >= READABLE_PX) tier += 1;
+    while (tier > 1 && fit[tier].min * scale < READABLE_EXIT_PX) tier -= 1;
+    return tier;
+  }
+
+  // 框外的连线注解：一张小纸条。位置在初始化时排一次——不压框、不压别的纸条、
+  // 也不盖掉任何一条连线的大半——之后只随缩放整体缩放，中心不动。
+  const noteLayer = svgElement('g', { class: 'rt-notes', 'aria-hidden': 'true' });
+  svg.append(noteLayer);
+  const notes = new Map();
+  const sideOf = (edge) => {
+    const source = byId.get(edge.source);
+    const target = byId.get(edge.target);
+    if (edge.type === 'bridge') return source.model === 'shared' ? target.model : source.model;
+    return source.model === target.model ? source.model : 'shared';
+  };
+  edges.forEach((edge) => {
+    if (!edge.label) return;
+    const holder = svgElement('g', { class: 'rt-edge-note', 'data-edge-id': edge.id, 'data-side': sideOf(edge), 'data-note': 'false' });
+    const tag = svgElement('g', { class: 'rt-edge-tag' });
+    const plate = svgElement('rect', { rx: 3.5, ry: 3.5 });
+    const text = svgElement('text', { x: 0, y: 0 });
+    text.textContent = edge.label;
+    tag.append(plate, text);
+    holder.append(tag);
+    noteLayer.append(holder);
+    notes.set(edge.id, { holder, plate, text, width: 0, height: 0, dimmed: null });
+  });
+  const intersects = (a, b, margin) => a.x < b.x + b.width + margin && a.x + a.width + margin > b.x
+    && a.y < b.y + b.height + margin && a.y + a.height + margin > b.y;
+  const overlap = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x))
+    * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  const covered = (points, box) => points.reduce((sum, point) => sum
+    + (point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height ? 1 : 0), 0) / points.length;
+  const notePaths = new Map(edges.map((edge) => {
+    const line = edgeLines.get(edge.id);
+    const total = line.getTotalLength();
+    const count = Math.max(12, Math.ceil(total / 12));
+    return [edge.id, Array.from({ length: count + 1 }, (_, index) => line.getPointAtLength((total * index) / count))];
+  }));
+  const placedNotes = [];
+  let noteFallbacks = 0;
+  notes.forEach((note, id) => {
+    let measured = null;
+    try { const box = note.text.getBBox(); if (box.width > 0) measured = box; } catch { measured = null; }
+    const estimated = Array.from(note.text.textContent).reduce((sum, character) => sum
+      + (/[\u2e80-\u9fff\uff00-\uffef]/.test(character) ? 1 : character === ' ' ? 0.3 : 0.58), 0) * NOTE_PX;
+    const width = measured ? measured.width : estimated;
+    const height = measured ? measured.height : NOTE_PX * 1.2;
+    note.width = Math.ceil(width) + 10;
+    note.height = Math.ceil(height) + 6;
+    note.plate.setAttribute('x', ((measured ? measured.x : -width / 2) - 5).toFixed(2));
+    note.plate.setAttribute('y', ((measured ? measured.y : -height / 2) - 3).toFixed(2));
+    note.plate.setAttribute('width', String(note.width));
+    note.plate.setAttribute('height', String(note.height));
+
+    const own = notePaths.get(id);
+    const reach = note.height + 4;
+    // 竖向让开连线，横向让开框列：两列之间的窄缝只有横向挪一点才塞得进纸条。
+    const offsets = [];
+    [0, -reach, reach, -reach * 2, reach * 2].forEach((dy) => {
+      [0, -note.width / 8, note.width / 8, -note.width / 4, note.width / 4,
+        -note.width / 2, note.width / 2, -note.width, note.width].forEach((dx) => offsets.push([dx, dy]));
+    });
+    let best = null;
+    let leastBad = null;
+    NOTE_T.forEach((t) => {
+      const anchor = own[Math.round(t * (own.length - 1))];
+      offsets.forEach(([dx, dy]) => {
+        const box = { x: anchor.x + dx - note.width / 2, y: anchor.y + dy - note.height / 2, width: note.width, height: note.height };
+        let violation = 0;
+        nodes.forEach((node) => { if (intersects(box, node, NOTE_CLEAR)) violation += 4 + overlap(box, node); });
+        if (placedNotes.some((other) => intersects(box, other, 3))) violation += 3;
+        const cost = Math.abs(t - 0.5) + (Math.abs(dx) / note.width) * 0.25 + (Math.abs(dy) / reach) * 0.1;
+        if (violation) {
+          if (!leastBad || violation < leastBad.violation) leastBad = { box, cost, violation, x: anchor.x + dx, y: anchor.y + dy };
+          return;
+        }
+        const ownCover = covered(own, box);
+        let otherCover = 0;
+        notePaths.forEach((points, otherId) => { if (otherId !== id) otherCover = Math.max(otherCover, covered(points, box)); });
+        const excess = Math.max(0, ownCover - NOTE_MAX_COVER) + Math.max(0, otherCover - NOTE_MAX_COVER);
+        if (excess) {
+          if (!leastBad || excess * 10 < leastBad.violation) leastBad = { box, cost, violation: excess * 10, x: anchor.x + dx, y: anchor.y + dy };
+          return;
+        }
+        const total = cost + ownCover * 2 + otherCover;
+        if (!best || total < best.cost) best = { box, cost: total, x: anchor.x + dx, y: anchor.y + dy };
+      });
+    });
+    if (!best) noteFallbacks += 1;
+    const spot = best || leastBad;
+    placedNotes.push(spot.box);
+    note.holder.setAttribute('transform', `translate(${spot.x.toFixed(2)} ${spot.y.toFixed(2)})`);
+  });
+  root.dataset.noteFallbacks = String(noteFallbacks);
 
   function updateURL() {
     const url = new URL(location.href);
@@ -693,12 +908,13 @@ function createController(root) {
     root.dataset.cameraY = camera.y.toFixed(4);
     root.dataset.cameraScale = scaleText;
     root.dataset.minScale = overviewScale(view).toFixed(6);
-    // 缩放比例只作用于画布内的短标题，写在画布上可把样式重算限制在这一棵子树。
+    // 缩放比例只作用于画布内的连线注解纸条，写在画布上可把样式重算限制在这一棵子树。
     if (appliedScale !== scaleText) { appliedScale = scaleText; canvas.style.setProperty('--rt-scale', scaleText); }
     canvas.style.transform = `translate(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px) scale(${scaleText})`;
     canvas.style.transformOrigin = '0 0';
     visibleNodes.clear();
     const onScreenNodes = new Set();
+    const blooming = new Set();
     let reveal = 0;
     nodes.forEach((node) => {
       const element = elements.get(node.id);
@@ -727,6 +943,10 @@ function createController(root) {
       if (state.inContext !== inContext) { state.inContext = inContext; element.dataset.inContext = String(inContext); }
       if (state.dimmed !== dimmed) { state.dimmed = dimmed; element.dataset.dimmed = String(dimmed); }
       if (state.tab !== tab) { state.tab = tab; element.tabIndex = tab; }
+      // 藏起来的纸片不升档：它在 display:none 里换档没有过渡，等它摊开时字会直接蹦出来。
+      const tier = shown ? tierFor(node, camera.z) : 1;
+      if (state.tier !== tier) { state.tier = tier; applyTier(node, tier, fits.get(node.id)[tier].sizes); }
+      if (tier === 3) blooming.add(node.id);
       if (shown) visibleNodes.add(node.id);
       if (shown && onScreen) onScreenNodes.add(node.id);
     });
@@ -752,6 +972,14 @@ function createController(root) {
       }
       if (state.width !== width) { state.width = width; edgeLines.get(edge.id).style.strokeWidth = width; }
       if (state.tab !== tab) { state.tab = tab; group.setAttribute('tabindex', tab); }
+      const note = notes.get(edge.id);
+      if (note) {
+        // 注解跟随两端里先开花的那一框；它自己也要读得清才显形。
+        const legible = NOTE_PX * Math.min(1, camera.z) >= (state.note ? READABLE_EXIT_PX : READABLE_PX);
+        const open = shown && legible && (blooming.has(edge.source) || blooming.has(edge.target));
+        if (state.note !== open) { state.note = open; note.holder.dataset.note = String(open); }
+        if (note.dimmed !== dimmed) { note.dimmed = dimmed; note.holder.dataset.dimmed = String(dimmed); }
+      }
     });
     const readoutText = `${Math.round(camera.z * 100)}%`;
     if (readout && appliedReadout !== readoutText) { appliedReadout = readoutText; readout.textContent = readoutText; }
@@ -1014,8 +1242,26 @@ function createController(root) {
     history = Array.isArray(stored.history) ? stored.history.filter(finiteCamera).slice(-16) : [];
     restoreSnapshot(stored.state, false);
   } else updateInspector();
+  nodes.forEach((node) => measureNode(node, 1));
   root.dataset.rtReady = 'true';
   render();
+  // 后两档放到空闲时间补量：首屏只等第一档，手势进行中让路，量完再重排一次。
+  const idleQueue = nodes.slice();
+  let idleHandle = 0;
+  function scheduleIdle(callback) {
+    idleHandle = window.requestIdleCallback ? window.requestIdleCallback(callback, { timeout: 120 }) : window.setTimeout(callback, 32);
+  }
+  function pump() {
+    idleHandle = 0;
+    if (destroyed) return;
+    if (animation || root.dataset.dragging === 'true') { scheduleIdle(pump); return; }
+    const node = idleQueue.shift();
+    if (node) measureNode(node, 3);
+    if (idleQueue.length) { scheduleIdle(pump); return; }
+    root.dataset.rtFits = 'true';
+    requestRender();
+  }
+  scheduleIdle(pump);
 
   function destroy() {
     persist();
@@ -1023,11 +1269,14 @@ function createController(root) {
     cancelAnimation();
     if (frame) cancelAnimationFrame(frame);
     if (resizeFrame) cancelAnimationFrame(resizeFrame);
+    if (idleHandle) { if (window.cancelIdleCallback) window.cancelIdleCallback(idleHandle); else clearTimeout(idleHandle); }
+    if (stage) { stage.remove(); stage = null; }
     clearTimeout(persistTimer);
     resizeObserver.disconnect();
     abort.abort();
     controllers.delete(root);
     delete root.dataset.rtReady;
+    delete root.dataset.rtFits;
   }
   on(document, 'astro:before-swap', destroy, { once: true });
   return { destroy };

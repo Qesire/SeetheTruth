@@ -8,6 +8,15 @@ const atlas = buildResearchAtlas(tree, { byId, itemPath, portalPath, relations: 
 const sourceCommit = tree.source.commit.slice(0, 7);
 const sourceHref = `${tree.source.repo}/tree/${tree.source.commit}/${tree.source.path}`;
 const nodeHref = (node) => node.portalPath ? portalPath(node.portalPath) : byId.has(node.portal) ? itemPath(byId.get(node.portal)) : node.href;
+const nodeById = new Map(atlas.nodes.map((node) => [node.id, node]));
+// A bridge annotation names the mechanism's own side, not the shared theme.
+const sideOf = (edge) => {
+  const source = nodeById.get(edge.source);
+  const target = nodeById.get(edge.target);
+  if (edge.type === 'bridge') return source.model === 'shared' ? target.model : source.model;
+  return source.model === target.model ? source.model : 'shared';
+};
+const linksOf = (node) => atlas.edges.filter((edge) => edge.source === node.id || edge.target === node.id);
 const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
 ---
 <section class="rt" data-rt data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
@@ -41,16 +50,14 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
           <button
             class="rt-node" type="button" data-node-id={node.id} data-kind={node.kind}
             data-model={node.model} data-level={node.level} data-stage={node.stageKey}
-            data-parent-id={node.parentId} hidden={node.level > 0}
+            data-parent-id={node.parentId} data-tier="1" hidden={node.level > 0}
             aria-label={`${node.kind === 'shared' ? '共同主题' : node.model === 'wan' ? 'Wan' : 'H3'}：${node.title}`}
             aria-expanded="false" aria-controls="atlas-inspector"
             style={`left:${node.x}px;top:${node.y}px;width:${node.width}px;height:${node.height}px`}
           >
-            <span class="rt-node-kicker">{node.order && <b>{node.order}</b>}{node.kicker}</span>
-            <strong class="rt-node-short">{node.shortTitle}</strong>
-            <strong class="rt-node-title">{node.title}</strong>
-            <span class="rt-node-summary">{node.summary}</span>
-            <span class="rt-node-footer"><span>{node.kind === 'model' ? '展开模型' : node.kind === 'shared' ? '对照两侧' : '阅读摘要'}</span><span aria-hidden="true">↗</span></span>
+            <strong class="rt-node-title" data-block="title">{node.order && <b class="rt-node-order">{node.order}</b>}{node.title}</strong>
+            <span class="rt-node-summary" data-block="summary">{node.summary}</span>
+            <span class="rt-node-links" data-block="links">{linksOf(node).map((edge) => <span class="rt-node-link" data-side={sideOf(edge)}>{edge.reason}</span>)}</span>
             <span class="rt-node-port" aria-hidden="true"></span>
           </button>
         ))}
