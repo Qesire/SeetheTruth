@@ -2,6 +2,7 @@
 import { byId, itemPath, portalPath, catalog } from '../lib/catalog.js';
 import { buildResearchAtlas } from '../lib/research-atlas.js';
 import '../styles/research-tree.css';
+import '../styles/atlas-execution.css';
 
 const { tree } = Astro.props;
 const atlas = buildResearchAtlas(tree, { byId, itemPath, portalPath, relations: catalog.relations });
@@ -21,7 +22,7 @@ const linksOf = (node) => atlas.edges.filter((edge) => edge.source === node.id |
 const words = new Intl.Segmenter('zh', { granularity: 'word' });
 const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
 ---
-<section class="rt" data-rt data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
+<section class="rt" data-rt data-runtime={portalPath('runtime/micro-graph.js')} data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
   <div class="rt-toolbar">
     <div class="rt-search-wrap">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
@@ -80,6 +81,10 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
       <h2 data-rt-title></h2>
       <p class="rt-inspector-summary" data-rt-summary></p>
       <div class="rt-inspector-detail" data-rt-detail></div>
+      <div class="rt-execute">
+        <button type="button" data-execute="wan">展开 Wan 计算树</button>
+        <button type="button" data-execute="h3">展开 H3 计算树</button>
+      </div>
       <a class="rt-read-link" data-rt-open href="#">打开讲义<span aria-hidden="true">↗</span></a>
       <section class="rt-inspector-section"><h3>与它相连</h3><div data-rt-relations></div></section>
       <details class="rt-inspector-section rt-evidence"><summary>讲义与来源</summary><div data-rt-sources></div></details>
@@ -102,6 +107,7 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
     <div class="rt-legend"><span><i class="rt-line-solid" aria-hidden="true"></i>结构归属</span><span><i class="rt-line-dashed" aria-hidden="true"></i>主题对照</span>{atlas.edges.some((edge) => edge.type === 'dependency') && <span><i class="rt-line-arrow" aria-hidden="true"></i>阅读前置</span>}</div>
     <p><a href={portalPath('knowledge.gexf')} download="knowledge.gexf">导出知识关系（Gephi）</a> <span aria-hidden="true">·</span> <a href={sourceHref} target="_blank" rel="noreferrer">FFNDS · {sourceCommit}</a></p>
   </footer>
+  <div class="rt-flow" data-rt-flow hidden></div>
   <script type="application/json" data-rt-data set:html={json}></script>
 </section>
 

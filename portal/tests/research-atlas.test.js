@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { buildResearchAtlas } from '../src/lib/research-atlas.js';
 import { samplePath } from '../src/lib/atlas-path.js';
 import { knowledgeGraph, toGexf } from '../src/lib/knowledge-gexf.js';
+import { executionTree, projectExecution, paths } from '../src/lib/atlas-execution.js';
+import { runExperiment } from '../src/lib/atlas-experiment.js';
+import { drawFigure } from '../src/lib/atlas-figure.js';
+import { lectureCommit } from '../src/lib/atlas-lectures.js';
 
 const portal = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -190,4 +194,105 @@ test('an absent model stage or central comparison cannot silently disappear from
   const missingComparison = structuredClone(tree);
   missingComparison.band.compare = missingComparison.band.compare.filter((row) => row.stageKey !== 'attention');
   assert.throws(() => buildResearchAtlas(missingComparison, options), /Missing verified comparison attention/);
+});
+
+test('every prediction and layer has a unique place, every folded dependency retains its witnesses', () => {
+  for (const model of ['wan', 'h3']) {
+    const { layers, calls } = paths[model];
+    assert.throws(() => executionTree(model, calls), RangeError);
+    assert.throws(() => executionTree(model, 0, layers), RangeError);
+    for (const [step, layer] of [[0, 0], [1, 1], [2, 18], [calls - 1, layers - 1]]) {
+      const tree = executionTree(model, step, layer);
+      const copies = unit => tree.leaves.filter(n => n.jump?.unit === unit).map(n => n.jump.index);
+      assert.deepEqual(copies('step'), Array.from({ length: calls }, (_, i) => i).filter(i => i !== step));
+      assert.deepEqual(copies('layer'), Array.from({ length: layers }, (_, i) => i).filter(i => i !== layer));
+      const groups = [...tree.records.values()].filter(n => n.group);
+      const all = new Set(groups.map(n => n.id));
+      for (const open of [new Set(), all, ...groups.map(n => new Set([...n.parents, n.id]))]) {
+        const view = projectExecution(tree, open);
+        const expected = tree.leaves.flatMap(n => n.reads.filter(i => view.owner.get(i) !== view.owner.get(n.id)).map(i => i + '/' + n.id));
+        const actual = view.links.flatMap(link => {
+          assert.ok(view.nodes.get(link.from).rank < view.nodes.get(link.to).rank);
+          return link.reads.map(([a, b]) => {
+            assert.equal(view.owner.get(a), link.from);
+            assert.equal(view.owner.get(b), link.to);
+            return a + '/' + b;
+          });
+        });
+        assert.deepEqual(actual.sort(), expected.sort());
+        assert.ok(view.rows.every(r => r.length > 0 && r.length <= 3));
+        if (open === all) {
+          assert.equal(view.nodes.size, tree.leaves.length);
+          const svg = drawFigure(tree, view, { interactive: false });
+          assert.doesNotMatch(svg, /NaN|Infinity|<script|tabindex=/);
+          assert.equal(svg.match(/data-op=/g).length, tree.leaves.length);
+          assert.equal(svg.match(/data-read=/g).length, view.links.length);
+        }
+      }
+    }
+  }
+});
+
+test('model-specific tensor dependencies, tapped conditions and terminal states', () => {
+  assert.equal(tree.source.commit, lectureCommit);
+  const wan = executionTree('wan', 2, 39);
+  const h3 = executionTree('h3', 48, 49);
+  const reads = (tree, id) => tree.records.get(id).reads;
+  assert.match(wan.floor.parameterScope, /low_noise_model\.blocks\.39/);
+  assert.deepEqual(reads(wan, 'qheads'), ['qnorm']);
+  assert.deepEqual(reads(wan, 'crossk'), ['text']);
+  assert.deepEqual(reads(wan, 'crossq'), ['ln3']);
+  assert.deepEqual(reads(wan, 'afterCross'), ['crossout', 'afterSelf']);
+  assert.deepEqual(reads(wan, 'afterFFN'), ['afterCross', 'ffgate']);
+  assert.deepEqual(reads(wan, 'decode0'), ['step3']);
+  assert.deepEqual(reads(h3, 'qnorm'), ['qheads']);
+  assert.deepEqual(reads(h3, 'refNoise'), ['vae19']);
+  assert.deepEqual(reads(h3, 'reference'), ['refNoise']);
+  assert.deepEqual(reads(h3, 'targetV'), ['vout', 'position']);
+  assert.ok(reads(h3, 'nextV').includes('targetV'));
+  for (const graph of [wan, h3]) for (const n of graph.records.values()) {
+    const [path, lines] = n.lecture.href.split('#');
+    assert.ok(sourceRecords.some(r => r.href === path), path);
+    assert.match(lines, /^L\d+-L\d+$/);
+  }
+  assert.deepEqual(reads(h3, 'condition'), ['lang49']);
+  assert.deepEqual(reads(h3, 'finalText'), ['lang63']);
+  for (const [i, tap] of [8, 16, 24].entries()) assert.deepEqual(reads(h3, 'tap' + i), ['lang' + i, 'vision' + tap]);
+  assert.deepEqual(reads(h3, 'context'), ['prob', 'vheads']);
+  assert.deepEqual(reads(h3, 'act'), ['up', 'silu']);
+  assert.deepEqual(reads(h3, 'vhead'), ['scale']);
+  assert.deepEqual(reads(h3, 'ahead'), ['scale']);
+  assert.deepEqual(reads(h3, 'unpack'), ['nextV']);
+  assert.deepEqual(reads(h3, 'mono'), ['nextA']);
+  assert.ok(!h3.records.has('cross'));
+});
+
+test('teaching interventions obey attention, residual and joint normalization invariants', () => {
+  const core = require('../../learning_experience_core.js');
+  const run = id => runExperiment(core, 'wan', id);
+  const row = run('row');
+  assert.equal(row.trace, 115);
+  assert.ok(row.probes.get('prob').max < 1e-12);
+  assert.ok(Math.abs(row.probes.get('after_ffn').max - 1) < 1e-12);
+  const text = run('text');
+  assert.equal(text.probes.get('after_self').max, 0);
+  assert.ok(text.probes.get('after_cross').max > 0);
+  const rope = run('rope');
+  assert.equal(rope.probes.get('v_heads').max, 0);
+  assert.ok(rope.probes.get('prob').max > 0);
+  const gate = run('ffn');
+  const value = id => gate.current.session.trace.steps.find(s => s.id === id).values;
+  assert.deepEqual(value('after_ffn'), value('after_cross'));
+  assert.equal(gate.probes.get('ffn_down_bias').max, 0);
+  const single = run('channel');
+  for (const n of executionTree('wan').records.values()) {
+    if (n.probe) assert.ok(single.probes.has(n.probe), n.id);
+  }
+  assert.ok(single.probes.get('prob').max > 0);
+  const joint = runExperiment(core, 'h3', 'prune');
+  assert.ok(Math.abs(joint.probes.get('prob').a - 4 / 12) < 1e-12);
+  assert.ok(Math.abs(joint.probes.get('prob').b - 4 / 8) < 1e-12);
+  assert.ok(Math.abs(joint.probes.get('context').a - 44 / 12) < 1e-12);
+  assert.ok(Math.abs(joint.probes.get('context').b - 28 / 8) < 1e-12);
+  assert.throws(() => runExperiment(core, 'h3', 'text'), RangeError);
 });

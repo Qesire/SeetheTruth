@@ -19,6 +19,7 @@ export async function GET() {
         export { default as graphLayout } from './graph_layout.js';
         export { default as nd, wanVideoRoPE3DFrequency as wanFrequency } from './nd_tensor.js';
         export { default as snapshots } from './observation_snapshots.js';
+        export { default as observationUI } from './unified_observation_ui.js';
         export { default as stateMicroscope } from './state_microscope_ui.js';
       `,
       resolveDir: root,

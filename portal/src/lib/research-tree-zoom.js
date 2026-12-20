@@ -814,6 +814,10 @@ function createController(root) {
     const edge = selectionKind === 'edge' ? edgeById.get(selected) : null;
     const source = edge && byId.get(edge.source);
     const target = edge && byId.get(edge.target);
+    inspector.querySelectorAll('[data-execute]').forEach(button => {
+      const sides = [node, source, target].filter(n => n && n.model !== 'shared').map(n => n.model);
+      button.hidden = sides.length > 0 && !sides.includes(button.dataset.execute);
+    });
     textIn('[data-rt-title]', node?.title || edge?.label || '主题关系');
     textIn('[data-rt-summary]', node?.summary || (source && target ? `${source.title} ${edge.type === 'dependency' ? '→' : '↔'} ${target.title}` : ''));
     // Source details remain in graph data. Shared comparisons are displayed
@@ -886,6 +890,52 @@ function createController(root) {
     if (node.kind === 'shared') return [node, ...adjacent.get(node.id).filter((edge) => edge.type === 'bridge').map((edge) => byId.get(edge.source === node.id ? edge.target : edge.source))];
     if (node.kind === 'stage' && viewRect().width > 640) return [node, ...nodes.filter((entry) => stageFor(entry) === node.id && entry.kind === 'topic')];
     return [node];
+  }
+  const flowHost = root.querySelector('[data-rt-flow]');
+  let flow;
+  let flowOrigin;
+  let flowRequest = 0;
+  function closeExecution() {
+    flowRequest++;
+    flow?.destroy();
+    flow = null;
+    flowHost.hidden = true;
+    flowHost.replaceChildren();
+    delete root.dataset.executing;
+    for (const el of root.querySelectorAll(':scope > [data-flow-inactive]')) {
+      el.inert = false;
+      delete el.dataset.flowInactive;
+    }
+    (flowOrigin || viewport).focus({ preventScroll: true });
+    flowOrigin = null;
+  }
+  async function openExecution(model, context, origin) {
+    if (!flowHost || !flowHost.hidden) return;
+    cancelAnimation();
+    closeSearch();
+    flowOrigin = origin;
+    const ticket = ++flowRequest;
+    root.dataset.executing = model;
+    for (const el of root.querySelectorAll(':scope > .rt-frame, :scope > .rt-toolbar, :scope > .rt-caption')) {
+      if (!el.inert) { el.inert = true; el.dataset.flowInactive = ''; }
+    }
+    flowHost.hidden = false;
+    flowHost.innerHTML = '<button type="button" data-flow-exit>← 返回根图谱</button><p>正在展开模型…</p>';
+    flowHost.firstElementChild.focus({ preventScroll: true });
+    try {
+      const { mountExecution } = await import('./atlas-workbench.js');
+      if (ticket !== flowRequest || destroyed) return;
+      flow = mountExecution(flowHost, { model, context, nodes, instance, runtime: root.dataset.runtime });
+    } catch (error) {
+      if (ticket !== flowRequest || destroyed) return;
+      flowHost.innerHTML = '<button type="button" data-flow-exit>← 返回根图谱</button><p role="alert">计算树加载失败，请返回重试。</p>';
+      console.error(error);
+    }
+  }
+  function activateNode(element) {
+    const node = byId.get(element.dataset.nodeId);
+    if (flowHost && node?.kind === 'model') openExecution(node.model, node, element);
+    else selectNode(element.dataset.nodeId);
   }
   function selectNode(id, options = {}) {
     const node = byId.get(id);
@@ -1195,6 +1245,14 @@ function createController(root) {
     }
   }, { capture: true });
   on(root, 'click', (event) => {
+    if (event.target.closest('[data-flow-exit]')) { closeExecution(); return; }
+    const execute = event.target.closest('[data-execute]');
+    if (execute) {
+      const edge = edgeById.get(selected);
+      const context = byId.get(selected) || [byId.get(edge?.source), byId.get(edge?.target)].find(n => n?.model === execute.dataset.execute);
+      openExecution(execute.dataset.execute, context, execute);
+      return;
+    }
     const control = event.target.closest('[data-rt-act]');
     if (control) {
       const action = control.dataset.rtAct;
@@ -1220,7 +1278,7 @@ function createController(root) {
     if (event.detail > 1) return;
     const node = event.target.closest('[data-node-id]');
     const edge = event.target.closest('[data-edge-id]');
-    if (node) selectNode(node.dataset.nodeId);
+    if (node) activateNode(node);
     else if (edge) selectEdge(edge.dataset.edgeId);
   });
   on(viewport, 'dblclick', (event) => {
@@ -1308,7 +1366,7 @@ function createController(root) {
     } else { gesture = null; root.dataset.dragging = 'false'; viewport.dataset.dragging = 'false'; }
     if (tapTarget) {
       consumedTouchTap = true;
-      if (tapTarget.dataset.nodeId) selectNode(tapTarget.dataset.nodeId);
+      if (tapTarget.dataset.nodeId) activateNode(tapTarget);
       else if (tapTarget.dataset.edgeId) selectEdge(tapTarget.dataset.edgeId);
     }
     persist();
@@ -1338,6 +1396,7 @@ function createController(root) {
   on(root, 'keydown', (event) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
+    if (flowHost && !flowHost.hidden) { closeExecution(); return; }
     if (results && !results.hidden) { closeSearch(); search?.focus(); }
     else if (selected) clearSelection(true);
     else cancelAnimation();
@@ -1451,6 +1510,7 @@ function createController(root) {
   else root.dataset.rtFits = 'true';
 
   function destroy() {
+    if (flowHost && !flowHost.hidden) closeExecution();
     persist();
     destroyed = true;
     cancelAnimation();
