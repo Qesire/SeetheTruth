@@ -6,6 +6,10 @@
 
 启动下方的本地服务后，打开[双模型图谱](http://127.0.0.1:8765/portal/dist/research-tree/)。电脑和横屏手机共用一张可缩放画布。点模型进入主干，点“跨层”沿行地址追踪前后写回，点“源码层”检查当前调用的求值次序。橙线标出选中值的保留区间。
 
+在[H3 分开投影](http://127.0.0.1:8765/portal/dist/research-tree/?model=h3&math=projection&level=source&op=q&line=i0&variant=normal&timing=cuda)里，左侧小尺给出一次局部 CUDA 流计时。也可以点「时标」选 CPU、载入本地记录或回到逻辑次序。内置计时采用 16 行教学输入、随机权重和模型规定的通道宽度。[测量范围和导入格式](docs/atlas-execution-design.md#缩微时标)列出了具体条件。
+
+沿线移动指针可以同时高亮两个端点。橙色虚框表示起点，青色实框表示终点。屏外端点有可点击的缩略图。在计算图点线锁定后，用 `[`、`]` 切换分支，按 `Home` 到起点，`End` 到终点，`Esc` 取消。横屏触摸时直接点线。
+
 可以从 [Wan 的有效键值行](http://127.0.0.1:8765/portal/dist/research-tree/?model=wan&math=address&op=kPacked&step=3&layer=21&level=ops) 运行补零对照，或从 [H3 的联合投影](http://127.0.0.1:8765/portal/dist/research-tree/?model=h3&math=projection&op=q&step=3&layer=21&level=source&variant=fused&qkv=fused&line=i1) 看一次拆分产生三个输出。图上时刻按源码求值或数学依赖定义，实际耗时需要另行采样。模型规格与合成教学读数分别标明。
 
 [计算图设计与复核方法](docs/atlas-execution-design.md)说明时序、闭包、张量刻度、实现版本和离线导出。构建后可在仓库根目录运行 `node portal/scripts/export-atlas.cjs`，把图谱、12 篇推导和实验引擎写入 `portal/dist/SeetheTruth-Atlas.html`。

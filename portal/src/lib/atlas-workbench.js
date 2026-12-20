@@ -2,6 +2,8 @@ import { executionTree, projectExecution, paths } from './atlas-execution.js';
 import { drawFigure, escape, format, reading } from './atlas-figure.js';
 import { interventions, runExperiment } from './atlas-experiment.js';
 import { createSurface } from './atlas-surface.js';
+import { createTimingControl, projectionSample, timingMenu, timingStrip } from './atlas-timing-control.js';
+import { projectTiming, sameTiming } from './atlas-durations.js';
 import { mathById, structures, structureURL, executionSearch, replaceExecution } from './atlas-math.js';
 import { projectMathematics, mathAt } from './atlas-projection.js';
 import { handoffs, timeLabel, timeSpans } from './atlas-time.js';
@@ -95,6 +97,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   let tree = executionTree(model, at(context?.step, spec.calls), at(context?.layer, spec.layers),
     {fused:context?.fused || (context?.variant==='fused' && !context?.op?.startsWith('refine'))});
   let view, math, selected, runtimeAPI, result, generation = 0;
+  let timing=context?.timing?projectionSample(tree,context.timing):null;
   let compact, guide;
   let nextLine=context?.line, nextVariant=context?.variant;
   const anchors = [
@@ -124,14 +127,22 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
           </div>
           <button type="button" data-next-op aria-label="下一个操作">→</button>
           <button type="button" data-play-source hidden>▶ 本段</button>
+          <button type="button" data-timing aria-pressed="false" aria-expanded="false" title="打开实测缩微标尺">时标</button>
           <button type="button" data-continuity title="缩到三层，追踪每种模态的延续">跨层</button>
           <button type="button" data-semantic title="缩小显示数学结构，放大还原操作">数学层</button>
           <button type="button" data-inside title="展开此处实际求值、视图、搬运与读写">源码层</button>
         </div>
         <div class="af-fields" data-outlines aria-label="闭包图层"></div>
-        <div class="af-canvas" data-drawing tabindex="0" aria-label="计算图。滚动浏览，按住 Ctrl 加滚轮或双指缩放，左右方向键逐项移动。"></div>
+        <div class="af-diagram">${timingStrip}
+          <div class="af-canvas" data-drawing tabindex="0" aria-label="计算图。滚动浏览，按住 Ctrl 加滚轮或双指缩放，左右方向键逐项移动。点线锁定，左右方括号切换连线，Home 到起点，End 到终点，Esc 取消。"></div>
+        </div>
+        ${timingMenu}
       </div>
       <aside class="af-panel" data-panel aria-label="当前操作和干预">
+        <details class="af-interval" data-interval hidden>
+          <summary data-interval-summary></summary>
+          <p data-interval-text></p>
+        </details>
         <details class="af-retained" data-retained hidden>
           <summary>此处还要保留哪些值</summary>
           <div data-retained-list></div>
@@ -161,7 +172,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
         <div data-neighbors></div>
       </aside>
     </div>
-    <div class="af-key"><span data-axis-caption>↓ 逻辑次序 τ · 组内按求值先后错开 · // 折叠</span><span class="af-life-key">■ 产生　● 读取　○ 已折叠</span><span>Ctrl + 滚轮缩放</span><span data-scope></span></div>`;
+    <div class="af-key"><span data-axis-caption>↓ 逻辑次序 τ · 组内按求值先后错开 · // 折叠</span><span class="af-life-key">■ 产生　● 读取　○ 已折叠</span><span title="悬停追踪 · 点线锁定 · [ ] 换线 · Esc 取消 · Ctrl + 滚轮缩放">点线锁定 · [ ] 换线</span><span data-scope></span></div>`;
   const drawing = get('drawing');
   const panel = get('panel');
   const updateInstruction = createInstructionPanel(get('micro-panel'));
@@ -211,6 +222,32 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     bar: get('outlines'), box: get('boundaries'), surface, initial: context?.field, compare: context?.compare,
     signal: abort.signal, change: () => describeStructure(view.nodes.get(selected)),
   });
+  const ruler=createTimingControl(host,{
+    surface,signal:abort.signal,state:()=>({tree,timing}),
+    apply(record) {
+      const local=surface.level==='source';
+      const jump=record?.example && (!record.byOp.has(selected) || surface.level==='continuity');
+      // A sparse import may only cover a leaf hidden in a folded module.
+      // Open that leaf instead of attributing its time to the entire group.
+      const folded=record?.site==='ops' && !projectTiming(record,surface.sheet).size;
+      if(jump) locate('q');
+      else if(folded) locate(record.events[0].ops[0]);
+      else if(local) { nextLine=surface.instruction.id; nextVariant=surface.source.variant; }
+      timing=record;
+      render();
+      if(jump) surface.setZoom(1.54,null,false,true);
+      else if(folded) surface.setZoom(1,null,false,true);
+    },
+    visit(event) {
+      playback.stop();
+      if(surface.level==='source') chooseLine(event.ids[0]);
+      else {
+        locate(event.ops[0]);
+        if(view.nodes.has(selected)) highlight(false,true);
+        else render();
+      }
+    },
+  });
   get('step').value = tree.step;
   get('layer').value = tree.layer;
   if (wan && group === 'write') edit.value = 'ffn';
@@ -255,7 +292,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     // A copied address reopens the same occurrence, even when a formula
     // has several applications. Other query parameters belong to the page.
     const q=new URLSearchParams(executionSearch(location));
-    if (!surface.abstract && surface.level!=='source' && !fields.active && !q.has('math')) return;
+    if (!surface.abstract && surface.level!=='source' && !fields.active && !q.has('math') && !timing?.example) return;
     const params = new URLSearchParams(structureURL('', model, family, tree.step, tree.layer, n.id));
     params.forEach((value, key) => q.set(key, value));
     if (surface.level === 'math') q.delete('level');
@@ -269,6 +306,8 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     }
     if (tree.fused) q.set('qkv','fused');
     else q.delete('qkv');
+    if (timing?.example) q.set('timing',timing.clock);
+    else q.delete('timing');
     if (fields.active) q.set('field', fields.active);
     else q.delete('field');
     if (fields.comparison) q.set('compare', fields.comparison);
@@ -359,6 +398,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   }
   on(get('retained'),'toggle',()=>showRetained(view.nodes.get(selected)));
   function showTime(n, local=false) {
+    ruler.sync();
     const { clock } = tree;
     const spans = timeSpans(tree, n.members);
     const label = ([a,b]) => a === b ? String(a + 1) : (a + 1) + '–' + (b + 1);
@@ -460,7 +500,6 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     get('trace').hidden = !probe?.id;
     get('trace').open = false;
     get('observe').replaceChildren();
-    panel.scrollTop = 0;
   }
   // Request and decode nodes are unique. Opening one by name or by a
   // wire should show the same boundary as stepping to it on the clock.
@@ -478,13 +517,16 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   function highlight(focus, align) {
     if (atBoundary()) return render({focus,align:true});
     const point = view.nodes.get(selected);
-    surface.mark(point, focus, align,nextLine,nextVariant);
-    nextLine=null;
-    nextVariant=null;
-    inspect(point);
-    showTime(point);
-    fields.update(tree, point);
-    describeStructure(point);
+    // Both columns are ready before either one commits scroll or focus.
+    surface.mark(point,focus,align,nextLine,nextVariant,()=>{
+      nextLine=null;
+      nextVariant=null;
+      inspect(point);
+      showTime(point);
+      fields.update(tree,point);
+      describeStructure(point);
+    });
+    panel.scrollTop=0;
   }
   function render({ focus = false, align = true } = {}) {
     playback.stop();
@@ -493,7 +535,8 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     math = projectMathematics(tree);
     selected = view.owner.get(selected) || selected;
     compact = drawing.clientWidth < 620;
-    surface.mount(tree, view, math, result, compact);
+    if(timing && !sameTiming(timing,tree)) timing=null;
+    surface.mount(tree, view, math, result, compact,timing);
     highlight(focus, align);
   }
   function resetResult() {
@@ -569,11 +612,11 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   });
   function download() {
     const projection = surface.abstract ? projectMathematics(tree) : projectExecution(tree, expanded);
-    const options = { experiment: result, uid, interactive: false, closures: fields.enabled, selected };
+    const options = { experiment: result, uid, interactive: false, closures: fields.enabled, selected, timing };
     const micro=surface.level==='source';
     const svg = micro ? drawMicro(tree,surface.source,{...options,small:compact,selected:surface.instruction.id}):
       surface.level === 'continuity' ? continuityWindow(tree,options).svg : drawFigure(tree, projection, options);
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([surface.annotate(svg)], { type: 'image/svg+xml;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `${model}-step-${tree.step + 1}-block-${tree.layer}${micro?'-source-'+surface.source.site.key+'-'+surface.source.variant:surface.abstract ? '-' + surface.level : ''}${result&&!micro ? '-' + result.edit.id : ''}.svg`;
@@ -593,10 +636,11 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     const op=target.results?.includes(selected)?selected:target.results?.[0]||target.op;
     if (op===selected && surface.level==='source') {
       const n=view.nodes.get(selected);
-      surface.mark(n,focus,align,nextLine);
-      nextLine=null;
-      showTime(n,true);
-      updateAddress(n,mathAt(math,n).family);
+      surface.mark(n,focus,align,nextLine,null,()=>{
+        nextLine=null;
+        showTime(n,true);
+        updateAddress(n,mathAt(math,n).family);
+      });
       panel.scrollTop=0;
       return;
     }
@@ -679,6 +723,10 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       nextVariant=d.variant;
       if (surface.source.site.key==='qkv' && (d.variant==='fused')!==tree.fused) {
         tree=executionTree(model,tree.step,tree.layer,{fused:d.variant==='fused'});
+        if(timing?.example) timing=projectionSample(tree,timing.clock);
+        render();
+      } else if(timing?.site===surface.source.site.key && d.variant!==timing.variant) {
+        timing=null;
         render();
       } else highlight(false,true);
       get('micro-panel').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -849,7 +897,12 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   on(get('inside'),'focus',e=>{ if (e.target.matches(':focus-visible')) surface.previewSource(); });
   const observer = new ResizeObserver(() => {
     if (!drawing.clientWidth) return;
-    if (compact !== (drawing.clientWidth < 620)) render();
+    if (compact !== (drawing.clientWidth < 620)) {
+      const saved=surface.captureView();
+      if(surface.level==='source') { nextLine=surface.instruction.id; nextVariant=surface.source.variant; }
+      render();
+      surface.resize(saved);
+    }
     else surface.resize();
   });
   if (opening) {

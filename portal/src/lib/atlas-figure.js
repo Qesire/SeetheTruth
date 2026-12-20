@@ -9,6 +9,9 @@ import { sourceScope } from './atlas-sources.js';
 import { lifeBand } from './atlas-lifespan.js';
 import { drawObservation } from './atlas-observation.js';
 import { route, drawFinger } from './atlas-routing.js';
+import { drawWire, wireMarkers } from './atlas-wires.js';
+import { projectTiming, timeMeta, timeText } from './atlas-durations.js';
+import { printScale } from './atlas-time-scale.js';
 import { outputPort } from './atlas-tensors.js';
 import { profile, profiles, outline, lane } from './atlas-shapes.js';
 
@@ -36,7 +39,8 @@ const tickInk = '#465d68';
 // A result is centred on its logical completion. Section titles occupy the
 // existing inter-row space. A hidden interval gets an explicit axis break,
 // never a new duration for an otherwise identical read.
-function diagramLayout(view, small, hasResult, legendHeight) {
+function diagramLayout(view, small, hasResult, legendHeight, timing) {
+  const clock=view.intervals=projectTiming(timing,view);
   const math = view.kind === 'math';
   const maxCols = Math.max(...view.rows.map(row => row.length));
   const paper = math ? (small ? (maxCols > 2 ? 616 : 454) : 714) : small ? (maxCols > 3 ? 652 : 562) : 804;
@@ -58,12 +62,18 @@ function diagramLayout(view, small, hasResult, legendHeight) {
     }
     if (sections.at(-1)?.label !== section) sections.push({ label:section, y:y - 16 });
     const slots=[...new Set(row.map(n=>n.offset))].sort((a,b)=>a-b);
-    ticks.push({ at:tick, y:y + height/2, slots });
+    // Keep the logical tick, contact clearance and order of unobserved
+    // operations. The observed completion fits inside a quarter-tick band.
+    const positions={};
+    const measured=row.every(n=>clock.has(n.id));
+    ticks.push({ at:tick, y:y + height/2, slots, ...(measured?{positions}:{}) });
     const pitch = math ? (small && maxCols > 2 ? 186 : 204) : small ? 165 : 226;
     row.forEach((n,i) => {
       const branch = math ? null : lane(n.id);
       n.x = gutter + paper/2 + pitch*(branch ?? i-(row.length-1)/2);
-      n.y = y + n.offset*unit;
+      const dy=measured?(clock.get(n.id).end/timing.total-.5)*unit/4:n.offset*unit;
+      if (measured) positions[n.offset]=dy;
+      n.y = y + dy;
       n.width = (math ? 176 : small ? (row.length===3 || branch!==null ? 144 : 154) : 200) +
         (row.length === 1 && branch===null ? (small && !math ? 92 : 60) : 0);
       n.height = height;
@@ -91,45 +101,44 @@ function ruler(scale, text) {
     y = mid+9;
   }
   stem(ticks.at(-1).y + 21);
-  for (const { at, y, minor, slots } of ticks) {
+  for (const { at, y, minor, slots, positions } of ticks) {
     parts.push(`<path data-tick-mark="${at}" d="M${x-4} ${y}h${minor?7:12}" stroke="${ink}" stroke-width="${minor?1:1.7}"/>`);
     if (!minor) parts.push(text(x-8,y+5,String(at+1),14,tickInk,false,'end'));
-    for (const offset of slots||[]) if (offset)
-      parts.push(`<path data-subtick="${offset}" d="M${x} ${y+offset*scale.unit}h7" stroke="#445f68" stroke-width="1.5"/>`);
+    for (const offset of slots||[]) if (offset||positions)
+      parts.push(`<path data-subtick="${offset}" d="M${x} ${y+(positions?.[offset]??offset*scale.unit)}h7" stroke="${positions?'#994413':'#445f68'}" stroke-width="1.5"/>`);
   }
   return parts.join('');
 }
 
 
-export function drawFigure(tree, view, { experiment, small = false, uid = 'flow', interactive = true, mathView, closures = [], selected } = {}) {
+export function drawFigure(tree, view, { experiment, small = false, uid = 'flow', interactive = true, mathView, closures = [], selected, timing } = {}) {
   const math = view.kind === 'math';
   const columns = small ? 2 : 3;
   const legendHeight = interactive || !closures.length ? 0 : 25 * Math.ceil(closures.length / columns) + 26;
   const measurementHeight = !interactive && experiment?.shape ? 190 : 0;
-  const { width, height, sections, scale } = diagramLayout(view, small, !!experiment, legendHeight + measurementHeight);
+  const { width, height, sections, scale } = diagramLayout(view, small, !!experiment, legendHeight + measurementHeight, timing);
+  const measured=view.intervals.size>0, inset=!interactive&&measured?144:0;
   const { wires, contacts } = route(tree, view, width, gutter);
   const wan = tree.model === 'wan';
   const ink = wan ? '#195c66' : '#674887';
   const tint = wan ? '#e2efeb' : '#eee8f4';
   const gold = '#a44812';
-  const palette = { muted: '#647a80', active: ink };
   const title = `${tree.spec.title}   /   预测 ${tree.step + 1} / ${tree.spec.calls}   ·   第 ${tree.layer + 1} 层`;
   const text = (x, y, s, size, color, strong = false, align = 'middle') =>
     `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${align}" font-weight="${strong ? 650 : 400}">${escape(s)}</text>`;
   const parts = [
-    `<svg xmlns="http://www.w3.org/2000/svg" data-figure="${math ? 'math' : 'ops'}" data-tick-unit="${scale.unit}" role="group" aria-label="${escape(title)}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="system-ui, 'Microsoft YaHei', sans-serif">`,
-    `<title>${escape(title)}</title><desc>纵距按逻辑时刻 τ 等分。独立分支按源码求值次序上下错开，协同输出同高。双斜线标出折叠间隔。箭头表示读取。虚线气泡表示调用内的数学分解。刻度与实际耗时无关。</desc>`,
-    interactive ? '' : `<rect width="100%" height="100%" fill="#faf9f3"/>`,
-    '<defs>' + Object.entries(palette).map(([kind, color]) =>
-      `<marker id="${uid}-${kind}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 8,4 0,8Z" fill="${color}"/></marker>`).join('') + '</defs>',
+    `<svg xmlns="http://www.w3.org/2000/svg" data-figure="${math ? 'math' : 'ops'}" data-tick-unit="${scale.unit}" role="group" aria-label="${escape(title)}" viewBox="${-inset} 0 ${width+inset} ${height}" width="${width+inset}" height="${height}" font-family="system-ui, 'Microsoft YaHei', sans-serif">`,
+    `<title>${escape(title)}</title><desc>纵距按逻辑时刻 τ 等分。${measured?'实测小尺等时，整行有记录时组内位置按完成时刻偏移。':'独立分支按源码求值次序上下错开，协同输出同高。刻度与实际耗时无关。'}双斜线标出折叠间隔。箭头表示读取。虚线气泡表示调用内的数学分解。</desc>`,
+    interactive ? '' : `<rect x="${-inset}" width="100%" height="100%" fill="#faf9f3"/>`,
+    '<defs>' + wireMarkers(uid) + '</defs>',
     text(width / 2, 31, title, small ? 17 : 20, ink, true),
-    text(width / 2, 56, (math ? '同符号同结构' : tree.spec.schedule) + '   ·   ↓ 纵距按逻辑时刻   ·   // 折叠间隔', 14, '#495859'),
+    text(width / 2, 56, (measured?timing.label+' · 小尺等时':math ? '同符号同结构' : tree.spec.schedule) + '   ·   ↓ 纵距按逻辑时刻   ·   // 折叠间隔', 14, '#495859'),
   ];
   if (!interactive) {
     const metadata = {
       model: tree.model, step: tree.step, layer: tree.layer, time: tree.time, expert: tree.expert, selected, fusedQKV: tree.fused,
       projection: math ? 'math' : 'operations', logicalLength: tree.clock.total, reference:sourceScope(tree),
-      timeline: { tickCount:tree.clock.tickCount, ...scale }, profiles,
+      timeline: { tickCount:tree.clock.tickCount, ...scale }, timing:timeMeta(timing,view.intervals), profiles,
       closures: closures.map(c => ({ ...c, members: [...c.members] })),
       articles: math ? Object.fromEntries(Array.from(mathById, ([k, s]) => [k, s.slug])) : undefined,
       experiment: experiment && { id: experiment.edit.id, scope: experiment.scope, evidence: experiment.current.evidence, shape: experiment.shape },
@@ -149,6 +158,11 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
       links: wires.map(({from,to,reads,send})=>({from,to,reads,port:send.spec})),
     };
     parts.push('<metadata>' + escape(JSON.stringify(metadata)) + '</metadata>');
+    if(measured) {
+      const id=math && tree.records.has(selected)?mathAt(view,tree.records.get(selected))?.id:selected;
+      const anchor=view.nodes.get(view.intervals.has(id)?id:view.intervals.keys().next().value);
+      parts.push(printScale(timing,view.intervals.get(id),Math.max(28,Math.min(height-420,anchor.y-110))));
+    }
   }
   if (experiment) {
     parts.push(text(width / 2, 80, experiment.scope, 14, gold, true));
@@ -175,19 +189,22 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
   if (!interactive && selected) parts.push(lifeBand(tree,view,tree.records.get(selected)));
   for (const link of wires) {
     const hint = link.reads.map(([a, b]) => tree.records.get(a).label + ' → ' + tree.records.get(b).label).join(' / ');
-    parts.push(`<path data-read="${link.from}/${link.to}" d="${link.path}" fill="none" stroke="${palette.muted}" stroke-width="1.5" opacity=".9" marker-end="url(#${uid}-muted)"><title>${escape(hint+' · '+link.send.spec.label)}</title></path>`);
+    parts.push(drawWire(link, view.nodes, uid, interactive, escape(hint+' · '+link.send.spec.label),
+      !interactive && (link.from===selected || link.to===selected)));
   }
   for (const sec of sections) {
     parts.push(text(gutter+44, sec.y, sec.label, 14, ink, true, 'start').replace('<text ', '<text paint-order="stroke" stroke="#faf9f3" stroke-width="5" '));
   }
   for (const row of view.rows) for (const n of row) {
     const { x, y, width: w, height: h } = n;
+    const interval=view.intervals.get(n.id);
+    const elapsed=interval?' · 实测 '+timeText(interval.duration):'';
     const result = reading(tree, experiment, n);
     const changed = result && (result.metric || result.max > 1e-12);
     const family = mathById.get(math ? n.family : mathView && mathAt(mathView, n)?.family);
     if (math) {
       const detail = n.members.map(id => tree.records.get(id).label).join('、');
-      const caption = family.name + ' · ' + n.label + '，' + n.value;
+      const caption = family.name + ' · ' + n.label + '，' + n.value + elapsed;
       const attrs = interactive ? `tabindex="0" role="button" aria-label="${escape(caption)}" aria-pressed="false"` : '';
       const line = result ? 0 : (h - 60) / 2;
       parts.push(`<g data-math-node="${n.id}" data-tick="${n.tick}" data-offset="${n.offset}" data-family="${n.family}" color="${family.color}" transform="translate(${x} ${y})" ${attrs}><title>${escape(caption + '。' + detail)}</title>`);
@@ -204,7 +221,7 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
     }
     const bg = n.group ? tint : '#fffefa';
     const kind=profile(n);
-    const caption = n.label + '，' + n.value + '，'+profiles[kind] + (n.group ? '，展开' : n.jump ? '，定位' : '');
+    const caption = n.label + '，' + n.value + '，'+profiles[kind] + (n.group ? '，展开' : n.jump ? '，定位' : '') + elapsed;
     const mark = n.group ? '+' : n.jump ? '↳' : '';
     const line = result ? 0 : (h - 68) / 2;
     const label = shortTitle(n.label);

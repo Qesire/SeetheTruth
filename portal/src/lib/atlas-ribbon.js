@@ -41,7 +41,13 @@ export function createMathRibbon(svg, byId, rectOf) {
         'data-math-model': model, color: item.color });
       const a = el('text', { x: 10, y: 5, 'font-size': 15, 'text-anchor': 'middle', 'font-weight': 620,
         fill: item.color }, side ? item.formula : item.name);
-      const line = el('path', { fill: 'none', stroke: item.color, 'stroke-width': 1.6, opacity: .48 });
+      const keyId='ribbon/'+model+'/'+key+'/'+item.id;
+      const link = el('g', {'data-ribbon-wire':keyId,
+        'data-endpoints':[models[side].id,center.id].join(' '),'aria-hidden':'true'});
+      const line = el('path', { fill: 'none', stroke: item.color, 'stroke-width': 1.6, opacity: .56, 'data-shaft':'' });
+      const hit = el('path',{fill:'none',stroke:'transparent','stroke-width':11,'vector-effect':'non-scaling-stroke'});
+      link.append(line,hit);
+      group.dataset.via=keyId;
       const c = el('g', {});
       const base = el('rect', { x: -65, y: -18, width: 130, height: 36, rx: 18, fill: item.tint,
         stroke: item.color, 'stroke-opacity': .34, 'stroke-width': 1.2 });
@@ -51,8 +57,8 @@ export function createMathRibbon(svg, byId, rectOf) {
         fill: item.color });
       c.append(base, glyph, a, short);
       group.append(el('title', {}, title), c);
-      layer.append(line, group);
-      badges.push({ group, c, base, glyph, a, short, line, side, i, item });
+      layer.append(link, group);
+      badges.push({ group, c, base, glyph, a, short, line, hit, link, side, i, item });
     }
     rows.push({ center, models, items, badges });
   }
@@ -128,7 +134,7 @@ export function createMathRibbon(svg, byId, rectOf) {
       const tiny = space < 102 || portrait;
       const factor = portrait ? Math.min(.81, (view.width - 34) / 394)
         : tiny ? Math.min(.81, (space - 6) / 94) : Math.min(1.07, (space - 13) / 130);
-      for (const { group, c, base, glyph, a, short, line, side, i, item } of badges) {
+      for (const { group, c, base, glyph, a, short, line, hit, link, side, i, item } of badges) {
         const show = alpha > 0 && (portrait || space > 34);
         const cx = portrait ? m.x + m.width / 2 + ((side ? 1 : -1) * Math.min(87, view.width / 4) +
           (i - (items.length - 1) / 2) * 99 * factor) / z : (start[side] + end[side]) / 2;
@@ -137,15 +143,17 @@ export function createMathRibbon(svg, byId, rectOf) {
         const onScreen = enabled && show && x + z * cx > 0 && x + z * cx < view.width &&
           y + z * cy > 0 && y + z * cy < view.height;
         group.setAttribute('tabindex', onScreen ? '0' : '-1');
-        group.style.display = line.style.display = show ? '' : 'none';
+        group.style.display = link.style.display = show ? '' : 'none';
         if (!show) continue;
         const size = factor / z;
         c.setAttribute('transform', `translate(${cx} ${cy}) scale(${size})`);
         const prev = start[side];
         const next = end[side];
         const gap = next - prev;
-        line.setAttribute('d', portrait ? `M${cx} ${m.y + m.height} V${cy}` :
-          `M${prev} ${mid} C${prev + gap * .15} ${mid} ${prev + gap * .12} ${cy} ${cx} ${cy} S${next - gap * .15} ${mid} ${next} ${mid}`);
+        const path=portrait ? `M${cx} ${m.y + m.height} V${cy}` :
+          `M${prev} ${mid} C${prev + gap * .15} ${mid} ${prev + gap * .12} ${cy} ${cx} ${cy} S${next - gap * .15} ${mid} ${next} ${mid}`;
+        line.setAttribute('d',path);
+        hit.setAttribute('d',path);
         line.setAttribute('stroke-width', 1.25 / z);
         const mode = portrait ? 'portrait' : tiny ? 'small' : 'normal';
         if (group.dataset.small !== mode) {

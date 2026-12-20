@@ -1,4 +1,7 @@
 import { escape, shortTitle } from './atlas-figure.js';
+import { drawWire, wireMarkers } from './atlas-wires.js';
+import { projectTiming, timeMeta, timeText } from './atlas-durations.js';
+import { printScale } from './atlas-time-scale.js';
 import { actionKinds } from './atlas-instructions.js';
 import { route, drawFinger, siteScale } from './atlas-routing.js';
 import { outline } from './atlas-shapes.js';
@@ -29,16 +32,23 @@ export function variants(view) {
     options.includes('fa2')?[view.site.key.startsWith('vision')?'分段调用':'FA3','FA2']:['参考路径'];
 }
 
-export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closures=[],small=false}={}) {
+export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closures=[],small=false,timing}={}) {
   const {site,rows,nodes,variant}=view;
+  const clock=view.intervals=projectTiming(timing,view);
+  const measured=clock.size>0, inset=!interactive&&measured?144:0;
   // Leave room for both the clock and all three branches on a short
   // landscape screen. Keep the same type and the same vertical tick pitch.
-  const gutter=small?84:92, width=small?760:896, mid=(gutter+width)/2, unit=124, h=80, entryH=66;
-  let y=102;
+  const gutter=small?84:92, width=small?760:896, mid=(gutter+width)/2, unit=measured?111:124, h=measured?74:80, entryH=66;
+  let y=102, timeY=0;
   const text=(x,y,t,size,ink,bold,anchor='middle')=>
     `<text x="${x}" y="${y}" fill="${ink}" text-anchor="${anchor}" font-size="${size}" font-weight="${bold?650:400}">${escape(t)}</text>`;
   for (const row of rows) {
     const input=!!row[0].origin;
+    // Leave a legible footprint for each source expression. The whole
+    // measured interval adds at most 68 units, even after a long pause.
+    // Concurrent work can finish out of order. Preserve source order and
+    // carry the exact (possibly overlapping) intervals on the linear strip.
+    if (measured && !input) timeY=Math.max(timeY,68*clock.get(row[0].id).end/timing.total);
     row.forEach((n,i)=>{
       const lane=input?i-(row.length-1)/2:n.lane;
       const tight=small && !(input && row.length===2);
@@ -46,11 +56,12 @@ export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closu
       n.x=mid+lane*(tight?202:238);
       n.width=side ? (tight?188:224) : 302;
       n.height=input?entryH:h;
-      n.y=y;
+      n.y=y+timeY;
     });
     y+=input?entryH+48:unit;
   }
-  const height=y+4, cursor=selected&&nodes.get(selected);
+  y+=timeY;
+  const height=Math.max(y+4,inset?454:0), cursor=selected&&nodes.get(selected);
   view.pinUnit=siteScale(view);
   const {wires,contacts}=route(tree,view,width,gutter,(_,link)=>sourcePort(view,link));
   const title=tree.spec.title+'   /   '+site.label;
@@ -58,21 +69,21 @@ export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closu
   const op=tree.records.get(site.ids[0]);
   const scope=op.zone==='request'?'准备':op.zone==='decode'?'解码':
     '预测 '+(tree.step+1)+(op.zone==='block'?' · 层 '+(tree.layer+1):'');
-  const palette={muted:'#71828b',active:tree.model==='wan'?'#195c66':'#674887'};
-  const styles=Object.entries(palette).map(([tag,color])=>
-    `<marker id="${uid}-${tag}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8Z" fill="${color}"/></marker>`).join('');
+  const styles=wireMarkers(uid);
   const parts=[
-    `<svg xmlns="http://www.w3.org/2000/svg" data-figure="source" data-tick-unit="${unit}" data-site="${site.key}" data-mode="${variant}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="system-ui, 'Microsoft YaHei', sans-serif" role="group" aria-label="${escape(title)}">`,
-    `<title>${escape(title)}</title><desc>上方输入在进入时已就绪。带序号的操作按参考实现的求值次序等距排列，同高表示同一次拆分，虚线标记条件分支。时间间距不计 GPU 耗时。</desc>`,
-    interactive?'':`<rect width="100%" height="100%" fill="#faf9f3"/>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" data-figure="source" data-tick-unit="${unit}" data-site="${site.key}" data-mode="${variant}" width="${width+inset}" height="${height}" viewBox="${-inset} 0 ${width+inset} ${height}" font-family="system-ui, 'Microsoft YaHei', sans-serif" role="group" aria-label="${escape(title)}">`,
+    `<title>${escape(title)}</title><desc>上方输入在进入时已就绪。同高表示同一次拆分，虚线标记条件分支。${measured?'小尺按实际时间线性映射。各行预留固定高度，额外纵距按截至该行的最晚完成时刻分配。':'各行按源码求值次序等距排列。时间间距不计 GPU 耗时。'}</desc>`,
+    interactive?'':`<rect x="${-inset}" width="100%" height="100%" fill="#faf9f3"/>`,
     `<defs>${styles}</defs>`,
     text(mid,31,title,20,'#233f52',true),
-    text(mid,56,scope+'   ·   '+path+'   ·   '+rows.at(-1)[0].tick+' 个源码时刻   ·   ↓ 求值次序   ·   虚线为条件路径'+(view.pinUnit?'   ·   每齿 '+view.pinUnit+' 维':''),15,'#445b67'),
+    text(mid,56,scope+'   ·   '+path+'   ·   '+rows.at(-1)[0].tick+' 个源码时刻   ·   '+(measured?timing.label+' · 小尺等时':'↓ 求值次序   ·   虚线为条件路径')+(view.pinUnit?'   ·   每齿 '+view.pinUnit+' 维':''),15,'#445b67'),
   ];
   if (!interactive) {
     const meta={model:tree.model,step:tree.step,layer:tree.layer,projection:'source',site,variant,reference:sourceScope(tree),
-      clock:'local source evaluation, not wall time',pinUnit:view.pinUnit,selected,steps:[...nodes.values()],links:view.links};
+      clock:measured?'source order with bounded elapsed offsets':'local source evaluation, not wall time',
+      timing:timeMeta(timing,clock),pinUnit:view.pinUnit,selected,steps:[...nodes.values()],links:view.links};
     parts.push('<metadata>'+escape(JSON.stringify(meta))+'</metadata>');
+    if(measured) parts.push(printScale(timing,clock.get(selected),Math.max(28,Math.min(height-410,(cursor?.y||120)-100))));
     if (cursor) parts.push(lifeBand(tree,view,cursor));
   }
   const first=rows.find(r=>!r[0].origin)[0];
@@ -82,14 +93,14 @@ export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closu
   for(const row of rows) {
     const a=row[0], cy=a.y+a.height/2;
     if (a.origin) parts.push(text(58,cy+5,'已备',15,'#4c6070',true,'end'));
-    else parts.push(text(58,cy+5,'#'+a.tick,15,'#445e6a',false,'end'),
+    else parts.push(text(58,cy+(measured?-3:5),'#'+a.tick,15,'#445e6a',false,'end'),
+      measured?text(59,cy+15,timeText(clock.get(a.id).duration),12,'#854516',true,'end'):'',
       `<path d="M62 ${cy}h11" stroke="#83969c" stroke-width="1.6"/>`);
   }
   for (const wire of wires) {
     const {from,to}=wire;
     const hit=!interactive && (from===selected || to===selected);
-    const name=hit?'active':'muted';
-    parts.push(`<path data-read="${from}/${to}" d="${wire.path}" fill="none" stroke="${palette[name]}" stroke-width="${hit?2.5:1.45}" marker-end="url(#${uid}-${name})"><title>${escape(nodes.get(from).label+' → '+nodes.get(to).label)}</title></path>`);
+    parts.push(drawWire(wire,nodes,uid,interactive,escape(nodes.get(from).label+' → '+nodes.get(to).label),hit));
   }
   for (const n of nodes.values()) {
     const kind=profile(n.kind),[ink,tint]=inks[kind];
@@ -103,7 +114,7 @@ export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closu
     if (ref&&!interactive) parts.push(`<a href="${escape(ref.href)}" target="_blank" rel="noreferrer">`);
     parts.push(`<path data-body="" d="${outline(kind,n.width,n.height)}" stroke="${ink}" stroke-width="${hit?3:1.55}" fill="${hit?ink:tint}" ${n.conditional?'stroke-dasharray="6 3"':''}/>`);
     if(ref) parts.push(text(0,19,tag,13.5,hit?'#fff':ink));
-    parts.push(text(0,ref?43:27,label,17.5,hit?'#fff':ink,true),text(0,ref?65:49,n.value,15,hit?'#fff':'#384d56'));
+    parts.push(text(0,ref?(measured?40:43):27,label,17.5,hit?'#fff':ink,true),text(0,ref?(measured?60:65):49,n.value,15,hit?'#fff':'#384d56'));
     if (ref&&!interactive) parts.push('</a>');
     parts.push('</g>');
   }

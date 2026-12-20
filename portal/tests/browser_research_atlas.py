@@ -890,6 +890,395 @@ class ResearchAtlas(unittest.TestCase):
         expect(chart).to_have_count(0)
         self.assertFalse(self.errors)
 
+    def test_trace_long_wire_clipping_and_shared_rail(self):
+        page = self.page()
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=source&line=i0")
+        flow = root.locator("[data-rt-flow]")
+        sheet = flow.locator("[data-drawing]")
+        sheet.evaluate("d=>d.scrollIntoView({block:'center'})")
+        live = sheet.locator('[data-live="true"]')
+        wire = live.locator('[data-read="input1/i22"]')
+        previews = page.locator("[data-preview]")
+        where = """(e,ratio)=>{
+            const d=e.closest('[data-drawing]'), r=d.getBoundingClientRect();
+            const [x,y1,y2]=e.dataset.rail.split(' ').map(Number);
+            const pt=new DOMPoint(x,y1+(y2-y1)*ratio);
+            d.scrollBy(0,pt.matrixTransform(e.getScreenCTM()).y-r.top-r.height/2);
+            const q=pt.matrixTransform(e.getScreenCTM());
+            return [q.x,q.y];
+        }"""
+        x,y = wire.evaluate(where, .5)
+        original = page.url
+        scroll = sheet.evaluate("e=>[e.scrollLeft,e.scrollTop,e.scrollWidth,e.scrollHeight]")
+        page.mouse.move(x,y)
+        expect(previews).to_have_count(2)
+        expect(previews.locator("svg")).to_have_count(2)
+        expect(previews.locator("[id],[tabindex],[data-op],[data-instruction],[data-plug]")).to_have_count(0)
+        expect(live.locator('[data-wire="input1/i22"]')).to_have_attribute('data-lit','wire')
+        expect(live.locator('[data-lit="from"][data-instruction]')).to_have_count(1)
+        expect(live.locator('[data-lit="to"][data-instruction]')).to_have_count(1)
+        self.assertEqual(scroll, sheet.evaluate("e=>[e.scrollLeft,e.scrollTop,e.scrollWidth,e.scrollHeight]"))
+        self.assertEqual(page.url,original)
+        self.assertTrue(previews.evaluate_all("""a=>{
+            const [p,q]=a.map(b=>b.getBoundingClientRect());
+            const d=document.querySelector('[data-drawing]').getBoundingClientRect();
+            const edge=document.querySelector('[data-live=true] [data-read="input1/i22"]');
+            const rail=new DOMPoint(Number(edge.dataset.rail.split(' ')[0]),0).matrixTransform(edge.getScreenCTM());
+            return [p,q].every(r=>r.left>=d.left&&r.right<=d.right&&r.top>=d.top&&
+                (r.right<rail.x || r.left>rail.x) &&
+                r.bottom<=Math.min(innerHeight,d.bottom)) &&
+                (p.bottom<=q.top||q.bottom<=p.top||p.right<=q.left||q.right<=p.left);
+        }"""))
+        page.mouse.click(x,y)
+        expect(flow.locator('[data-dismiss]')).to_be_visible()
+        edge = live.locator('[data-wire][data-lit]')
+        flow.locator('[data-cycle]').click()
+        expect(edge).not_to_have_attribute('data-wire','input1/i22')
+        pinned=edge.get_attribute('data-wire')
+        with page.expect_download() as download:
+            flow.locator('[data-svg]').click()
+        figure=ElementTree.parse(download.value.path())
+        meta=json.loads(figure.find('{*}metadata').text)
+        self.assertEqual(pinned,meta['highlight']['from']+'/'+meta['highlight']['to'])
+        self.assertEqual(figure.find('.//*[@data-lit="wire"]').get('data-wire'),pinned)
+        self.assertEqual(len(figure.findall('.//*[@data-lit]')),3)
+        self.assertIsNone(figure.find('.//*[@data-preview]'))
+        self.assertIsNone(figure.find('.//*[@data-wire-hit]'))
+        self.assertIsNotNone(figure.find('.//*[@data-lit="wire"]/{*}path[@data-direction]'))
+        page.keyboard.press("[")
+        expect(edge).to_have_attribute('data-wire','input1/i22')
+        page.locator('[data-preview="to"]').click()
+        expect(previews).to_have_count(1)
+        expect(previews).to_have_attribute("data-endpoint","input1")
+        expect(live.locator('[data-instruction="i22"]')).to_have_attribute("data-lit","to")
+        page.locator('[data-preview="from"]').click()
+        expect(previews).to_have_attribute("data-endpoint","i22")
+        expect(live.locator('[data-instruction="input1"]')).to_have_attribute("data-lit","from")
+        sheet.press('End')
+        expect(previews).to_have_attribute("data-endpoint","input1")
+        sheet.press('Home')
+        expect(previews).to_have_attribute("data-endpoint","i22")
+        self.assertEqual(page.url,original)
+        page.keyboard.press("Escape")
+        expect(previews).to_have_count(0)
+        expect(live.locator('[data-instruction="i0"]')).to_have_attribute("aria-pressed","true")
+        expect(flow).to_be_visible()
+        # Two wide pointer targets overlap here. Resolve the closest
+        # visible stroke, including when a neighbour is later in DOM order.
+        positions=live.evaluate("""svg=>{
+            const paths=['input0/i2','i0/i3'].map(key=>svg.querySelector('[data-read="'+key+'"]'));
+            const rails=paths.map(el=>el.dataset.rail.split(' ').map(Number));
+            const y=(Math.max(...rails.map(r=>r[1]))+Math.min(...rails.map(r=>r[2])))/2;
+            return rails.map(([x],i)=>{
+                const p=new DOMPoint(x+(i?-1:1),y).matrixTransform(svg.getScreenCTM());
+                return [p.x,p.y];
+            });
+        }""")
+        for key,xy in zip(['input0/i2','i0/i3'],positions):
+            page.mouse.move(*xy)
+            expect(edge).to_have_attribute('data-wire',key)
+        # Both endpoints are on screen. No detached thumbnails.
+        short = live.locator('[data-read="input0/i0"]')
+        x,y = short.evaluate("""e=>{let p=e.getPointAtLength(e.getTotalLength()*.5).matrixTransform(e.getScreenCTM());
+            return [p.x,p.y]}""")
+        page.mouse.move(x,y)
+        expect(live.locator('[data-wire="input0/i0"]')).to_have_attribute('data-lit','wire')
+        expect(previews).to_have_count(0)
+        expect(live.locator('[data-instruction][data-lit]')).to_have_count(2)
+        page.mouse.move(1,1)
+        expect(live.locator('[data-lit]')).to_have_count(0)
+        # The keyboard can reach a path without adding a tab stop for every edge.
+        sheet.press("]")
+        expect(edge).to_have_count(1)
+        sheet.press("Escape")
+        expect(edge).to_have_count(0)
+        live.locator('[data-instruction="i0"]').hover()
+        expect(edge).to_have_count(2)
+        flow.locator('[data-inside]').click()
+        expect(previews).to_have_count(0)
+        expect(sheet.locator('[data-isolate]')).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_pinned_wire_landscape_scroll_resize_and_disposal(self):
+        context = self.browser.new_context(viewport={"width":844,"height":390},
+                                           has_touch=True,is_mobile=True,reduced_motion="reduce")
+        self.contexts.append(context)
+        page = context.new_page()
+        self.pages.append(page)
+        page.on("pageerror",lambda e: self.errors.append(str(e)))
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=source&line=i0")
+        sheet = root.locator("[data-drawing]")
+        wire = sheet.locator('[data-live="true"] [data-read="input1/i22"]')
+        x,y = wire.evaluate("""e=>{
+            const [x,a,b]=e.dataset.rail.split(' ').map(Number),d=e.closest('[data-drawing]');
+            const p=new DOMPoint(x,(a+b)/2),r=d.getBoundingClientRect();
+            d.scrollBy(0,p.matrixTransform(e.getScreenCTM()).y-r.top-r.height/2);
+            const q=p.matrixTransform(e.getScreenCTM());
+            return [q.x,q.y];
+        }""")
+        page.touchscreen.tap(x,y)
+        previews = page.locator("[data-preview]")
+        expect(previews).to_have_count(2)
+        page.set_viewport_size({"width":932,"height":430})
+        expect(sheet.locator('[data-figure="source"]')).to_have_attribute('width','896')
+        expect(previews).to_have_count(2)
+        page.locator('[data-preview="to"]').tap()
+        expect(previews).to_have_count(1)
+        page.locator('[data-preview="from"]').tap()
+        expect(previews).to_have_attribute("data-endpoint","i22")
+        sheet.evaluate("e=>e.scrollTop=1260")
+        expect(previews).to_have_count(2)
+        root.locator('[data-flow-exit]').tap()
+        expect(previews).to_have_count(0)
+        expect(page.locator('.af-previews')).to_have_count(0)
+        root.locator('[data-node-id=model-h3]').tap()
+        expect(root.locator('[data-drawing]')).to_be_visible()
+        expect(root.locator('[data-isolate]')).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_touch_tap_uses_actual_rail_and_drag_keeps_pin(self):
+        context = self.browser.new_context(viewport={"width":844,"height":390},
+                                           has_touch=True,is_mobile=True,reduced_motion="reduce")
+        self.contexts.append(context)
+        page = context.new_page()
+        self.pages.append(page)
+        page.on("pageerror",lambda e: self.errors.append(str(e)))
+        touch = context.new_cdp_session(page)
+        for model in ("wan","h3"):
+            root,_ = self.open_atlas(page,ATLAS_PATH+'?model='+model+
+                                    '&math=projection&op=q&level=continuity&step=3&layer=21')
+            sheet=root.locator('[data-drawing]')
+            expect(sheet).to_have_attribute('data-level','continuity')
+            reuse=sheet.locator('[data-reuse=text]')
+            # The browser can adjust the compatibility click onto a nearby
+            # button. This coordinate is on the uninterrupted reuse path.
+            x,y=reuse.evaluate("""el=>{
+                const d=el.closest('[data-drawing]'),r=d.getBoundingClientRect();
+                const [x,a,b]=el.dataset.rail.split(' ').map(Number);
+                const pt=new DOMPoint(x,a+(b-a)*.537);
+                d.scrollBy(0,pt.matrixTransform(el.getScreenCTM()).y-r.y-r.height/2);
+                const p=pt.matrixTransform(el.getScreenCTM());return [p.x,p.y];
+            }""")
+            original=page.url
+            page.touchscreen.tap(x,y)
+            wire=sheet.locator('[data-wire="origin-text/continue-text"]')
+            expect(wire).to_have_attribute('data-lit','wire')
+            expect(page.locator('[data-preview]')).to_have_count(2)
+            source=page.locator('[data-preview=from]').bounding_box()
+            target=page.locator('[data-preview=to]').bounding_box()
+            self.assertLess(source['y']+source['height'],target['y'])
+            start=sheet.evaluate("el=>el.scrollTop")
+            for offset in (0,20,45,70):
+                touch.send("Input.dispatchTouchEvent", {"type":"touchMove" if offset else "touchStart",
+                    "touchPoints":[{"x":320,"y":310-offset,"id":1}]})
+            touch.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
+            page.wait_for_function("top=>document.querySelector('[data-drawing]').scrollTop>top+5",arg=start)
+            expect(wire).to_have_attribute('data-lit','wire')
+            expect(sheet).to_have_attribute('data-level','continuity')
+            self.assertEqual(page.url,original)
+            root.locator('[data-dismiss]').tap()
+            expect(page.locator('[data-preview]')).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_measured_strip_from_unrelated_operation_and_return(self):
+        page=self.page()
+        root,_=self.open_atlas(page)
+        root.locator('[data-node-id=model-wan]').click()
+        flow=root.locator('[data-rt-flow]')
+        sheet=flow.locator('[data-drawing]')
+        expect(sheet).to_be_visible()
+        expect(flow.locator('[data-time-strip]')).to_have_count(0)
+        # The default Q is already measured. Keep it on the operations view.
+        expect(sheet.locator('[data-op=q]')).to_have_attribute('aria-pressed','true')
+        flow.locator('[data-timing]').click()
+        flow.locator('[data-sample=host]').click()
+        expect(flow.locator('[data-time-event]')).to_have_count(70)
+        expect(sheet).to_have_attribute('data-level','ops')
+        expect(flow.locator('[data-time-focus]')).to_have_count(1)
+        sheet.locator('[data-op=prob]').click()
+        expect(flow.locator('[data-timing-read]')).to_have_text('此处未记录')
+        # The probability calculation is outside this local sample.
+        flow.locator('[data-timing]').click()
+        flow.locator('[data-sample=host]').click()
+        expect(sheet).to_have_attribute('data-level','source')
+        expect(flow.locator('[data-local-index]')).to_have_value('i0')
+        expect(flow.locator('[data-time-event]')).to_have_count(70)
+        expect(flow.locator('[data-time-focus]')).to_have_count(1)
+        self.assertIn('timing=host',page.url)
+        flow.locator('[data-flow-exit]').click()
+        self.assertNotIn('timing=',page.url)
+        root.locator('[data-node-id=model-h3]').click()
+        expect(sheet).to_be_visible()
+        expect(flow.locator('[data-time-strip]')).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_measured_strip_sample_zoom_selection_and_export(self):
+        page = self.page()
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=source&line=i0")
+        flow=root.locator("[data-rt-flow]")
+        sheet=flow.locator('[data-drawing]')
+        strip=flow.locator('[data-time-strip]')
+        initial = sheet.evaluate('d=>d.scrollHeight')
+        expect(strip).to_have_count(0)
+        flow.locator('[data-timing]').click()
+        flow.locator('[data-sample=cuda]').click()
+        expect(strip).to_be_visible()
+        expect(strip.locator('[data-time-event]')).to_have_count(30)
+        expect(flow.locator('[data-timing-label]')).to_contain_text('样例 · CUDA')
+        self.assertIn('timing=cuda',page.url)
+        self.assertLess(sheet.evaluate("d=>d.scrollHeight"),initial)
+        bar=strip.locator('[data-time-event="1"] rect')
+        bar.hover()
+        expect(sheet.locator('[data-instruction=i1]')).to_have_attribute("data-lit","node")
+        expect(sheet.locator('[data-instruction=i0]')).to_have_attribute("aria-pressed","true")
+        bar.click()
+        expect(flow.locator('[data-local-index]')).to_have_value('i1')
+        flow.locator('[data-variant=fused]').click()
+        expect(strip.locator('[data-time-event]')).to_have_count(29)
+        expect(flow.locator('[data-timing-read]')).not_to_have_text('此处未记录')
+        whole=float(strip.get_attribute('data-high'))
+        flow.locator('[data-lens]').click()
+        expect(flow.locator('[data-lens]')).to_have_attribute('aria-pressed','true')
+        page.wait_for_function("""total=>{const s=document.querySelector('[data-time-strip]');
+            return s && Number(s.dataset.high)-Number(s.dataset.low)<total}""",arg=whole)
+        for level, button in [('source',None),('ops','inside'),('math','semantic')]:
+            if button:
+                flow.locator('[data-'+button+']').click()
+            expect(sheet).to_have_attribute('data-level',level)
+            expect(strip).to_be_visible()
+            with page.expect_download() as download:
+                flow.locator('[data-svg]').click()
+            doc=ElementTree.parse(download.value.path())
+            meta=json.loads(doc.find('{*}metadata').text)
+            self.assertTrue(meta['timing']['example'])
+            self.assertTrue(meta['timing']['fixture']['device'])
+            self.assertEqual(meta['timing']['unit'],'us')
+            self.assertEqual(meta['timing']['clock'],'cuda')
+            self.assertAlmostEqual(meta['timing']['span'],whole)
+            self.assertEqual(len(meta['timing']['events']),29)
+            self.assertIsNotNone(doc.find('.//*[@data-time-strip]'))
+            self.assertIsNone(doc.find('.//*[@data-wire-hit]'))
+        page.reload()
+        expect(strip).to_be_visible()
+        flow.locator('[data-layer]').select_option('1')
+        expect(strip).to_have_count(0)
+        self.assertNotIn('timing=',page.url)
+        self.assertFalse(self.errors)
+
+    def test_local_timing_template_scope_and_error_recovery(self):
+        page=self.page()
+        root,_=self.open_atlas(page, ATLAS_PATH+"?model=wan&math=projection&op=q&level=source&line=i3&step=2&layer=3")
+        flow=root.locator('[data-rt-flow]')
+        menu=flow.locator('[data-timing-menu]')
+        flow.locator('[data-timing]').click()
+        with page.expect_download() as download:
+            menu.locator('[data-timing-save]').click()
+        obj=json.loads(download.value.path().read_text(encoding="utf-8"))
+        self.assertEqual(obj['atlas']['layer'],3)
+        self.assertEqual(obj['atlas']['step'],2)
+        self.assertEqual(len(obj['traceEvents']),70)
+        def upload():
+            menu.locator('[data-timing-file]').set_input_files({'name':'timing.json','mimeType':'application/json',
+                                                               'buffer':json.dumps(obj).encode()})
+        upload()
+        expect(menu.locator('[data-timing-error]')).to_contain_text('微秒')
+        events=json.loads((ROOT/'portal/src/data/atlas-projection-timings.json').read_text(encoding='utf-8'))
+        observed=next(s for s in events if s['atlas']['model']=='wan' and s['atlas']['clock']=='host')
+        obj['traceEvents']=observed['traceEvents']
+        obj['atlas']['layer']=4
+        upload()
+        expect(menu.locator('[data-timing-error]')).to_contain_text('不一致')
+        obj['atlas']['layer']=3
+        upload()
+        expect(menu).to_be_hidden()
+        expect(flow.locator('[data-timing-label]')).to_contain_text('导入 · 主机')
+        expect(flow.locator('[data-local-index]')).to_have_value('i3')
+        self.assertNotIn('timing=',page.url)
+        flow.locator('[data-timing]').click()
+        flow.locator('[data-timing-off]').click()
+        expect(flow.locator('[data-timing-strip]')).to_be_hidden()
+        expect(flow.locator('[data-local-index]')).to_have_value('i3')
+        # A single record inside a collapsed module should reveal that
+        # operation without assigning its duration to the entire module.
+        flow.locator('[data-inside]').click()
+        flow.locator('[data-timing]').click()
+        with page.expect_download() as download:
+            menu.locator('[data-timing-save]').click()
+        obj=json.loads(download.value.path().read_text(encoding="utf-8"))
+        obj['traceEvents']=[e for e in obj['traceEvents'] if e['name'].endswith('/up')]
+        self.assertEqual(len(obj['traceEvents']),1)
+        obj['traceEvents'][0].update(ts=343,dur=500)
+        upload()
+        expect(flow.locator('[data-op=up]')).to_have_attribute('aria-pressed','true')
+        expect(flow.locator('[data-time-event]')).to_have_count(1)
+        expect(flow.locator('[data-timing-read]')).to_contain_text('500 µs')
+        expect(flow.locator('[data-lens]')).to_be_disabled()
+        self.assertFalse(self.errors)
+
+    def test_root_and_continuity_use_the_same_endpoint_rule(self):
+        page=self.page()
+        atlas,_=self.open_atlas(page)
+        viewport=atlas.locator('[data-rt-viewport]')
+        viewport.evaluate("v=>v.scrollIntoView({block:'center'})")
+        def point(selector):
+            return viewport.evaluate("""(v,selector)=>{
+              const r=v.getBoundingClientRect();
+              for(const p of v.querySelectorAll(selector)){
+                if(!p.getAttribute('d')) continue;
+                for(const f of [.5,.35,.65,.2,.8,.1,.9]){
+                  const q=p.getPointAtLength(p.getTotalLength()*f).matrixTransform(p.getScreenCTM());
+                  if(q.x<r.left+10||q.x>r.right-10||q.y<r.top+10||q.y>Math.min(innerHeight,r.bottom)-10) continue;
+                  const g=document.elementFromPoint(q.x,q.y)?.closest('[data-edge-id],[data-ribbon-wire]');
+                  if(g===p.parentElement) return [q.x,q.y];
+                }
+              }
+            }""",selector)
+        pos=point('[data-ribbon-wire] [data-shaft]')
+        self.assertTrue(pos)
+        page.mouse.move(*pos)
+        expect(viewport.locator('[data-ribbon-wire][data-lit]')).to_have_count(1)
+        expect(viewport.locator('[data-node-id][data-lit]')).to_have_count(2)
+        expect(page.locator('[data-preview]')).to_have_count(0)
+        for _ in range(2):
+            atlas.locator('[data-rt-act=in]').first.click()
+            page.wait_for_timeout(120)
+        pos=point('[data-edge-id][data-shown=true] .rt-edge-line')
+        self.assertTrue(pos)
+        page.mouse.move(*pos)
+        expect(viewport.locator('.rt-edge[data-lit]')).to_have_count(1)
+        expect(viewport.locator('[data-node-id][data-lit]')).to_have_count(2)
+        self.assertTrue(viewport.evaluate("""v=>{
+          let r=v.getBoundingClientRect();
+          let count=[...v.querySelectorAll('[data-node-id][data-lit]')].filter(el=>{
+            const a=el.getBoundingClientRect();
+            return a.right<=r.left||a.bottom<=r.top||a.left>=r.right||a.top>=r.bottom;
+          }).length;
+          return count===document.querySelectorAll('[data-preview]').length;
+        }"""))
+        page.mouse.move(8,8)
+        expect(page.locator('[data-preview]')).to_have_count(0)
+        root,_=self.open_atlas(page,ATLAS_PATH+'?model=h3&math=projection&op=q&level=continuity&step=3&layer=21')
+        sheet=root.locator('[data-drawing]')
+        expect(sheet).to_have_attribute('data-level','continuity')
+        sheet.evaluate('d=>d.scrollIntoView({block:"center"})')
+        carry=sheet.locator('[data-carry=video]')
+        midpoint="""p=>{
+          const d=p.closest('[data-drawing]'),r=d.getBoundingClientRect();
+          const m=p.getPointAtLength(p.getTotalLength()*.5);
+          d.scrollBy(0,m.matrixTransform(p.getScreenCTM()).y-r.top-r.height/2);
+          const q=m.matrixTransform(p.getScreenCTM());return [q.x,q.y]}"""
+        page.mouse.move(*carry.evaluate(midpoint))
+        expect(sheet.locator('[data-wire="origin-video/update-video"]')).to_have_attribute("data-lit","wire")
+        expect(sheet.locator('[data-journey][data-lit]')).to_have_count(2)
+        expect(page.locator('[data-preview]')).to_have_count(0)
+        page.set_viewport_size({'width':844,'height':390})
+        expect(sheet.locator('[data-figure=ops]')).to_have_attribute("width","654")
+        page.mouse.move(*carry.evaluate(midpoint))
+        expect(sheet.locator('[data-wire="origin-video/update-video"]')).to_have_attribute("data-lit","wire")
+        expect(page.locator('[data-preview]')).to_have_count(2)
+        expect(page.locator('[data-preview] svg rect')).to_have_count(2)
+        self.assertFalse(self.errors)
+
     def test_knowledge_download(self):
         page = self.page(javascript=False)
         page.goto(self.base + ATLAS_PATH)

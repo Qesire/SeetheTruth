@@ -93,7 +93,9 @@ export function route(tree,view,width,gutter,resolve=wirePort) {
         const side=n.x===mid || Math.abs(free[0]-free[1])>=2 ? Number(free[1]<free[0]) : Number(n.x>mid);
         const lane=free[side];
         rails[side][lane]=Math.max(...distant.map(t=>t.rank));
-        const offset=7+lane*(width-gutter<700?4:6);
+        p.tail=distant.find(t=>t.rank===rails[side][lane]).id;
+        const pitch=width-gutter<700 ? (view.kind==='math'?4:4.5) : view.kind==='source'?7:9;
+        const offset=7+lane*pitch;
         p.bus={side,lane,rail:side?width-offset:gutter+offset};
       }
       const direct=targets.filter(t=>t.rank===n.rank+1);
@@ -123,6 +125,7 @@ export function route(tree,view,width,gutter,resolve=wirePort) {
       const top=leave+5+Math.min(lane*2.3,Math.max(0,bands[r+1].top-leave-14));
       const bottom=arrive-8-Math.min(lane*2.3,Math.max(0,arrive-bands[s0-1].bottom-14));
       const s=side ? 1 : -1;
+      wire.spine={x:rail,start:top+4,end:bottom-4};
       wire.path=`M${x} ${y}V${top-4}q0 4 ${4*s} 4H${rail-4*s}q${4*s} 0 ${4*s} 4V${bottom-4}q0 4 ${-4*s} 4H${u+4*s}q${-4*s} 0 ${-4*s} 4V${v}`;
     }
   }
@@ -155,7 +158,7 @@ export function drawFinger(p, hint, interactive) {
   const base=spec.kind==='heads'? `H1l-1-2-1 2H${x}` : `H${x}`;
   const board=`M${x} 0${key}H${-x}V0Z`;
   const extra=spec.kind==='heads' ? `<path ${place} pointer-events="none" d="M${-x} 7${base}" stroke="#3b4c52" fill="none" stroke-width="1.45"/>` : '';
-  const style=interactive ? 'class="af-finger"' : '';
+  const style=interactive ? `class="af-finger" data-plugs="${p.links.map(l=>l.from+'/'+l.to).join(' ')}"` : '';
   return `<path ${place} ${attr} ${style} data-spec="${spec.kind}" data-pin-width="${spec.width??''}" data-pin-unit="${unit??''}" d="${board}" fill="#364a55"><title>${hint}</title></path>` +
     `<path ${place} pointer-events="none" d="${marks}" fill="${unit?'#ffcf65':'#e3edea'}"/>` + extra;
 }

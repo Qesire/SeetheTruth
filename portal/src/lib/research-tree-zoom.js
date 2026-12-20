@@ -1,4 +1,5 @@
 import { samplePath } from './atlas-path.js';
+import { createHighlight, indexWires } from './atlas-highlight.js';
 import { createGrowthLayout, growthFor } from './atlas-growth.js';
 import { createMathRibbon } from './atlas-ribbon.js';
 import { essays, essayById, essayRequest, mathByStage, mathRequest, executionSearch, replaceExecution } from './atlas-math.js';
@@ -516,6 +517,15 @@ function createController(root) {
     edgeLines.set(edge.id, line);
     edgeHits.set(edge.id, hit);
   });
+  const ribbonLinks=Array.from(viewport.querySelectorAll('[data-ribbon-wire]'));
+  const relations=new Map(edges.map(e=>[e.id,[e.source,e.target]]));
+  for (const g of ribbonLinks) relations.set(g.dataset.ribbonWire,g.dataset.endpoints.split(' '));
+  const overviewWires = indexWires({svg,buttons:elements,ribbon:ribbonLinks},relations);
+  const highlights = createHighlight(viewport,{
+    active:()=>overviewWires,scope:root,signal:abort.signal,size:viewRect,
+    enabled:()=>!root.hasAttribute('data-executing') && !gesture && !gliding,
+    reveal:id=>selectNode(id),
+  });
 
   // 版式变化写进 DOM：框用 transform 放大并挪位，内边距、边框与文字一起放大，不必重新量字号；
   // 连线按放大后的矩形重算，所以框变大时连线自然变短。
@@ -688,6 +698,7 @@ function createController(root) {
   edges.forEach((edge) => {
     if (!edge.label) return;
     const holder = svgElement('g', { class: 'rt-edge-note', 'data-edge-id': edge.id, 'data-side': sideOf(edge), 'data-note': 'false' });
+    overviewWires.wires.get(edge.id).note=holder;
     const tag = svgElement('g', { class: 'rt-edge-tag' });
     const plate = svgElement('rect', { rx: 3.5, ry: 3.5 });
     const text = svgElement('text', { x: 0, y: 0 });
@@ -937,7 +948,7 @@ function createController(root) {
     delete root.dataset.executing;
     if (mathRequest(executionSearch(location))) {
       const params=new URLSearchParams(executionSearch(location));
-      for (const key of ['model','math','step','layer','op','level','field','compare','line','variant','qkv']) params.delete(key);
+      for (const key of ['model','math','step','layer','op','level','field','compare','line','variant','qkv','timing']) params.delete(key);
       replaceExecution(params);
     }
     for (const el of root.querySelectorAll(':scope > [data-flow-inactive]')) {
@@ -957,6 +968,7 @@ function createController(root) {
   }
   async function openExecution(model, context, origin) {
     if (!flowHost || (!flowHost.hidden && origin)) return;
+    highlights.clear();
     flow?.destroy();
     flow = null;
     cancelAnimation();
@@ -1258,6 +1270,8 @@ function createController(root) {
       }
     });
     const resting = atRest && gesture?.kind !== 'pinch';
+    if (resting) highlights.schedule();
+    else highlights.clear();
     const key = openNotes.length ? JSON.stringify([growth, ...visibleNodes, shownEdges, openNotes]) : '';
     if (key !== placedKey) {
       if (key && resting) {

@@ -1,6 +1,7 @@
 import { inks } from './atlas-closures.js';
 import { escape } from './atlas-figure.js';
 import { sourceScope } from './atlas-sources.js';
+import { spineMarks, strand } from './atlas-wires.js';
 
 // A wider window of the SAME clock. The horizontal bus is a shared read of
 // the previous version. A vertical column preserves row identity, not value.
@@ -57,19 +58,33 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       `<rect x="${px-pw/2}" y="${n.y}" width="${pw}" height="${h}" rx="${small ? 10 : 14}" fill="#fffefa" stroke="${ink.color}" stroke-width="1.45"/>` +
       text(px,y+(small?5:6),label,ink.color,small?15:17,630) + '</g>');
   }
-  function arrow(r,y,to) {
-    if (to-y<5) return;
-    line(`M${x(r)} ${y}V${to}m-3.4 -4.5 3.4 4.5 3.4 -4.5`,inks[r].color);
+  function connect(from,to,role,path,{rail,attrs='',tail=true,...opts}={}) {
+    const color=inks[role].color;
+    let marks='';
+    if(rail && rail.end-rail.start>=82) {
+      attrs+=` data-rail="${rail.x} ${rail.start} ${rail.end}"`;
+      if(tail) marks=spineMarks(rail,role,color);
+    }
+    paths.push(strand({from,to,kind:role,color,dash:'',path,interactive,marks,attrs,...opts}));
   }
-  const flow = new Map();
-  function descend(role,to) {
-    if (flow.has(role)) arrow(role,flow.get(role),to-18);
+  function arrow(r,y,to,from,id) {
+    if (to-y<5) return;
+    connect(from,id,r,`M${x(r)} ${y}V${to}m-3.4 -4.5 3.4 4.5 3.4 -4.5`,
+      {rail:{x:x(r),start:y,end:to}});
+  }
+  const flow = new Map(), previous = new Map();
+  function descend(role,to,row) {
+    const id=row+'-'+role;
+    if (flow.has(role)) arrow(role,flow.get(role),to-18,previous.get(role),id);
     flow.set(role,to+16);
+    previous.set(role,id);
   }
   const title = (wan ? 'Wan2.2' : 'H3')+' · 预测 '+(step+1)+' / '+spec.calls+' · '+(wan ? '视频与文字' : '音画联合');
   labels.push(text((width-gutter)/2,23,title,'#243d46',19,650));
   labels.push(text((width-gutter)/2,46,'主干按 τ 等距 · 两端各组内按源码顺序错开 · 同列保留行地址','#47595f',15));
-  const join = (a, ay, b, by, role) => line(`M${a} ${ay}v6H${b}V${by-2}m-3.4 -4.5 3.4 4.5 3.4 -4.5`,inks[role].color);
+  const join = (a, ay, b, by, role, from='origin-'+role, to='input-video') =>
+    connect(from,to,role,`M${a} ${ay}v6H${b}V${by-2}m-3.4 -4.5 3.4 4.5 3.4 -4.5`,
+      {rail:{x:b,start:ay+6,end:by-2}});
   const originY = 103;
   let y = originY + 54;
   // The context bands deliberately use the individual instruction order,
@@ -122,20 +137,21 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     if (splitVideo) {
       join(split('reference'), originY+16, x(role)-17, ry-16, 'reference');
       join(split(role), originY+16, x(role)+17, ry-16, role);
-    } else arrow(role,originY+16,ry-16);
+    } else arrow(role,originY+16,ry-16,'origin-'+role,'input-'+role);
     const entry = role==='text' ? (wan ? '专家映射' : '本步精炼') : splitVideo ? '拼接卷积' : '本步投影';
     mark('input',role,entry,inputOps[role],ry);
     flow.set(role,ry+16);
+    previous.set(role,'input-'+role);
   }
   labels.push(text(50,originY+5,'已备',inks.layer.color,15));
   region('module',98,y-21,width-113,entryBand.bottom-y+42,false,'pack');
   mark('entry','module','装配','patch',entryBand.at('patch'),layer,step,'pack',51,78);
   y=entryBand.bottom+60;
   const textRail = x('text')-w/2-11;
-  if (wan) line(`M${x('text')} ${flow.get('text')}v7H${textRail}`,inks.text.color);
-  function distributeText(ry) {
+  function distributeText(ry,row) {
     const to = x('text')-w/2-1;
-    line(`M${textRail} ${ry}H${to}m-4-3 4 3-4 3`,inks.text.color,1.6);
+    connect('input-text',row+'-text','text',`M${x('text')} ${flow.get('text')}v7H${textRail}V${ry}H${to}m-4-3 4 3-4 3`,
+      {rail:{x:textRail,start:flow.get('text')+7,end:ry},tail:row===(end+1<spec.layers?'tail':'block'+end+'-cross')});
   }
   // A summary interval can be entered at either end through the operation
   // clock. Its role lanes do not assert an all-to-all read inside each row.
@@ -148,8 +164,8 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     region('layer',9,y-23,width-18,46);
     for (const role of columns) {
       const isText=wan && role==='text';
-      if (isText) distributeText(y);
-      else descend(role,y);
+      if (isText) distributeText(y,row);
+      else descend(role,y,row);
       mark(row,role,isText?'原文字':key[role]+'['+(b+1)+']',isText?'crossk':'afterFFN',y,isText?l:b);
     }
     y += 60;
@@ -182,7 +198,9 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       mark(name+'-'+mod,'module',label,action,actionY,l,step,mod,51,78);
       if (joint) {
         const lineY = actionY;
-        line(`M${x('text')} ${lineY}H${x('video')}`, inks.module.color,2.1);
+        // The common read fans out to each write. No order between columns.
+        for(const role of columns) connect(name+'-'+mod+'-module',name+'-'+mod+'-'+role,'module',
+          `M90 ${lineY}H${x(role)}V${ry-18}m-3.4 -4.5 3.4 4.5 3.4 -4.5`,{thickness:2.1});
         for(const role of columns) paths.push(`<circle cx="${x(role)}" cy="${lineY}" r="3.2" fill="${inks.module.color}"/>`);
       }
       for (const role of columns) {
@@ -191,14 +209,14 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
         const op = inputText ? 'crossv' : event;
         const value = inputText ? 'Kₜ, Vₜ' : key[role]+(self?'′':cross?'″':'['+(l+1)+']');
         const roleY=eventY(op,l);
-        if (inputText) distributeText(roleY);
-        else descend(role,ry);
+        if (inputText) distributeText(roleY,name+'-'+mod);
+        else descend(role,ry,name+'-'+mod);
         mark(name+'-'+mod,role,value,op,roleY,l);
       }
       if (cross) {
         const a = x('text')+w/2, b = x('video')-w/2-2;
         const valueY=eventY('crossv',l);
-        line(`M${a} ${valueY}C${a+19} ${valueY} ${b-19} ${ry} ${b} ${ry}m-6-4 6 4-6 4`,inks.text.color,2);
+        connect(name+'-cross-text',name+'-cross-video','text',`M${a} ${valueY}C${a+19} ${valueY} ${b-19} ${ry} ${b} ${ry}m-6-4 6 4-6 4`);
       }
     }
   }
@@ -221,14 +239,13 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
   for (const role of columns) {
     const condition = storage.includes(role);
     if (wan && condition) {
-      line(`M${textRail} ${flow.get(role)+7}V${y-20}m-5 0h10`,inks.text.color);
       labels.push(text(x(role),y+5,'文字只读',inks.text.color,16));
       continue;
     }
     const op = role==='text' ? 'final' : role==='reference'?'targetV':role==='audio'?'aout':'vout';
     const finish = condition ? '不写回' : role==='audio'?'音频速度':'视频速度';
     const ry=headBand.at(op);
-    descend(role,ry);
+    descend(role,ry,'head');
     mark('head',role,finish,op,ry,spec.layers-1);
     if (condition) line(`M${x(role)} ${ry+16}v7m-5 0h10`,inks[role].color);
   }
@@ -242,13 +259,13 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     const op=role==='audio'?'nextA':'nextV';
     const ry=target?updateBand.at(op):y;
     if (target) {
-      descend(role,ry);
+      descend(role,ry,'update');
       mark('update',role,(role==='audio'?'xₐ':'xᵥ')+'['+(step+1)+']',op,ry,spec.layers-1);
       const rail=x(role)+pitch/2-6;
       const startX=wan?split(role)+39:x(role)+w/2;
       const endX=x(role)+w/2+1;
-      paths.push(`<path data-carry="${role}" d="M${startX} ${originY}H${rail}V${ry}H${endX}m4 -3-4 3 4 3"
-        fill="none" stroke="${inks[role].color}" stroke-width="1.65" stroke-linejoin="round"><title>${titles[role]}原值绕过主干，与速度一起用于本轮更新</title></path>`);
+      connect('origin-'+role,'update-'+role,role,`M${startX} ${originY}H${rail}V${ry}H${endX}m4 -3-4 3 4 3`,
+        {rail:{x:rail,start:originY,end:ry},attrs:`data-carry="${role}"`,hint:titles[role]+'原值绕过主干，与速度一起用于本轮更新'});
     } else {
       labels.push(text(x(role),y+5,last?'到此结束':'另取原值',inks[role].color,15));
     }
@@ -264,8 +281,8 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     const op = last ? role==='video'?(wan?'decode0':'unpack'):'mono' : wan?'concat':inputOps[role];
     const px = wan && !last ? split(role) : x(role);
     const ry=nextBand.at(op);
-    if (px===x(role)) descend(role,ry);
-    else join(x(role),flow.get(role),px,ry-16,role);
+    if (px===x(role)) descend(role,ry,'continue');
+    else join(x(role),flow.get(role),px,ry-16,role,'update-'+role,'continue-'+role);
     mark('continue',role,last?(role==='audio'?'拆声道':'还原网格'):'更新值',op,ry,
       last?spec.layers-1:0,last?step:step+1,role,px,wan&&!last?78:w);
   }
@@ -277,8 +294,8 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     const ry=nextBand.at(op);
     // A dashed line goes around the trunk. The filled row at its side can
     // change in every block without overwriting this saved input.
-    paths.push(`<path data-reuse="${role}" d="M${enter} ${originY}H${rail}V${ry}H${enter}" fill="none" stroke="${inks[role].color}" stroke-width="1.9" stroke-dasharray="4 4"/>`);
-    line(`M${enter-4} ${ry-3}l4 3-4 3`, inks[role].color);
+    connect('origin-'+role,'continue-'+role,role,`M${enter} ${originY}H${rail}V${ry}H${enter}m-4-3 4 3-4 3`,
+      {rail:{x:rail,start:originY,end:ry},attrs:`data-reuse="${role}"`,dash:'5 4'});
     mark('continue',role,role==='text'?'重读条件':wan?'首帧':'重读条件',op,ry,0,step+1,role,px,pw);
   }
   y=nextBand.bottom;

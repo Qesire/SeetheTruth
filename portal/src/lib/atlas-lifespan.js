@@ -12,7 +12,7 @@ function locate(tree,view,point) {
   const i=ticks.findIndex(t=>t.at>=tick);
   if (i<0) return {y:ticks.at(-1).y,hidden:true};
   const t=ticks[i];
-  if (t.at===tick) return {y:t.y+offset*unit,hidden:t.minor || !t.slots?.includes(offset)};
+  if (t.at===tick) return {y:t.y+(t.positions?.[offset]??offset*unit),hidden:t.minor || !t.slots?.includes(offset)};
   if (!i) return {y:t.y-unit*.57,hidden:true};
   const before=ticks[i-1];
   return {y:before.y+(t.y-before.y)*(tick+offset-before.at)/(t.at-before.at),hidden:true};

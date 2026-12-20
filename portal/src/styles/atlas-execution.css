@@ -7,6 +7,10 @@
 .rt-execute [data-execute="h3"] { color: #674887; }
 .rt[data-executing] > [data-flow-inactive] { opacity: 0; pointer-events: none; }
 .rt-flow {
+  /* Use the same system font fallback as the diagrams. This keeps the
+     panel and its controls from shaping a second CJK font stack on open. */
+  --font-ui: system-ui, "Microsoft YaHei", sans-serif;
+  font-family: var(--font-ui);
   --flow: #195c66; --pale: #e2efeb; --pen-green: #226348; --pen-red: #a53618;
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; position: absolute; inset: 0;
   background: #faf9f3; border: 1px solid #cfc9b9; border-radius: 14px; overflow: hidden;
@@ -45,7 +49,9 @@
 .af-paper[data-moving] [data-region] { transition: none; }
 .af-paper [data-live="false"] [data-read] { visibility: hidden; }
 .af-paper [data-live="false"] > path { visibility: hidden; }
-.af-paper [data-live="true"] { z-index: 1; }
+/* Prepare just the live projection for transforms. Promoting the paper
+   instead makes fitting a tall layer rasterize the whole scroll surface. */
+.af-paper [data-live="true"] { z-index: 1; backface-visibility: hidden; }
 .af-paper [data-halo] { opacity: var(--contour, 0); }
 .af-paper text, .af-paper [data-family] path { opacity: var(--label, 1); pointer-events: none; }
 .af-canvas [data-op] { cursor: pointer; }
@@ -146,7 +152,7 @@
 .af-sources { gap: 6px 12px; margin: 10px 0; font-size: 12px; }
 .af-sources details { flex: 1; min-width: 120px; }
 .af-sources details[open] { flex-basis: 100%; }
-.af-sources summary { cursor: pointer; color: var(--flow); }
+.af-sources summary { cursor: pointer; color: var(--flow); text-wrap: balance; }
 .af-sources p { margin: 6px 0; font-size: 13px; }
 .af-sources a { font-size: 12px; color: var(--flow); text-underline-offset: 3px; }
 .af-lab { margin: 18px 0; padding: 16px 0; border-block: 1px solid #e3dfd2; }

@@ -6,6 +6,7 @@ import { continuityWindow } from './atlas-continuity.js';
 import { instructions, siteOf } from './atlas-instructions.js';
 import { drawMicro } from './atlas-micro-figure.js';
 import { lifeBand } from './atlas-lifespan.js';
+import { annotateWire, createHighlight, indexWires } from './atlas-highlight.js';
 
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 const cy = n => n.y + n.height / 2;
@@ -17,12 +18,28 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let zoom = start, target = start, frame, wheelFrame, wheelPoint, pinch, settle;
   let dxView = 0, dyView = 0, emphasis;
-  let layers, box, selected, small, extent, bridge, tree, wheelTarget;
+  let layers, box, selected, small, extent, bridge, tree, wheelTarget, timing;
   const levels = ['ops','math','continuity','source'];
   const variants=new Map();
   let front = levels.indexOf(layerWeights(start).level);
   let role, fieldItems=[];
   const active = () => layers[front];
+  function related(d) {
+    const {view,buttons,wires}=active();
+    const id=selected[front].id;
+    const resolve=op=>view.owner?.get(op)||op;
+    if(d.timeEvent!=null) {
+      const event=timing?.events[Number(d.timeEvent)];
+      return {id:front===3?event?.ids[0]:resolve(event?.ops[0])};
+    }
+    if(d.lightWire && front!==3) return {key:d.lightWire.split('/').map(resolve).join('/')};
+    const item=front===3?d.localStep:resolve(d.goto);
+    if (!buttons.has(item)) return {};
+    const key=[id+'/'+item,item+'/'+id].find(k=>wires.has(k));
+    return {key,id:item};
+  }
+  const trace = createHighlight(drawing,{signal,active,related,scope:drawing.closest('.rt-flow'),
+    enabled:()=>box && !box.hasAttribute('data-moving') && !pinch});
   function aligned(op) {
     const nodes=[op, mathAt(layers[1].view,op), layers[2].view.locate(op,role)];
     if (layers[3]) nodes.push(layers[3].view.locate(op));
@@ -32,9 +49,9 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   function indexLayer(view,svg,prefix) {
     const {width,height}=svg.viewBox.baseVal;
     const items=svg.querySelectorAll('[data-op],[data-math-node],[data-journey],[data-instruction]');
-    return {view,svg,width,height,prefix,groups:new Map(),
+    return indexWires({view,svg,width,height,prefix,groups:new Map(),
       buttons:new Map(Array.from(items,el=>[el.dataset.op||el.dataset.mathNode||el.dataset.journey||el.dataset.instruction,el])),
-      paths:new Map(Array.from(svg.querySelectorAll('[data-read]'),el=>[el.dataset.read,el]))};
+      paths:new Map(Array.from(svg.querySelectorAll('[data-read]'),el=>[el.dataset.read,el]))});
   }
   function sourceLayer(n,variant) {
     const site=siteOf(tree,n.id);
@@ -48,7 +65,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     if (variant && view.options.length>1) variants.set(preference,view.variant);
     const prefix=uid+'-source';
     old?.svg.remove();
-    box.insertAdjacentHTML('beforeend',drawMicro(tree,view,{uid:prefix,small}));
+    box.insertAdjacentHTML('beforeend',drawMicro(tree,view,{uid:prefix,small,timing}));
     layers[3]=indexLayer(view,box.lastElementChild,prefix);
     renderFields(layers[3],fieldItems,role);
     return true;
@@ -74,7 +91,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     layer.svg.insertAdjacentHTML('beforeend',lifeBand(tree,layer.view,n));
   }
   function select(layer, n) {
-    const { svg, prefix, buttons, paths } = layer;
+    const { svg, buttons, paths } = layer;
     const el = buttons.get(n.id);
     if (el === layer.pressed) return;
     layer.pressed?.setAttribute('aria-pressed', 'false');
@@ -90,17 +107,20 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     if (n.row) return;
     for (const path of svg.querySelectorAll('[data-tracing]')) {
       path.removeAttribute('data-tracing');
-      path.setAttribute('marker-end', 'url(#' + prefix + '-muted)');
     }
     const first = buttons.values().next().value;
     for (const key of [...n.inputs.map(a => a + '/' + n.id), ...n.outputs.map(b => n.id + '/' + b)]) {
       const path = paths.get(key);
       path.dataset.tracing = '';
-      path.setAttribute('marker-end', 'url(#' + prefix + '-active)');
-      first.before(path);
+      first.before(path.parentElement);
     }
   }
-  function mount(nextTree, ops, math, result, narrow) {
+  function mount(nextTree, ops, math, result, narrow, clock) {
+    trace.clear();
+    timing=clock;
+    // The enclosing grid already fixes the scrollport. Read it before adding
+    // the SVGs so an unstyled, as-yet unscaled stack is never laid out.
+    extent=measure();
     // A changed graph invalidates any anchor held by an unfinished gesture.
     cancelAnimationFrame(frame);
     cancelAnimationFrame(wheelFrame);
@@ -114,14 +134,13 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     zoom = target;
     front=levels.indexOf(layerWeights(zoom).level);
     small = narrow;
-    const params = { experiment: result, small };
+    const params = { experiment: result, small, timing };
     const continuity = continuityWindow(tree);
     drawing.innerHTML = '<div class="af-paper">' +
       drawFigure(tree, ops, { ...params, uid, mathView: math }) +
       drawFigure(tree, math, { ...params, uid: uid + '-math' }) + continuity.svg + '</div>';
     box = drawing.firstElementChild;
     layers = [ops, math, continuity].map((view,i)=>indexLayer(view,box.children[i],uid+(i?'-math':'')));
-    extent = null;
   }
   function measure() {
     return { width: drawing.clientWidth, height: drawing.clientHeight };
@@ -158,13 +177,14 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     const dy = point ? (top + y - dyView) / layer.scale - cy(node) : 0;
     return { nodes, dx, dy, x, y, left, top };
   }
-  function paint(z, lock, preview = false) {
+  function paint(z, lock, preview = false, prepare) {
     zoom = z;
     const w = layerWeights(z);
     const { width } = extent;
     const previous = front;
     const restoreFocus = layers[previous].svg.contains(document.activeElement);
     front = levels.indexOf(w.level);
+    if (previous!==front) trace.clear();
     for (const [i, layer] of layers.entries()) {
       const ratio = i===3 ? 1 + (z-1.54)*.87 : i === 0 ? z : small ? .89 + (z - .54) * .5 : z + .14;
       layer.scale = i === 2 ? Math.min(width / layer.width, Math.max(.66, extent.height / layer.height)) * (.98 + (z-.38)*1.35)
@@ -216,6 +236,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     }
     if (!preview) {
       change(zoom, w.level);
+      prepare?.();
+      trace.schedule();
       if (lock) {
         drawing.scrollLeft = leftScroll;
         drawing.scrollTop = topScroll;
@@ -224,7 +246,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     if (previous !== front && restoreFocus) stage.pressed.focus({ preventScroll: true });
     if (!preview && z>=1.16 && z<=1.23 && !layers[3]) previewSource();
   }
-  function mark(n, focus, align, line, variant) {
+  function mark(n, focus, align, line, variant, prepare) {
+    trace.clear();
     clearBridge();
     cancelAnimationFrame(frame);
     clearTimeout(settle);
@@ -244,15 +267,28 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     lifetime(layers[0],n);
     lifetime(layers[1],n);
     if (layers[3]) lifetime(layers[3],selected[3]);
-    if (!extent) extent = measure();
-    paint(zoom, align ? anchor() : null);
+    const lock=align?{nodes:selected,dx:0,dy:0,x:extent.width/2,y:extent.height*.45}:null;
+    paint(zoom,lock,false,prepare);
     if (focus) active().pressed.focus({ preventScroll: true });
   }
-  function resize() {
+  function captureView() {
+    const lock=anchor(null,true);
+    return {level:front,id:lock.nodes[front].id,lock,trace:trace.snapshot()};
+  }
+  function resize(saved=captureView()) {
     cancelAnimationFrame(frame);
     clearTimeout(settle);
     extent = measure();
-    paint(target, anchor());
+    // A resize may cross the compact layout boundary and replace all SVGs.
+    // Rebind by id and preserve the local point, including a long empty rail.
+    const layer=active(), n=layer.view.nodes.get(saved.id);
+    const lock=saved.level===front && n ? saved.lock : anchor();
+    if(lock===saved.lock) {
+      lock.nodes=[...selected];
+      lock.nodes[front]=n;
+    }
+    paint(target, lock);
+    if (saved.level===front) trace.restore(saved.trace);
   }
   function fields(items, pinned) {
     fieldItems=items;
@@ -320,7 +356,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     bridge = { path,from:layer.buttons.get(from) };
     bridge.from.dataset.sender = '';
     path.dataset.transfer = '';
-    layer.buttons.values().next().value.before(path);
+    layer.buttons.values().next().value.before(path.parentElement);
     return fits;
   }
   function setZoom(value, point, animate = true, useSelection = false) {
@@ -395,7 +431,9 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   }, { signal, passive: false });
   for (const key of ['touchend', 'touchcancel']) drawing.addEventListener(key, () => { pinch = null; }, { signal });
   signal.addEventListener('abort', () => { cancelAnimationFrame(frame); cancelAnimationFrame(wheelFrame); clearTimeout(settle); });
-  return { mount, mark, resize, setZoom, fields, previewSource, showTransfer, journey: id => layers[2].view.nodes.get(id),
+  return { mount, mark, resize, captureView, setZoom, fields, previewSource, showTransfer, journey: id => layers[2].view.nodes.get(id),
+    annotate:svg=>annotateWire(svg,trace.snapshot()),
     get source() { return layers[3]?.view; },get instruction() { return selected[3]; },
+    get sheet() {return active().view;},get cursor() {return selected[front];},
     get abstract() { return front===1 || front===2; }, get level() { return levels[front]; }, get zoom() { return target; } };
 }
