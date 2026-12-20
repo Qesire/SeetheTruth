@@ -137,6 +137,14 @@ Wan 可以在同一专家与同一层、固定文本映射和数值实现时复�
 
 混元主干末端[只取视频行预测](https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/modules/models.py#L655-L695)。在没有外部回调改写条件的[默认采样循环](https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e/hyvideo/diffusion/pipelines/pipeline_hunyuan_video.py#L961-L1035)里，下一步接收更新后的视频潜变量，再次传入原提示词编码。和 H3 一样，本步受视频影响的文字隐藏行留在本次前向里。
 
+## 把条件和目标的四种读取放回原坐标
+
+设条件行比例为 $c$，目标行比例为 $t=1-c$。按“query 角色 → key 角色”分成 CC、CT、TC、TT，稠密对数份额分别为 $c^2,ct,tc,t^2$。仅稀疏 TT 时，理论可省上限是 $t^2$；只编辑条件 query 时覆盖 $c$ 的稠密对。实际稀疏对数还需按各 head、层、调用、ragged 块长及真实 mask 统计。
+
+四象限的几何读出不只取决于密度：跨画布对应、同声道与跨声道、音画时间关系、长程锚列分别记录，并映回原位置坐标。某个来源的质量很小，仍可能有较大的 value 偏差；组内值均值和共享分母共同决定有限读出误差。保持音频边也不等于保持它的归一化质量。
+
+[第十二讲](https://github.com/Qesire/FFNDS/blob/8c4765f57de83aa94b9d798b614349f48dd04c4b/research/learning_tree/12_H3_REF2VA_STRUCTURE_EVIDENCE.md)将原图的层深、去噪调用、来源、head、位置、真实后缀和成本分开；协作方的私有图谱与实验表在授权研究笔记中按同一节点登记。
+
 ## 从这里已经能够推导哪些研究机会？
 
 **喇叭响晚了，先查哪一边？** 先看它有没有真的变晚。假如喇叭仍在原来的时刻响，车头却提前到了路灯下，听起来一样会慢半拍。固定镜头和跟拍要分别记录车头与灯杆的相对位置、首次齐平时刻和鸣笛起点。没有相遇、漏响或多响的样本单独计数。
