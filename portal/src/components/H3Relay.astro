@@ -1,0 +1,181 @@
+---
+import '../styles/wan-story.css';
+import {orderTargets, relayDepths, relaySources, traceOrder, traceRelay, relayLink} from '../lib/h3-relay.js';
+
+const {mode='order'} = Astro.props;
+const order = traceOrder('feed');
+const relay = traceRelay('video','penultimate');
+const models = [['h3', 'MiniMax-H3'], ['hunyuan', '混元单流段']];
+const common = {
+  input: [160, 21, 124, '同一行输入'],
+  out: [160, 213, 136, '本层视频输出'],
+  next: [160, 261, 136, '下一层文字读出'],
+};
+const layouts = {
+  h3: {...common, read: [160,69,124,'注意力读出'], write: [160,117,152,'投影与门控写回'], feed: [160,165,124,'前馈 FFN']},
+  hunyuan: {...common, read: [76,102,122,'注意力读出'], feed: [226,102,122,'MLP 激活'], mix: [160,165,146,'拼接后投影']},
+};
+// Bent segments depict residual bypasses. Arrowheads are local paths,
+// so figures can be copied or embedded without shared SVG ids.
+function line(model,from,to) {
+  const [x,y]=layouts[model][from], [u,v]=layouts[model][to];
+  const bypass = model==='h3'
+    ? from==='input' && to==='write' ? 39 : from==='write' && to==='out' ? 281 : 0
+    : from==='input' && to==='out' ? 307 : 0;
+  if(bypass) {
+    const start=x+Math.sign(bypass-x)*layouts[model][from][2]/2;
+    const end=u+Math.sign(bypass-u)*layouts[model][to][2]/2;
+    const sign=Math.sign(end-bypass);
+    return [`M${start} ${y} H${bypass} V${v} H${end-sign*2}`,`M${end} ${v} l${-7*sign} -4 v8Z`];
+  }
+  return [`M${x} ${y+15} V${(y+v)/2} H${u} V${v-18}`,`M${u} ${v-15}l-4 -7h8Z`];
+}
+---
+<h3-relay class="ws-figure" data-hr-mode={mode}>
+  {mode==='order' ? <>
+    <strong>车头刚读到的内容，本层前馈网络用得上吗？</strong>
+    <small>固定本层输入与调制，只换车头这一行的注意力读出。此时各头已拼好，还没做输出投影。</small>
+    <div class="ws-picks" role="group" aria-label="追踪到哪个位置">
+      {orderTargets.map(([id,name]) =>
+        <button type="button" data-hr-target={id} aria-pressed={String(id===order.target)}>{name}</button>)}
+    </div>
+    <div class="hr-models">
+      {models.map(([model,title]) =>
+        <section data-hr-model={model}>
+          <b>{title}</b>
+          <svg viewBox="0 0 320 282" aria-hidden="true">
+            {order[model].edges.map(({from,to,active})=>{
+              const [path,arrow]=line(model,from,to);
+              return <g data-hr-edge={from+'-'+to} data-hr-lit={String(active)}>
+                <path d={path} stroke="currentColor" stroke-linejoin="round" stroke-width="2" fill="none" />
+                <path d={arrow} fill="currentColor" />
+              </g>;
+            })}
+            {Object.entries(layouts[model]).map(([id,[x,y,w,label]])=>
+              <g data-hr-node={id} data-hr-lit={String(order[model].active.includes(id))}
+                 data-hr-focus={String(id===order.target)} transform={`translate(${x},${y})`}>
+                <rect x={-w/2} y="-15" width={w} height="30" rx="5" />
+                <text text-anchor="middle" y="5" font-size="15">{label}</text>
+              </g>)}
+          </svg>
+          <span data-hr-verdict={order[model].reachable?'possible':'fixed'}>{order[model].reachable?'有传播路径':'保持原样'}</span>
+        </section>)}
+    </div>
+    <p data-hr-answer role="status">{order.note}</p>
+    <small>红色是改动处，边框标出观察点。蓝线只标出通向观察点的路径。若选择下一层，假定后面还有一层允许图文互读。</small>
+  </> : <>
+    <strong>只改一行的前馈写回，谁还有机会读到它？</strong>
+    <div class="ws-picks" role="group" aria-label="选择 H3 写回发生在哪一层">
+      {relayDepths.map(([id,name]) =>
+        <button type="button" data-hr-depth={id} aria-pressed={String(id===relay.depth)}>{name}</button>)}
+    </div>
+    <small>点左边的一行。红色标出这次写回，蓝色标出能接收到变化的读出和预测。</small>
+    <div class="hr-flow">
+      <b>改动来源</b><b data-hr-middle>下一层读取</b><b>目标预测</b>
+      <div class="hr-choices" role="group" aria-label="只改一行 FFN 写回">
+        {relaySources.map(([id,name])=>
+          <button type="button" data-hr-source={id} aria-pressed={String(id===relay.source)}>{name}</button>)}
+      </div>
+      <svg viewBox="0 0 60 150" preserveAspectRatio="none" aria-hidden="true">
+        {relay.receivers.map((lit,i)=>
+          <path data-hr-link={i} data-hr-lit={String(lit)} d={relayLink(relay.source,i)}/>)}
+      </svg>
+      <div class="hr-column">
+        {relay.labels.map((name,i)=><span data-hr-receiver={i} data-hr-lit={String(relay.receivers[i])}>{name}</span>)}
+      </div>
+      <svg viewBox="0 0 60 150" preserveAspectRatio="none" aria-hidden="true">
+        {[0,2].map((j,i)=><path data-hr-output-link={i} d={relayLink(relaySources[j][0],j)} data-hr-lit="true"/>)}
+      </svg>
+      <div class="hr-column">
+        <span data-hr-prediction="video" data-hr-lit="true">视频预测</span>
+        <span data-hr-prediction="audio" data-hr-lit="true">音频预测</span>
+      </div>
+    </div>
+    <p data-hr-answer role="status">{relay.note}</p>
+    <small>取 H3 默认全注意力。视频和音频取生成位置，文字取纯文字行。条件行包括图文上下文和首帧。两个输出头逐行投影，右栏只看采样器更新目标时使用的预测。</small>
+  </>}
+  <small class="hr-evidence">图中按计算依赖追踪路径。实际激活变化及其对鸣笛时刻的影响要通过模型实验检验。</small>
+</h3-relay>
+<script>
+  import {traceOrder,traceRelay,relayLink} from '../lib/h3-relay.js';
+  class H3Relay extends HTMLElement {
+    connectedCallback(){
+      this.events?.abort();
+      this.events=new AbortController();
+      const find=selector=>this.querySelector(selector);
+      const selected=name=>find('['+name+'][aria-pressed="true"]').getAttribute(name);
+      const lit=(node,active)=>node.dataset.hrLit=String(active);
+      this.addEventListener('click', event=>{
+        const button=event.target.closest('button');
+        if(!button || !this.contains(button)) return;
+        for(const option of button.parentElement.querySelectorAll('button'))
+          option.setAttribute('aria-pressed',String(option===button));
+        if(this.dataset.hrMode==='order'){
+          const view=traceOrder(selected('data-hr-target'));
+          for(const panel of this.querySelectorAll('[data-hr-model]')){
+            const path=view[panel.dataset.hrModel];
+            for(const edge of path.edges){
+              lit(panel.querySelector('[data-hr-edge="'+edge.from+'-'+edge.to+'"]'),edge.active);
+            }
+            for(const node of panel.querySelectorAll('[data-hr-node]')){
+              node.dataset.hrFocus=String(node.dataset.hrNode===view.target);
+              lit(node,path.active.includes(node.dataset.hrNode));
+            }
+            const verdict=panel.querySelector('[data-hr-verdict]');
+            verdict.textContent=path.reachable?'有传播路径':'保持原样';
+            verdict.dataset.hrVerdict=path.reachable?'possible':'fixed';
+          }
+          find('[data-hr-answer]').textContent=view.note;
+        } else {
+          const view=traceRelay(selected('data-hr-source'),selected('data-hr-depth'));
+          find('[data-hr-middle]').textContent=view.depth==='last'?'输出选行':'下一层读取';
+          this.querySelectorAll('[data-hr-receiver]').forEach((node,i)=>{
+            node.textContent=view.labels[i];
+            lit(node,view.receivers[i]);
+            const edge=find('[data-hr-link="'+i+'"]');
+            edge.setAttribute('d',relayLink(view.source,i));
+            lit(edge,view.receivers[i]);
+          });
+          this.querySelectorAll('[data-hr-prediction]').forEach((node,i)=>{
+            lit(node,view.predictions[i]);
+            lit(find('[data-hr-output-link="'+i+'"]'),view.predictions[i]);
+          });
+          find('[data-hr-answer]').textContent=view.note;
+        }
+      },{signal:this.events.signal});
+    }
+    disconnectedCallback(){this.events?.abort()}
+  }
+  if(!customElements.get('h3-relay')) customElements.define('h3-relay',H3Relay);
+</script>
+<style>
+  h3-relay>strong {display:block;margin-bottom:.4rem}
+  .hr-models {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.8rem;text-align:center}
+  .hr-models section {margin:0;padding:.75rem .25rem;background:var(--paper-sheet);border:1px solid var(--rule);border-radius:8px}
+  .hr-models svg {display:block;width:100%;max-width:21rem;margin:auto}
+  [data-hr-edge] {color:var(--rule)}
+  [data-hr-edge][data-hr-lit=true] {color:var(--pen-blue)}
+  [data-hr-node] rect {fill:var(--paper-2)}
+  [data-hr-node] text {fill:var(--ink-2);font-family:var(--font-ui)}
+  [data-hr-node][data-hr-lit=true] rect {fill:var(--highlight-blue)}
+  [data-hr-node][data-hr-lit=true] text {fill:var(--pen-blue)}
+  [data-hr-node][data-hr-focus=true] rect {stroke:var(--ink);stroke-width:1.8}
+  [data-hr-node=read] rect {fill:var(--pen-red) !important}
+  [data-hr-node=read] text {fill:white !important}
+  [data-hr-verdict] {font-size:.9rem;color:var(--ink-2);font-weight:600}
+  [data-hr-verdict=possible] {color:var(--pen-blue)}
+  .hr-flow {display:grid;grid-template-columns:1fr .55fr 1.2fr .55fr 1fr;grid-template-rows:auto 9.6rem;
+    align-items:center;row-gap:.45rem;text-align:center;font-size:clamp(.79rem,2.2vw,.9rem);margin:1.25rem 0 .9rem}
+  .hr-flow>b:nth-child(2) {grid-column:3}
+  .hr-flow>b:nth-child(3) {grid-column:5}
+  .hr-flow>svg {display:block;width:100%;height:100%;min-width:0}
+  .hr-flow path {fill:none;stroke:var(--pen-blue);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+  .hr-flow path[data-hr-lit=false] {display:none}
+  .hr-choices,.hr-column {display:grid;grid-template-rows:repeat(3,1fr);align-items:center;height:100%}
+  .hr-choices button,.hr-column span {padding:.45rem .1rem;font:inherit;border-radius:5px}
+  .hr-choices button[aria-pressed=true] {color:white;border-color:var(--pen-red);background:var(--pen-red)}
+  .hr-column span {background:var(--paper-2);color:var(--ink-2)}
+  .hr-column span[data-hr-lit=true] {color:var(--pen-blue);background:var(--highlight-blue);font-weight:600}
+  [data-hr-prediction=audio] {grid-row:3}
+  .hr-evidence {margin-top:.6rem}
+</style>

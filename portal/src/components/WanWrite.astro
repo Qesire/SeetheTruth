@@ -1,0 +1,204 @@
+---
+import {portalPath} from '../lib/catalog.js';
+import {stages} from '../lib/wan-write.js';
+import '../styles/wan-story.css';
+
+const {mode}=Astro.props;
+const local=mode==='local';
+const controls=local ? [
+  ['edit','只改车头', [['input','一个输入通道'],['hidden','一个隐藏激活'],['shift','整行平移']]],
+  ['gate','FFN 门控', [['on','保留门控'],['off','关门']]],
+] : [
+  ['direction','W₂ 两列', [['same','同向'],['opposite','反向']]],
+  ['gate','输出门控', [['on','全开'],['narrow','压低横向'],['off','全关']]],
+  ['drop','置零范围', [['first','只删甲'],['second','只删乙'],['both','一起删']]],
+];
+const vectors=[['first','甲的投影'],['second','乙的投影'],['before','门前差值'],['difference','写回差值']];
+---
+<wan-write class="ws-figure" data-mode={mode} data-runtime={local?portalPath('runtime/micro-graph.js'):undefined}>
+  <strong>{local?'车头这一行变了，灯杆什么时候能读到？':'删掉两个通道，会比只删一个改得更多吗？'}</strong>
+  {local ? <small>两次运行使用相同的门控，只在其中一次改动车头。沿着实心圆往下看。</small> :
+    <div class="ww-strength">
+      <label>乙进入 GELU 前的值<input type="range" min="0" max="2" step=".1" value="1.5" disabled /></label>
+      <button type="button" data-equal disabled>调到与甲相同</button>
+    </div>}
+  {controls.map(([key,label,options])=>
+    <div class="ws-picks" role="group" aria-label={label}>
+      <span>{label}</span>
+      {options.map(([value,title])=>
+        <button type="button" {...{['data-'+key]:value}} aria-pressed="false" disabled>{title}</button>)}
+    </div>)}
+  {local ? <>
+    <div class="ww-lanes">
+      <span class="ww-key">● 变化　○ 不变</span>
+      <b>
+        <svg width="32" height="22" viewBox="0 0 36 24" aria-hidden="true">
+          <path fill="#c94d37" d="M2 19V11L7 9L12 4H23L29 10L34 12V19Z"/>
+          <path fill="#344b5c" d="M10 10L14 6H17V10ZM19 6H22L26 10H19Z"/>
+          <path stroke="#ffe9af" stroke-width="2" d="M29 14h5"/>
+          <circle cx="9" cy="19" r="3.4" fill="#27323d"/><circle cx="27" cy="19" r="3.4" fill="#27323d"/>
+        </svg>车头
+      </b>
+      <b>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="none" stroke="#344b5c" stroke-width="2" d="M17 22V7Q17 3 13 3H7M13 22H21"/>
+          <circle cx="7" cy="8" r="3.5" fill="#e8ad35"/>
+          <path fill="#344b5c" d="M1 7Q7 -2 13 7Z"/>
+        </svg>灯杆
+      </b>
+      <svg class="ww-links" viewBox="0 0 200 200" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M50 20V180 M150 20V180 M150 140L50 180"/>
+        <path data-skip d="M50 20H29Q17 20 17 32V128Q17 140 29 140H50"/>
+        <path d="M150 20H171Q183 20 183 32V128Q183 140 171 140H150"/>
+        <path data-mix d="M50 140L150 180"/>
+      </svg>
+      {stages.map(([id,label])=><>
+        <span>{label}</span>
+        {['car','lamp'].map(row=>
+          <span class="ww-cell" data-row={row} data-stage={id} role="img" aria-label="计算中"><i></i></span>)}
+      </>)}
+    </div>
+    <small>弯线表示原行走的残差旁路。交叉线表示下一层的位置间读取。图中选取八个合成位置中的两个，用车头和灯杆代称。</small>
+  </> : <>
+    <div class="ww-bars">
+      {['甲','乙'].map((name,i)=><div><span>{name}的激活</span><span class="ww-meter"><i data-level={i}></i></span></div>)}
+    </div>
+    <div class="ww-vectors">
+      {vectors.map(([id,title])=>
+        <div data-vector={id}>
+          <b>{title}</b>
+          <svg viewBox="0 0 132 86" aria-hidden="true">
+            <path d="M3 43H129 M66 4V82" stroke="var(--rule)" fill="none"/>
+            <circle cx="66" cy="43" r="2.4" fill="currentColor"/>
+            <path class="ww-arrow" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+          </svg>
+          <span data-result></span>
+        </div>)}
+    </div>
+    <small>前两支箭头画原来的贡献。后两幅取原结果减去置零后的结果。横纵轴是两个合成输出坐标，四图同尺度，不对应画面中的动作。</small>
+  </>}
+  <p role="status" data-reading>正在比较两次写回…</p>
+</wan-write>
+<script>
+  import {gelu,localReader,rows,stages,writePair} from '../lib/wan-write.js';
+
+  function drawLanes(root,read,{edit,gate}) {
+    const {flags}=read(edit,gate);
+    for (const cell of root.querySelectorAll('[data-stage]')) {
+      const {row,stage}=cell.dataset;
+      const changed=flags[stage][rows[row]];
+      cell.dataset.changed=String(changed);
+      const name=stages.find(([id])=>id===stage)[1];
+      cell.setAttribute('aria-label',(row==='car'?'车头':'灯杆')+name+(changed?'有变化':'不变'));
+    }
+    root.querySelector('[data-skip]').dataset.changed=String(flags.input[rows.car]);
+    root.querySelector('[data-mix]').dataset.changed=String(flags.next[rows.lamp]);
+    if (edit==='shift') return '整行一起抬高，归一化减去均值，隐藏激活没有变。偏移沿旁路留下，下一层又在读取前减去了它。灯杆这次读到的仍是原来的内容。';
+    if (gate==='off' && edit==='hidden') return '这次只改了隐藏激活。门一关，变化就停在分支里。原来那一行没有改，车头和灯杆往下读到的都和原来一样。';
+    if (gate==='off') return '关门挡住了 FFN 的增量。车头原来的输入差异沿弯线留到层末，在下一层自注意力里仍能影响灯杆。';
+    return (edit==='hidden'?'这次变化从隐藏激活开始。':'车头的输入和隐藏激活都变了。')+
+      '本层只改写车头这一行。到了下一层自注意力，灯杆才读到了这次变化。';
+  }
+
+  // All four plots share a fixed origin and scale, including after gating.
+  const zero=v=>Math.hypot(...v)<1e-10;
+  function arrow(v) {
+    if (zero(v)) return '';
+    const [x,y]=[21*v[0],-21*v[1]], length=Math.hypot(x,y);
+    const k=Math.min(.48,6/length), dx=x*k, dy=y*k;
+    return 'M66 43l'+x+' '+y+'m'+(-dx-dy*.6)+' '+(-dy+dx*.6)+
+      'l'+(dx+dy*.6)+' '+(dy-dx*.6)+'l'+(-dx+dy*.6)+' '+(-dy-dx*.6);
+  }
+  function drawWrite(root,state) {
+    const {h,terms,before,difference}=writePair(state);
+    root.querySelectorAll('[data-level]').forEach((bar,i)=>bar.style.width=(100*h[i]/gelu(2))+'%');
+    const vectors={first:terms[0],second:terms[1],before,difference};
+    for (const plot of root.querySelectorAll('[data-vector]')) {
+      const id=plot.dataset.vector, v=vectors[id];
+      plot.dataset.zero=String(zero(v));
+      plot.querySelector('.ww-arrow').setAttribute('d',arrow(v));
+      const source=id==='first'||id==='second';
+      const remove=state.drop==='both'||state.drop===id;
+      plot.querySelector('[data-result]').textContent=source?(remove?'置零':'保留'):
+        zero(v)?'没有差异':v[0]>0?'向右上':'向左下';
+    }
+    if (zero(before)) return state.drop==='both'?
+      '甲和乙一样强，写入方向正好相反。在门前它们就相互抵消了。试着只删甲，看看写回差值。':
+      '乙的激活已经是零。单独删它，两次写回恰好一样。';
+    if (zero(difference)) return '门前还有差值。关掉两个输出坐标的门，差值就到不了残差行。';
+    if (state.gate==='narrow') return '横向分量被门控压低，纵向分量保持原样。看最后两支箭头，写回方向也随之改变了。';
+    if (state.drop!=='both') return '只删'+(state.drop==='first'?'甲':'乙')+'，写回差值就沿着这一条通道的投影方向。再一起删，看看另一条通道会怎样影响结果。';
+    if (state.direction==='same') return '两条通道沿同一方向写入。把乙的方向反过来，激活条不动，合起来的贡献却会变。';
+    return '两条通道向相反方向写入。'+(h[1]>h[0]?'乙':'甲')+'的激活更强，差值沿着它的方向。试着把两条激活调到一样强。';
+  }
+  class WanWrite extends HTMLElement {
+    async connectedCallback() {
+      const local=this.dataset.mode==='local';
+      const state=local?{edit:'input',gate:'on'}:{strength:1.5,direction:'opposite',gate:'on',drop:'both'};
+      const status=this.querySelector('[data-reading]');
+      try {
+        const read=local?localReader((await import(/* @vite-ignore */ this.dataset.runtime)).core):null;
+        const buttons=[...this.querySelectorAll('.ws-picks button')].map(button=>{
+          const key=Object.keys(state).find(k=>button.hasAttribute('data-'+k));
+          return {button,key,value:button.dataset[key]};
+        });
+        const update=()=>{
+          status.textContent=local?drawLanes(this,read,state):drawWrite(this,state);
+          for (const {button,key,value} of buttons) {
+            button.setAttribute('aria-pressed',String(state[key]===value));
+          }
+        };
+        for (const {button,key,value} of buttons) {
+          button.onclick=()=>{state[key]=value;update();};
+        }
+        if (!local) {
+          const slider=this.querySelector('input');
+          slider.value=String(state.strength);
+          slider.oninput=()=>{state.strength=slider.valueAsNumber;update();};
+          this.querySelector('[data-equal]').onclick=()=>{slider.value='1.5';state.strength=1.5;update();};
+        }
+        update();
+        this.querySelectorAll('button,input').forEach(el=>el.disabled=false);
+      } catch (error) {
+        status.textContent='实验未能加载，仍可阅读下方讲解。';
+        console.error(error);
+      }
+    }
+  }
+  if (!customElements.get('wan-write')) customElements.define('wan-write',WanWrite);
+</script>
+<style>
+  .ws-picks {align-items:center;margin:.55rem 0}
+  .ws-picks span {font-size:.86rem;color:var(--ink-2);min-width:4.8rem}
+  .ww-lanes {display:grid;position:relative;grid-template-columns:auto 1fr 1fr;grid-auto-rows:2.25rem;align-items:center;max-width:31rem;margin:.65rem auto;font-size:.88rem}
+  .ww-lanes b {display:flex;align-items:center;justify-content:center;gap:.25rem}
+  .ww-lanes .ww-key {font-size:.8rem;color:var(--pen-blue)}
+  .ww-links {position:absolute;grid-column:2/4;grid-row:2/7;width:100%;height:100%;inset:0;fill:none;stroke:var(--rule);stroke-width:1.7}
+  .ww-links path {vector-effect:non-scaling-stroke}
+  .ww-links [data-changed=true] {stroke:var(--pen-blue);stroke-width:2}
+  .ww-cell {position:relative;display:grid;place-items:center}
+  .ww-cell i {height:.95rem;width:.95rem;box-sizing:border-box;border:2px solid var(--ink-3);border-radius:50%;background:var(--paper-sheet)}
+  .ww-cell[data-changed=true] i {background:var(--pen-blue);border-color:var(--pen-blue);box-shadow:0 0 0 3px var(--highlight-blue)}
+  .ww-strength,.ww-strength label,.ww-bars>div {display:flex;align-items:center;gap:.65rem}
+  .ww-strength {flex-wrap:wrap;margin:.7rem 0;font-size:.9rem}
+  .ww-strength label {flex:1 1 15rem}
+  .ww-strength input {flex:1;min-width:3rem;accent-color:var(--pen-red);margin:0}
+  .ww-strength button {font-size:.84rem}
+  .ww-bars,.ww-vectors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:.9rem 0;font-size:.86rem;text-align:center}
+  .ww-meter {flex:1;background:var(--paper-2);height:.78rem;border-radius:3px;overflow:hidden}
+  .ww-meter i {display:block;height:100%;background:var(--pen-blue)}
+  .ww-meter i[data-level="1"] {background:var(--pen-red)}
+  .ww-vectors {grid-template-columns:repeat(4,minmax(0,1fr));margin:.6rem 0}
+  .ww-vectors svg {width:100%;max-width:10rem;display:block;margin:auto}
+  .ww-vectors span {font-size:.81rem;color:var(--ink-2)}
+  [data-vector=first] {color:var(--pen-blue)}
+  [data-vector=second] {color:var(--pen-red)}
+  [data-vector=difference] {color:var(--pen-green)}
+  @media (max-width:560px) {
+    .ww-lanes {font-size:.8rem}
+    .ww-vectors {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ww-strength button {font-size:.8rem}
+    .ws-picks span {min-width:0}
+    .ww-bars>div {gap:.3rem}
+  }
+</style>

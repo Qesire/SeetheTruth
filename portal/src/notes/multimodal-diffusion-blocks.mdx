@@ -1,0 +1,146 @@
+import H3ExecutionFlow from '../components/H3ExecutionFlow.astro';
+
+## 从请求进入模型，沿写回找到稀疏的作用点
+
+这组讨论以 MiniMax-H3 为主，沿一次请求的实际执行顺序整理。先确定每一行怎样产生、原坐标由谁定义，再分析共同注意力如何改变它。我们把稀疏候选接到具体算子上，分别检验选边、归一化和后续响应。
+
+要把这些算子放回整座模型，可以先打开[Wan 与 H3 的完整楼层图](../wan-h3-tower/)，选择全部主干层，再沿条件编码、输出头、采样器和解码器继续阅读。
+
+原模型结构固定在 [Diffusers 7e46c94](https://github.com/huggingface/diffusers/tree/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3)。执行分块另核对 [SGLang 84c9e76](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py)。下面的交互按源码描述流程，并运行给定的小型算术例子；H3 权重下的质量与计时仍需模型实验。
+
+<div class="research-comparison" role="region" aria-label="阅读位置对照" tabIndex="0">
+
+| 阅读位置 | 需要先确定的对象 | 可以继续追问的机制 |
+| --- | --- | --- |
+| 条件编码与目标初始化 | Qwen3-VL 条件行、媒体 VAE latent、待生成噪声 | 同一图像经两条路径进入时，身份与坐标是否相同？ |
+| 输入投影与位置生成 | 原 token ID、模态 tag、条件角色、原始 position IDs | 物理重排移动了地址，还是重新定义了位置？ |
+| 一层的 AdaLN、Q/K/V 与 RoPE | 当前层当前采样步的内容字段 | 哪些变化来自内容，哪些来自相位？ |
+| 路由与联合注意力 | 可见边集、逐模态分子与分母 | 保留跨模态边后，权重份额为何仍会变化？ |
+| 输出投影、残差与 FFN | 写回到原行的新状态 | 这次误差何时成为另一模态可读取的信息？ |
+| 输出头、采样器与解码器 | 两种预测、两份目标 latent、下一步状态 | 层内误差怎样沿完整生成轨迹积累？ |
+
+</div>
+
+想先看具体故事，可以从[车头过灯时的输入与采样](../h3-input-loop/)进入，再看[单流中的联合读取](../h3-single-stream/)与[下一层怎样读到 FFN 写回](../h3-ffn/)。本页把这些讲解与这次稀疏研究连在一起。
+
+## 用同一行 token 检查流程、布局和共同分母
+
+<div id="h3-flow-lab">
+  <H3ExecutionFlow />
+</div>
+
+先点击执行环节，查看该环节读入和写出什么。切到布局时，选择一个视频或音频 token，再更换物理顺序；正确搬运应留下同一份原坐标。把音频改成每声道 100 行，可以看到整段立体声切 64 行 tile 时的声道边界。最后保持音频边，删去一个视频 Key，观察联合归一化的变化。
+
+## 编码先确定 token，路由随后选择它们
+
+对条件素材，原生几何由编码器输出的轴、patch 操作、位置生成规则和还原索引共同确定。H3 视频 VAE 的输出含 24 个通道，随后每个 $1\times2\times2$ latent patch 展成 96 维，再映射到共享隐藏宽度；音频每声道每个时刻的 latent 有 32 维。这两个输入单元与注意力一次装载多少行是不同的对象。[视频与音频输入投影](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L447-L514)
+
+待生成的音视频最初来自噪声。它们还没有清晰的画面或声音，索引却已对应未来解码时的时间、空间和声道。因此，几何能先于可识别内容存在。token 数量、坐标和输出还原关系由请求与模型编码约定确定。[目标初始化](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L855-L905)
+
+视频 $4^3$ 是一个可选的 64-token 路由块。音频“左右各 64”是按声道构造的候选分组，总共 128 个 token。文本 64 表示一段 token 索引。三者都需要在原 token 定义之上选取索引集合。当前 SGLang 调用把整个立体声音频作为一个前缀段传给 VSA-H3，再由后端切成 tile；每声道 100 行时，局部下标 $[64,128)$ 包含 36 个左声道与 28 个右声道 token。这个边界是执行布局产生的。[调用处的 prefix_segments](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/minimax_h3/stages/denoising.py#L1334-L1408) · [tile 生成](https://github.com/sgl-project/sglang/blob/84c9e7677a947d368c0d3ffff5861c9c8c8d07b4/python/sglang/multimodal_gen/runtime/layers/attention/backends/video_sparse_attn_h3.py#L53-L108)
+
+更完整的[原生几何页](./geometry/)区分编码网格、真实感受野与 RoPE 坐标，并说明为何展平可逆、连续切块却可能跨帧或跨声道。固定的行数不提供音画对齐依据；对齐要用原来的媒体坐标。
+
+## 原始位置保留之后，还要检查注意力读到了什么
+
+记当前层归一化后的向量为 $q_i,k_j$，原位置为 $p_i,p_j$。逐 token logit 为
+
+$$
+L_{ij}=\frac{(R(p_i)q_i)^\top R(p_j)k_j}{\sqrt d}+M_{ij}.
+$$
+
+只改变物理顺序时，让 Q/K/V、原坐标、有效掩码和行角色一致移动，最后恢复输出行。这个操作保留同一注意力问题。若重新按新地址赋位置，或分别把各模态的时间起点归零，跨模态相对相位就可能改变。对于各模态常量偏移 $\Delta_m$，有
+
+$$
+\hat p_j-\hat p_i=(p_j-p_i)+\Delta_{m(j)}-\Delta_{m(i)}.
+$$
+
+同一模态内的偏移相消，跨模态通常留下差值。每个模态分别检查相对距离仍不够。采用原 RoPE 规则时，应把所有参与联合注意力的坐标放在同一检查中。
+
+进入路由以后，目标从换序变成了近似。若先旋转再均值，均值保留的是一阶向量统计，旋转相位可能让向量相消。另一个独立问题来自 Softmax：一个块中 $[2,-2]$ 的 logits 均值为零，指数和却大于 $[0.5,0.5]$ 的块。交互中的数值例直接证明这类排序反转；它没有模拟产生这些 logits 的 RoPE 过程。均值可以作为候选筛选器，能否直接代替原始 K/V 则需要更强的条件。[块评分、池化与功能稳定的推导](./attention/)
+
+## 跨模态边通过同一个分母参与写回
+
+按 Key 来源 $m$ 定义
+
+$$
+Z_{im}=\sum_{j\in m}e^{L_{ij}},\qquad
+U_{im}=\sum_{j\in m}e^{L_{ij}}v_j,\qquad
+o_i=\frac{\sum_m U_{im}}{\sum_m Z_{im}}.
+$$
+
+H3 的视频 Query 在同一分母中分配文本、音频和视频份额。固定当前 Q/K/V，只删除部分视频边，保留的音频 logits 仍然精确，但其归一化权重会增大。因此，“保护跨模态”至少涉及保留哪些边、保留多少模态质量，以及该模态写入了什么方向。每种观测对应不同的恢复实验。Wan 的独立文本 cross-attention 可用来对照分母所在的位置；具体层路径见[架构比较](./attention/)。
+
+各块可以分别累计稳定的 $U,Z$ 状态，再合并为同一行的输出。这里需要统一数值缩放、屏蔽 padding，并确保每条边只计入一次。将各模态分别 Softmax 后相加，或把重复的保底边多算一次，都会改变归一化。[逐块加载与在线归约](./hardware/)
+
+写回还经过 $W_O$、模态门控和残差，随后由逐行 FFN 改变该行。其结果到下一层才成为其他 Query 可读取的新 K/V。保护某一层当前输出，并不能单独保证这条有方向的响应在后续层仍然稳定。[H3 块内顺序](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L339-L376)
+
+## 连续覆盖需要注明沿哪一条时间轴
+
+媒体时间连接视频动作与声音事件；层号描述信息传播的深度；去噪步描述采样器怎样更新目标。一次 attention 的远程连接发生在固定层、固定采样步内。把相邻媒体时刻全部删去，可能使事件路径出现缺口；去噪中每一步重新路由又可能让缺口反复移动。连续条带的已发表消融支持检查这种覆盖，但尚未给出所有头必须保留相同带宽的结论。[连续条带与关键帧的 H3 比较](./attention/)
+
+细粒度块稀疏应在原媒体坐标上记录间隔，允许音频与视频使用不同块长度，再以原索引生成执行页表。逐 token 精度仍保留在选中区域。判断功能稳定时，除当前 $o_i$ 的误差，还可扰动声音事件的时间，比较视频响应的方向及其后续传播。这个诊断属于待执行的 H3 实验。
+
+跨采样步的状态也要按版本区分。H3 在一次前向里更新条件行的隐藏状态；下一步重新从条件表示构造输入，采样器则携带已更新的目标音视频 latent。[执行时间轴](./timeline/)可以切换目标张量，查看当前视频预测为什么需要旧音频，以及下一步视频预测为什么又需要本步音频写回。
+
+## 将研究候选接到它真正改动的环节
+
+<div class="research-comparison" role="region" aria-label="候选对照" tabIndex="0">
+
+| 候选 | 介入的位置 | 想利用的性质 | 决定是否继续的观察 |
+| --- | --- | --- | --- |
+| 几何分组与精确重排 | 原坐标之后、计算派发之前 | 同一边集可以有更合适的物理布局 | 输出换序等价成立，且搬运成本低于所省计算 |
+| 保留跨模态边并恢复 $U,Z$ | 联合归约 | 模态贡献可分解为总质量与组内读出 | 恢复分母或分子后，同步与有向响应分别改善多少 |
+| 单侧 Key 结构摘要 | 原始 RoPE 规则下的候选评分 | 坐标积结构和小内容残差可界定块质量 | 区间足够紧，精查比例与路由耗时能接受 |
+| 跨模态边辅助补全视频核 | 稀疏精算外的视频读出 | 已保留的跨模态响应可能解释一部分视频核 | 按层、头测量补全残差，而后验证完整采样 |
+| 轴投影后的结构核 | 近似 Q/K 与完整 Value 读出 | 内容字段具有可分结构时可作多轴收缩 | 跨轴残差小；加上精算替换后仍有端到端收益 |
+
+</div>
+
+“轴投影后的结构核”需要额外的内容近似。RoPE 把通道分给时间、高度和宽度，只说明各通道怎样旋转；对应内容仍可依赖全部坐标。交互中的二维反例给出平滑、单位 RMS 内容，仍产生非零的混合差分。它用于检验分离假设，不能充当原 H3 已具备可分结构的证据。[几何近似的完整条件与误差界](./geometry/)
+
+免训练路线让模型权重保持固定，先改变可见边、执行布局或近似计算。训练路由器可以改善候选选择；调整 Q/K 可以改变内容几何和注意力响应；调整 Value、输出投影或门控则可以改变误差怎样写回。预期训练改变哪一部分，要由上述介入点明确，而后用相同任务和预算验证。[功能诊断与最小适配](./attention/)
+
+完整研究整理见 [FFNDS：H3 执行与机制复盘](https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/05G_H3_EXECUTION_MECHANISM_REVIEW.md)。现有 05C—05F 分别保留文献迁移、功能诊断、跨模态补全与几何构造的细节。下一项实证工作应先捕获原 H3 的 token/位置对应和按模态归约统计，再选择有区分力的恢复实验。
+
+<details class="course">
+<summary>查看相邻模型的条件路径与任务定义</summary>
+
+### 根据融合位置选择对照模型
+
+<div class="research-comparison" role="region" aria-label="架构对照表" tabindex="0">
+  <table>
+    <thead>
+      <tr><th scope="col">文献或实现</th><th scope="col">token 在哪里相遇</th><th scope="col">怎样读这项工作</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><a href="../../papers/davinci-magihuman/">daVinci-MagiHuman</a></th>
+        <td>文本、参考图和带噪音视频在同一条自注意力序列。中间 32 层共享主要参数，首尾各 4 层保留模态专用投影和归一化。</td>
+        <td>查条件图像的行如何保留视觉身份，以及采样器读取哪些目标行。</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#h3-omni-transformer">MiniMax-H3 的作者架构说明</a></th>
+        <td>H3-Omni-Transformer 共享 Attention 和 FFN，输入输出层及 AdaLN 保留模态专用参数。</td>
+        <td>沿 <code>token_tags</code> 和 <code>position_ids</code> 查找每行的打包位置，再核对模型用哪些行恢复预测。<a href="https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py">Diffusers 实现</a></td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="../../papers/uniform-av/">UniForm</a></th>
+        <td>音频和视频经重排后形成联合表示。文本经 cross-attention 接入，另有任务 ID 的嵌入。</td>
+        <td>从任务 token 找到这次要生成的模态，再到噪声和损失掩码核对目标行。</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="../../papers/ltx-2/">LTX-2</a></th>
+        <td>音频和视频各自经过 Transformer 流，层内双向 cross-attention 交换信息。</td>
+        <td>可作为双流架构对照。归因到融合位置需要控制参数预算和训练设置。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+如果参考帧的空间位置是控制变量，读 [OminiControl](../../papers/ominicontrol/) 对齐条件图 patch 与目标 patch 的坐标。若题目要求输出文本，[Transfusion §3](https://arxiv.org/html/2408.11039v1#S3) 由同一个 Transformer 自回归预测文本并扩散生成图像，同一图像内的 patch 允许双向注意力。论文实验只涉及图像与文本。
+
+
+[MoNL](../../papers/monl-avdit/) 以按模态和时间段索引的噪声定义不同任务；[OmniForcing](../../papers/omniforcing/) 与 [SparkStreamer](../../papers/sparkstreamer/) 则将音视频生成改为时间分块。比较它们时，分别记录编码器可见范围、块内注意力支持和采样器实际更新的目标。
+
+</details>

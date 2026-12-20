@@ -1,0 +1,52 @@
+---
+import { byId, itemPath } from '../lib/catalog.js';
+
+const { node, relations = [], tone = 'shared', ref = '' } = Astro.props;
+const portalItem = node.portal ? byId.get(node.portal) : null;
+const sourceBase = node.href.slice(0, node.href.lastIndexOf('/') + 1);
+---
+<div class:list={['rt-bubble', 'rt-b-leaf', 'rt-b-node', `rt-b-${tone}`]} data-rt-bubble>
+  <div class="rt-b-body">
+    <p class="rt-node-head rt-lv-mid">
+      <a class="rt-node-title" href={node.href} target="_blank" rel="noreferrer">{node.title}</a>
+    </p>
+    {ref ? (
+      <p class="rt-ref-note rt-lv-near">本阶段同样引用，已在「{ref}」展开</p>
+    ) : (
+      <div class="rt-lv-near">
+        <span class="rt-kind">{node.kind}</span>
+        {node.fix && <p class="rt-line"><span>固定与改变</span>{node.fix}</p>}
+        {node.earliest && <p class="rt-line"><span>最早可见</span>{node.earliest}</p>}
+        <div class="rt-chips">
+          {portalItem && <a class="rt-chip rt-chip-portal" href={itemPath(portalItem)}>门户讲义 · {portalItem.title}</a>}
+          {relations.map((edge) => (
+            <a class="rt-chip" href={itemPath(edge.item)} title={edge.reason}>
+              <em>{edge.type}</em>{edge.direction === 'out' ? '→' : '←'} {edge.item.title}
+            </a>
+          ))}
+          {node.evidence.map((item) => (
+            <a class="rt-chip rt-chip-file" href={item.href} target="_blank" rel="noreferrer">{item.label}</a>
+          ))}
+        </div>
+        {node.internal.length > 0 && (
+          <p class="rt-internal">
+            <span>关联讲义</span>
+            {node.internal.map((item) => (
+              <a href={sourceBase + item.file} target="_blank" rel="noreferrer">{item.title}</a>
+            ))}
+          </p>
+        )}
+        {node.external.length > 0 && (
+          <details class="rt-external">
+            <summary>外部来源 {node.external.length} 条</summary>
+            <ul>
+              {node.external.map((link) => (
+                <li><a href={link.href} target="_blank" rel="noreferrer">{link.label}</a></li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    )}
+  </div>
+</div>

@@ -7,14 +7,14 @@
   UI=root.SeetheTruthUnifiedObservationUI,snapshots=root.SeetheTruthObservationSnapshots;
  if(!core||!P||!UI||!snapshots)throw Error("training timeline protocol unavailable");
  const host=document.createElement("section");host.id="nativeTrainingTimeline";
- host.style.cssText="max-width:1180px;margin:24px auto;padding:18px;border:1px solid #47758b;border-radius:14px;background:#112b3b;color:#e8f6ff";
+ host.style.cssText="max-width:1180px;margin:24px auto;padding:18px;border:1px solid #2a2620;border-radius:14px;background:#fdfaf1;color:#2a2620";
  const h=document.createElement("h2");h.textContent="训练状态逐步恢复 · 原生 Microbatch / Optimizer";
  const explanation=document.createElement("p");
  explanation.textContent="这是独立的、用户逐步操作的 Bigram 教学会话，与上方六关训练任务分别记录状态；两个视图调用同一 CPU 参考引擎。每步检查点包括参数、动量、Sampler 与未完成的梯度累积。";
  const controls=document.createElement("div");controls.style.cssText="display:flex;gap:10px;flex-wrap:wrap";
  const button=(id,label)=>{
   const el=document.createElement("button");el.id=id;el.type="button";el.textContent=label;
-  el.style.cssText="padding:9px 12px;border-radius:8px;background:#224c60;color:white;border:1px solid #6c9bad";
+  el.style.cssText="padding:9px 12px;border-radius:8px;background:#efe7d4;color:#2a2620;border:1px solid #2a2620";
   controls.append(el);return el;
  };
  const restart=button("trainingTimelineStart","从当前参数开始新训练");

@@ -1,0 +1,322 @@
+---
+import evidence from '../data/phase-recovery-results.json';
+
+type MethodKey = keyof (typeof evidence.interactive_series)[number]['methods'];
+type ErrorRecord = {
+  q: number[];
+  query_displacement_norm?: number;
+  relative_partition_error: number;
+  abs_output_error_l2: number;
+  directional_response_error_l2: number;
+};
+type Cubature = {
+  id: string;
+  shape: { original_tokens: number; anchors: number };
+  representative_count: number;
+  feature_matrix_rank_at_tolerance_1e_minus_10: number;
+  selected_original_token_ids: number[];
+  selected_original_positions: number[];
+  selected_original_rope_angles: number[];
+  positive_weights: number[];
+  sum_of_weights: number;
+  scaled_feature_match_max_abs_error: number;
+  query_response_direction: number[];
+  anchor_records: ErrorRecord[];
+  series: ErrorRecord[];
+};
+type HarmonicRow = {
+  M: number;
+  Z: number;
+  o: number[];
+  abs_output_error_l2: number;
+  relative_partition_error: number;
+  minimum_approximate_per_token_kernel: number;
+  uniform_kernel_absolute_error_bound: number;
+};
+type Harmonic = {
+  id: string;
+  shape: { tokens: number; rotary_planes: number };
+  query_norm_times_prototype_norm: number;
+  dense: { Z: number; o: number[] };
+  methods: { fourier_truncation: HarmonicRow[]; fejer_positive_filter: HarmonicRow[] };
+};
+
+const series = evidence.interactive_series;
+const cubature = evidence.witnesses.find((w) => w.id === 'original_token_positive_cubature_at_query_anchors') as unknown as Cubature;
+const harmonic = evidence.witnesses.find((w) => w.id === 'single_plane_prototype_bessel_and_positive_fejer_recovery') as unknown as Harmonic;
+if (!cubature || !harmonic || !evidence.interactive_series_contract.read_only_precomputed) {
+  throw new Error('PhaseRecoveryEvidence requires the recorded read-only witness data.');
+}
+const methods: { key: MethodKey; label: string }[] = [
+  { key: 'mean_pool', label: '均值池化' },
+  { key: 'taylor1', label: 'Taylor 1' },
+  { key: 'taylor2', label: 'Taylor 2' },
+  { key: 'two_point_positive_representatives', label: '保留双点正权原子' },
+];
+const defaultIndex = Math.max(0, series.findIndex((row) => row.q === 1));
+const number = (value: number) => value === 0 ? '0' : Math.abs(value) < 0.0001 || Math.abs(value) >= 100000
+  ? value.toExponential(4) : Number(value.toPrecision(6)).toString();
+const vector = (values: number[]) => `[${values.map(number).join(', ')}]`;
+
+// SVG coordinates only lay out recorded points; no attention formula is executed here.
+const plot = { left: 48, right: 590, top: 22, bottom: 214 };
+const qMin = Math.min(...series.map((row) => row.q));
+const qMax = Math.max(...series.map((row) => row.q));
+const x = (q: number) => plot.left + (q - qMin) / (qMax - qMin) * (plot.right - plot.left);
+const y = (o: number) => plot.bottom - (o + 1) / 2 * (plot.bottom - plot.top);
+const chartKeys = ['dense', 'mean_pool', 'taylor2'] as const;
+const chartValue = (row: (typeof series)[number], key: (typeof chartKeys)[number]) => key === 'dense' ? row.dense.o : row.methods[key].o;
+const chartNames = { dense: 'Dense', mean_pool: '均值池化', taylor2: 'Taylor 2' };
+const chartPoints = (key: (typeof chartKeys)[number]) => series.map((row) => `${x(row.q)},${y(chartValue(row, key))}`).join(' ');
+---
+
+<phase-recovery-evidence
+  data-evidence-type={evidence.evidence_type}
+  data-source-sha256={evidence.source_sha256}
+  data-record-count={series.length}
+>
+  <header class="pre-header">
+    <span class="pre-kicker">独立 CPU 执行记录 · 只读</span>
+    <h3>从聚合结果恢复读取：看数值会怎样变化</h3>
+    <p>以下为 NumPy / SciPy 的 Float64 合成例，未使用 H3 或 Wan checkpoint，也未测量 GPU 速度、真实媒体质量或模型内跨模态响应。切换 query 只显示已保存的记录。</p>
+  </header>
+
+  <section class="pre-section" aria-label="双点读取恢复">
+    <h4>双点例：同一个均值，可以对应不同的读取结果</h4>
+    <p>原 key 为 −1、1，value 与 key 相同。<var>Z</var> 是指数权重之和，<var>U</var> 是加权 value 之和，输出 <var>o</var> = <var>U</var> / <var>Z</var>。表中误差直接取自执行记录。</p>
+    <div class="pre-controls">
+      <label>选择已执行的 query
+        <select data-query-select disabled>
+          {series.map((row, index) => <option value={index} selected={index === defaultIndex}>q = {number(row.q)}</option>)}
+        </select>
+      </label>
+      <output data-query-status aria-live="polite">当前读取 q = {number(series[defaultIndex].q)} 的已执行记录</output>
+    </div>
+    <noscript><p>当前显示默认 query。启用 JavaScript 后可切换其他预计算记录；不会重新运行计算。</p></noscript>
+
+    <figure class="pre-chart">
+      <svg viewBox="0 0 620 258" role="img" aria-label="九个已记录 query 上 Dense、均值池化与 Taylor 2 的输出折线">
+        {[-1, 0, 1].map((tick) => <g class="pre-grid">
+          <line x1={plot.left} x2={plot.right} y1={y(tick)} y2={y(tick)} />
+          <text x={plot.left - 10} y={y(tick) + 4} text-anchor="end">{tick}</text>
+        </g>)}
+        {series.map((row) => <g class="pre-axis">
+          <line x1={x(row.q)} x2={x(row.q)} y1={plot.bottom} y2={plot.bottom + 4} />
+          <text x={x(row.q)} y={plot.bottom + 20} text-anchor="middle">{number(row.q)}</text>
+        </g>)}
+        <text class="pre-axis-title" x="17" y="18">o</text>
+        <text class="pre-axis-title" x="602" y="238">q</text>
+        {chartKeys.map((key) => <polyline
+          class={`pre-curve pre-curve-${key}`}
+          points={chartPoints(key)}
+          data-chart-method={key}
+          data-recorded-values={JSON.stringify(series.map((row) => chartValue(row, key)))}
+        />)}
+        {series.map((row, index) => <g data-query-marker data-query-index={index} hidden={index !== defaultIndex}>
+          <line class="pre-selection" x1={x(row.q)} x2={x(row.q)} y1={plot.top} y2={plot.bottom} />
+          {chartKeys.map((key) => <circle class={`pre-dot pre-dot-${key}`} cx={x(row.q)} cy={y(chartValue(row, key))} r="4.5" />)}
+        </g>)}
+      </svg>
+      <figcaption>
+        <span class="pre-legend">{chartKeys.map((key) => <span class={`pre-legend-${key}`}>{chartNames[key]}</span>)}</span>
+        连线仅连接 {series.length} 个已记录采样点，不表示新增 query 的执行结果。完整方法比较见下表。
+      </figcaption>
+    </figure>
+
+    {series.map((row, index) => <div data-query-panel data-query-index={index} data-q={row.q} hidden={index !== defaultIndex}>
+      <div class="pre-table-scroll" role="region" tabindex="0" aria-label={`q = ${row.q} 的方法数值，可横向滚动`}>
+        <table class="pre-method-table">
+          <caption>q = {number(row.q)} · 保持固定 K/V 的单次读取</caption>
+          <thead><tr><th scope="col">方法</th><th scope="col">Z</th><th scope="col">U</th><th scope="col">o</th><th scope="col">输出绝对误差</th><th scope="col">Z 相对误差</th><th scope="col">do/dq</th></tr></thead>
+          <tbody>
+            <tr data-method="dense" data-z={row.dense.Z} data-u={row.dense.U} data-o={row.dense.o} data-response={row.dense.do_dq}>
+              <th scope="row">Dense 基准</th><td>{number(row.dense.Z)}</td><td>{number(row.dense.U)}</td><td>{number(row.dense.o)}</td><td>—</td><td>—</td><td>{number(row.dense.do_dq)}</td>
+            </tr>
+            {methods.map(({ key, label }) => {
+              const value = row.methods[key];
+              return <tr data-method={key} data-z={value.Z} data-u={value.U} data-o={value.o} data-abs-error={value.abs_output_error} data-partition-error={value.relative_partition_error} data-response={value.do_dq}>
+                <th scope="row">{label}</th><td>{number(value.Z)}</td><td>{number(value.U)}</td><td>{number(value.o)}</td><td>{number(value.abs_output_error)}</td><td>{number(value.relative_partition_error)}</td><td>{number(value.do_dq)}</td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>)}
+    <p class="pre-note">小屏幕可横向滚动表格。do/dq 只描述此处固定 K/V 时的 query 响应，不是整个模型的 Jacobian。</p>
+    <details class="pre-method-help">
+      <summary>怎样选择恢复表示？</summary>
+      <dl>
+        <dt>均值池化</dt><dd>这个双点例的一阶均值为零，池化会同时丢失 key 离散程度与 key–value 相关性，因而无法重建随 q 变化的读取。</dd>
+        <dt>Taylor 1 / 2</dt><dd>围绕 q = 0 保存不同阶的指数读取矩。它们同时近似 Z 与 U；离开展开中心后，应检查配分函数和响应，不能只看单点输出。</dd>
+        <dt>保留双点正权原子</dt><dd>保留两个原始指数项即可恢复此例；这里没有减少 token 数。下面的 cubature 才展示对更多原 token 的有限观测压缩。</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section class="pre-section" data-witness={cubature.id} aria-label="原 token 正权 cubature">
+    <h4>正权 cubature：{cubature.shape.original_tokens} → {cubature.representative_count} 个原 token</h4>
+    <p>非负线性规划选择原 token 并赋予固定正权；其原位置与实际 post-RoPE key 保持不变。约束匹配 {cubature.shape.anchors} 个 anchor 的 Z、U，以及方向 {vector(cubature.query_response_direction)} 上的导数。</p>
+    <dl class="pre-metrics">
+      <div><dt>保留 / 原 token</dt><dd data-cubature-count={cubature.representative_count} data-original-count={cubature.shape.original_tokens}>{cubature.representative_count} / {cubature.shape.original_tokens}</dd></div>
+      <div><dt>约束矩阵数值秩</dt><dd>{cubature.feature_matrix_rank_at_tolerance_1e_minus_10}</dd></div>
+      <div><dt>缩放特征匹配最大误差</dt><dd data-feature-error={cubature.scaled_feature_match_max_abs_error}>{number(cubature.scaled_feature_match_max_abs_error)}</dd></div>
+    </dl>
+
+    <div class="pre-table-scroll" role="region" tabindex="0" aria-label="三个 anchor 的匹配误差，可横向滚动">
+      <table>
+        <caption>构造时约束的 anchor</caption>
+        <thead><tr><th scope="col">query</th><th scope="col">Z 相对误差</th><th scope="col">输出 L2 误差</th><th scope="col">方向响应 L2 误差</th></tr></thead>
+        <tbody>{cubature.anchor_records.map((row, index) => <tr data-cubature-anchor={index} data-q={JSON.stringify(row.q)} data-partition-error={row.relative_partition_error} data-output-error={row.abs_output_error_l2} data-response-error={row.directional_response_error_l2}>
+          <th scope="row">{vector(row.q)}</th><td>{number(row.relative_partition_error)}</td><td>{number(row.abs_output_error_l2)}</td><td>{number(row.directional_response_error_l2)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div class="pre-table-scroll" role="region" tabindex="0" aria-label="沿指定方向离开零 anchor 后的误差，可横向滚动">
+      <table>
+        <caption>沿指定方向离开零 anchor：相同 {cubature.representative_count} 个代表的已记录读取</caption>
+        <thead><tr><th scope="col">‖q − q₀‖</th><th scope="col">query</th><th scope="col">Z 相对误差</th><th scope="col">输出 L2 误差</th><th scope="col">方向响应 L2 误差</th></tr></thead>
+        <tbody>{cubature.series.map((row, index) => <tr data-cubature-offset={index} data-q={JSON.stringify(row.q)} data-displacement={row.query_displacement_norm} data-partition-error={row.relative_partition_error} data-output-error={row.abs_output_error_l2} data-response-error={row.directional_response_error_l2}>
+          <th scope="row">{number(row.query_displacement_norm!)}</th><td>{vector(row.q)}</td><td>{number(row.relative_partition_error)}</td><td>{number(row.abs_output_error_l2)}</td><td>{number(row.directional_response_error_l2)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <details>
+      <summary>查看保留的原 token、位置与正权</summary>
+      <div class="pre-table-scroll" role="region" tabindex="0" aria-label="cubature 保留原 token 的实际元数据，可横向滚动">
+        <table>
+          <thead><tr><th scope="col">原 token ID</th><th scope="col">原位置</th><th scope="col">原 RoPE 相位</th><th scope="col">正权</th></tr></thead>
+          <tbody>{cubature.selected_original_token_ids.map((id, index) => <tr data-representative-token={id} data-position={cubature.selected_original_positions[index]} data-angle={cubature.selected_original_rope_angles[index]} data-weight={cubature.positive_weights[index]}>
+            <th scope="row">{id}</th><td>{number(cubature.selected_original_positions[index])}</td><td>{number(cubature.selected_original_rope_angles[index])}</td><td>{number(cubature.positive_weights[index])}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p class="pre-note">权重之和为 {number(cubature.sum_of_weights)}。这些权重不是新 position ID，也不是 softmax attention 概率。</p>
+    </details>
+    <p class="pre-note">有限 anchor 匹配不保证离锚误差很小。构造需读取全部 K/V、生成特征并求解线性规划；动态 K/V 变化后需要重建，或另行验证复用条件。这里没有测量构造开销的摊销或 GPU 加速。</p>
+  </section>
+
+  <section class="pre-section" data-witness={harmonic.id} aria-label="Bessel 谐波恢复">
+    <h4>Bessel 谐波：提高 M，恢复更细的相位响应</h4>
+    <p>本例有 {harmonic.shape.tokens} 个 token、{harmonic.shape.rotary_planes} 个旋转平面，所有 key 共享同一个旋转前内容原型；query 与原型的范数乘积为 {number(harmonic.query_norm_times_prototype_norm)}。缓存几何谐波矩和带 value 的谐波矩后，用 Bessel 系数读取 Z 与 U。</p>
+    <p class="pre-note" data-harmonic-dense-z={harmonic.dense.Z} data-harmonic-dense-o={JSON.stringify(harmonic.dense.o)}>Dense：Z = {number(harmonic.dense.Z)}，o = {vector(harmonic.dense.o)}。</p>
+    <div class="pre-table-scroll" role="region" tabindex="0" aria-label="Bessel 截断和 Fejér 正核过滤的已执行误差，可横向滚动">
+      <table class="pre-harmonic-table">
+        <caption>M 是保留的最高谐波阶。最小核值来自本例各 token 的记录。</caption>
+        <thead><tr><th scope="col">恢复方式</th><th scope="col">M</th><th scope="col">Z</th><th scope="col">o</th><th scope="col">输出 L2 误差</th><th scope="col">Z 相对误差</th><th scope="col">最小近似核值</th><th scope="col">一致核误差上界</th></tr></thead>
+        <tbody>{Object.entries(harmonic.methods).flatMap(([method, rows]) => rows.map((row) => <tr data-harmonic-method={method} data-m={row.M} data-z={row.Z} data-o={JSON.stringify(row.o)} data-output-error={row.abs_output_error_l2} data-partition-error={row.relative_partition_error} data-min-kernel={row.minimum_approximate_per_token_kernel} data-kernel-bound={row.uniform_kernel_absolute_error_bound}>
+          <th scope="row">{method === 'fourier_truncation' ? 'Fourier 截断' : 'Fejér 正核过滤'}</th><td>{row.M}</td><td>{number(row.Z)}</td><td>{vector(row.o)}</td><td>{number(row.abs_output_error_l2)}</td><td>{number(row.relative_partition_error)}</td><td class:list={{ 'pre-negative': row.minimum_approximate_per_token_kernel < 0 }}>{number(row.minimum_approximate_per_token_kernel)}</td><td>{number(row.uniform_kernel_absolute_error_bound)}</td>
+        </tr>))}</tbody>
+      </table>
+    </div>
+    <p class="pre-note">普通 Fourier 截断在部分阶数出现负核；Fejér 的正核卷积保留正性，但此例同阶输出偏差更大。单平面共享原型条件限制了这组结果的适用范围，多平面、内容差异和动态 K/V 需要额外表示或重建。</p>
+  </section>
+
+  <footer class="pre-provenance">
+    <strong>记录来源</strong>
+    <span>NumPy {evidence.numpy_version} / SciPy {evidence.scipy_version} · {evidence.dtype} · seed {evidence.seed}</span>
+    <span>{evidence.witness_count} 个独立合成 witness；文件状态：{evidence.all_passed ? '全部通过文件所列检查' : '存在未通过检查'}。</span>
+    <span>生成源 SHA-256：<code>{evidence.source_sha256}</code></span>
+  </footer>
+</phase-recovery-evidence>
+
+<script>
+  class PhaseRecoveryEvidence extends HTMLElement {
+    events?: AbortController;
+
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const select = this.querySelector<HTMLSelectElement>('[data-query-select]');
+      if (!select) return;
+      select.disabled = false;
+      select.addEventListener('change', () => this.showSelection(), { signal: this.events.signal });
+      this.showSelection();
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+      const select = this.querySelector<HTMLSelectElement>('[data-query-select]');
+      if (select) select.disabled = true;
+    }
+
+    showSelection() {
+      const select = this.querySelector<HTMLSelectElement>('[data-query-select]');
+      if (!select) return;
+      const index = select.value;
+      this.querySelectorAll('[data-query-panel], [data-query-marker]').forEach((node) => {
+        node.toggleAttribute('hidden', node.getAttribute('data-query-index') !== index);
+      });
+      const status = this.querySelector('[data-query-status]');
+      if (status) status.textContent = `当前读取 ${select.selectedOptions[0].textContent} 的已执行记录`;
+    }
+  }
+  if (!customElements.get('phase-recovery-evidence')) customElements.define('phase-recovery-evidence', PhaseRecoveryEvidence);
+</script>
+
+<style>
+  phase-recovery-evidence { display: block; min-width: 0; margin: 2rem 0; padding: clamp(.8rem, 2.4vw, 1.6rem); border: 1.5px solid var(--rule); border-radius: var(--radius-soft); background: var(--paper-sheet); color: var(--ink); font-size: .94rem; line-height: 1.65; --pre-blue: var(--pen-blue); --pre-purple: var(--pen-violet); }
+  phase-recovery-evidence [hidden] { display: none !important; }
+  .pre-kicker { color: var(--ink-2); font-size: .78rem; letter-spacing: .05em; }
+  h3 { margin: .4rem 0 .7rem; font: 600 clamp(1.15rem, 3.8vw, 1.6rem)/1.4 var(--font-book); }
+  h4 { margin: 0 0 .7rem; font: 600 1.1rem/1.5 var(--font-book); }
+  p { margin: .6rem 0; }
+  .pre-section { min-width: 0; margin-top: 1.5rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
+  .pre-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: 1rem 0; }
+  .pre-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-weight: 600; }
+  select { max-width: 100%; }
+  output { color: var(--ink-2); font-size: .83rem; }
+  .pre-chart { margin: .6rem 0 1.1rem; }
+  .pre-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .pre-chart text { fill: var(--ink-2); font: 12px var(--font-ui); }
+  .pre-grid line { stroke: var(--rule-soft); stroke-width: 1; }
+  .pre-axis line { stroke: var(--ink-3); }
+  .pre-curve { fill: none; stroke-width: 2.4; stroke-linejoin: round; }
+  .pre-curve-dense { stroke: var(--pre-blue); }
+  .pre-curve-mean_pool { stroke: var(--ink-2); stroke-dasharray: 6 4; }
+  .pre-curve-taylor2 { stroke: var(--pre-purple); stroke-dasharray: 3 3; }
+  .pre-selection { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 4; }
+  .pre-dot { stroke: var(--paper-sheet); stroke-width: 1.4; }
+  .pre-dot-dense { fill: var(--pre-blue); }
+  .pre-dot-mean_pool { fill: var(--ink-2); }
+  .pre-dot-taylor2 { fill: var(--pre-purple); }
+  figcaption { color: var(--ink-2); font-size: .79rem; line-height: 1.6; }
+  .pre-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-bottom: .35rem; }
+  .pre-legend span::before { content: ''; display: inline-block; width: 1.4rem; margin: 0 .35rem .2rem 0; border-bottom: 2px solid currentColor; }
+  .pre-legend-dense { color: var(--pre-blue); }
+  .pre-legend-mean_pool { color: var(--ink-2); }
+  .pre-legend-taylor2 { color: var(--pre-purple); }
+  .pre-legend-mean_pool::before, .pre-legend-taylor2::before { border-bottom-style: dashed !important; }
+  .pre-table-scroll { display: block; max-width: 100%; margin: .9rem 0; overflow-x: auto; overscroll-behavior-x: contain; border: 1.5px solid var(--edge); border-radius: var(--radius-soft); background: var(--paper-sheet); }
+  table { width: 100%; min-width: 530px; margin: 0; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+  .pre-method-table { min-width: 760px; }
+  .pre-harmonic-table { min-width: 1040px; }
+  caption { padding: .65rem .75rem; color: var(--ink-2); text-align: left; font-size: .8rem; caption-side: top; }
+  th, td { padding: .6rem .75rem; border-bottom: 1px solid var(--rule-soft); text-align: right; white-space: nowrap; }
+  th:first-child { text-align: left; }
+  thead th { color: var(--ink-2); background: var(--paper-2); font-weight: 600; }
+  tbody th { font-weight: 500; }
+  tbody tr:last-child > * { border-bottom: 0; }
+  [data-method='dense'] { background: var(--highlight-blue); }
+  .pre-note { color: var(--ink-2); font-size: .8rem; line-height: 1.65; }
+  details { margin: .9rem 0; }
+  summary {
+    display: flex; align-items: baseline; gap: .5rem; padding: .4rem .7rem;
+    font-size: .88rem; font-weight: 700; list-style: none; cursor: pointer;
+    background: var(--paper-2); border: 1.5px dashed var(--ink-3); border-radius: var(--radius-sketch-sm);
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "＋"; color: var(--pen-red); }
+  details[open] > summary { background: var(--highlight); border-style: solid; margin-bottom: .7rem; }
+  details[open] > summary::before { content: "−"; }
+  .pre-method-help dl { margin: .9rem 0 0; }
+  .pre-method-help dt { margin-top: .7rem; color: var(--pen-violet); font-size: .86rem; font-weight: 600; }
+  .pre-method-help dd { margin: .2rem 0 0; font-size: .84rem; }
+  .pre-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .65rem; margin: 1rem 0; }
+  .pre-metrics > div { padding: .65rem .8rem; border: 1px solid var(--rule); border-radius: var(--radius-soft); background: var(--paper-2); }
+  .pre-metrics dt { color: var(--ink-2); font-size: .76rem; }
+  .pre-metrics dd { margin: .2rem 0 0; color: var(--ink); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .pre-negative { color: var(--pen-red); font-weight: 600; }
+  .pre-provenance { display: grid; gap: .3rem; margin-top: 1.4rem; padding-top: .9rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: .75rem; }
+  .pre-provenance code { overflow-wrap: anywhere; font-size: .72rem; }
+  @media (max-width: 420px) { .pre-controls label { width: 100%; } select { flex: 1; } .pre-metrics { grid-template-columns: 1fr; } }
+</style>

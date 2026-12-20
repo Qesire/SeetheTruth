@@ -1,10 +1,51 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SeetheTruth · DeepInfer KV Cache 生命周期实验室</title>
+<link rel="stylesheet" href="seethetruth.css">
+<link rel="stylesheet" href="state_microscope.css">
 <style>
-:root{color-scheme:dark;--bg:#081522;--pane:#122739;--line:#315168;--ink:#eef8ff;--muted:#9fb9cc;--mint:#6be1be;--amber:#f1c389}
-*{box-sizing:border-box}body{background:radial-gradient(ellipse at 85% -20%,#214563,var(--bg) 62%);margin:0;color:var(--ink);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}a{color:#94e4f4}header{padding:17px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:25px;justify-content:space-between;flex-wrap:wrap;background:#071825ba}header strong{font-size:18px;letter-spacing:.15em}header b{color:#61cfe3}
-nav{display:flex;flex-wrap:wrap;gap:16px}main{max-width:1400px;margin:auto;padding:24px;display:grid;gap:16px}.eyebrow{color:#80d5eb;font:700 12px Consolas,monospace;letter-spacing:.1em}h1{font-size:30px;margin:3px 0 8px}h2{font-size:17px;margin:0 0 12px}p{color:#bbd0df;max-width:1100px;margin:8px 0}.card{background:#10253bdc;border:1px solid var(--line);border-radius:14px;padding:19px;min-width:0}.row{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}.controls{display:flex;gap:13px;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;gap:5px;color:#aec8d7}button,select,textarea{border:1px solid #52758b;border-radius:8px;background:#1b3b55;color:#eaf7ff;font:inherit;padding:8px 12px}button{cursor:pointer}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--amber)}button[disabled]{opacity:.4;cursor:not-allowed}select{min-width:210px}.cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(330px,.85fr);gap:16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.stat{border:1px solid #385e75;background:#17344a;border-radius:9px;padding:12px}.stat strong{display:block;font:700 25px Consolas,monospace;color:var(--mint)}small,.muted{color:var(--muted)}.cells{display:flex;gap:7px;flex-wrap:wrap;padding:16px 0}.cell{width:90px;min-height:92px;border:1px solid #45677d;border-radius:9px;display:grid;gap:4px;align-content:center;text-align:center;background:#21394d}.cell.reserved{background:#3b304a;border-color:#755d8c}.cell.free{background:#163948;border-color:#427480}.cell.shared{background:#554428;border-color:#a48a53}.cell.owned{background:#234e44;border-color:#4b9f85}.cell span{font-size:20px;font-weight:700}.cell small{font-size:10px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:8px;text-align:left;border-bottom:1px solid #29485d}th{color:#b7dbe9}pre,textarea{font:12px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#091c2c;color:#dcefff}pre{border:1px solid #31546c;border-radius:9px;padding:13px;min-height:115px;max-height:350px;overflow:auto}textarea{resize:vertical;min-height:135px;width:100%}.list{display:grid;gap:5px;max-height:420px;overflow-y:auto}.entry{text-align:left;width:100%;background:#142f44;border-color:#365871;font:12px/1.3 Consolas,monospace}.entry.active{border-color:#73e1c0;background:#264941}.warn{color:#edb785}.note{font-size:12px;line-height:1.75}code{background:#1d394d;padding:2px 4px;border-radius:4px;color:#9be7e1}@media(max-width:960px){.cols{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}main{padding:13px}header{padding:13px}}
-</style><link rel="stylesheet" href="state_microscope.css"></head><body>
+/* 本页独有：中央纸页骨架、Block 池单元格、步骤列表，以及共享脚本注入面板的纸墨化；其余组件来自 seethetruth.css */
+main{width:min(1400px,calc(100% - 32px));margin:16px auto;padding:clamp(16px,2.2vw,30px);display:grid;gap:16px;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+header strong{font:700 17px/1.3 var(--font-book);letter-spacing:.12em}
+header b{color:var(--pen-red)}
+nav{display:flex;flex-wrap:wrap;gap:16px;font:600 13px/1.5 var(--font-ui)}
+main p{color:var(--ink-2);max-width:1100px}
+main label{display:flex;flex-direction:column;gap:5px;font:600 12px/1.4 var(--font-ui);color:var(--ink-2)}
+main select{min-width:210px}
+.controls{display:flex;gap:13px;flex-wrap:wrap;align-items:end}
+.row{justify-content:space-between}
+.cols{grid-template-columns:minmax(0,1.45fr) minmax(330px,.85fr)}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stat strong{display:block;margin:2px 0;font:700 25px/1.2 var(--font-mono);color:var(--pen-green);font-variant-numeric:tabular-nums}
+.cells{display:flex;gap:7px;flex-wrap:wrap;padding:16px 0}
+.cell{width:90px;min-height:92px;padding:6px;display:grid;gap:4px;align-content:center;text-align:center;background:var(--paper-2);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);color:var(--ink)}
+.cell span{font:700 20px/1.2 var(--font-mono)}
+.cell small{font-size:10px;color:var(--ink-2)}
+.cell.reserved{border-color:var(--pen-violet);background:var(--paper-3);background:color-mix(in srgb,var(--pen-violet) 14%,var(--paper-sheet))}
+.cell.free{border-color:var(--pen-blue);background:color-mix(in srgb,var(--pen-blue) 12%,var(--paper-sheet))}
+.cell.shared{border-color:var(--pen-amber);background:color-mix(in srgb,var(--pen-amber) 16%,var(--paper-sheet))}
+.cell.owned{border-color:var(--pen-green);background:color-mix(in srgb,var(--pen-green) 14%,var(--paper-sheet))}
+.cell.reserved span{color:var(--pen-violet)}
+.cell.free span{color:var(--pen-blue)}
+.cell.shared span{color:var(--pen-amber)}
+.cell.owned span{color:var(--pen-green)}
+main pre{font:12px/1.6 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;min-height:115px;max-height:350px}
+main textarea{width:100%;min-height:135px;font:12px/1.6 var(--font-mono)}
+.list{display:grid;gap:5px;max-height:420px;overflow-y:auto}
+.entry{width:100%;text-align:left;font:12px/1.4 var(--font-mono)}
+.entry.active{background:var(--highlight);border-color:var(--pen-red);color:var(--ink)}
+details summary{cursor:pointer;font:600 13px/1.5 var(--font-ui);color:var(--pen-blue)}
+/* 共享脚本（unified_state_lab_ui.js / unified_observation_ui.js）用内联深色注入面板，这里改写为纸页 */
+#unifiedStateMicroscope,#unifiedObservationPanel{width:min(1400px,calc(100% - 32px));max-width:1400px!important;margin:16px auto 28px!important;padding:22px!important;background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-lg)!important;box-shadow:var(--shadow-lift)!important;font:14px/1.75 var(--font-book)!important}
+#unifiedStateMicroscope button,#unifiedObservationPanel button{background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important;box-shadow:var(--shadow-sheet);font:600 13px/1.4 var(--font-ui)!important}
+#unifiedObservationPanel select,#unifiedObservationPanel input[type=number]{background-color:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important}
+#unifiedObservationImport{display:block;max-width:260px;padding:7px 10px;background:var(--paper-sheet);color:var(--ink-2);border:1.5px dashed var(--ink-3);border-radius:var(--radius-sketch-sm);font:12px/1.4 var(--font-ui)}
+#unifiedObservationOpenSource{color:var(--pen-blue)!important}
+#unifiedObservationPanel pre{background:var(--paper-2)!important;color:var(--ink)!important;border:1.5px solid var(--rule)!important;border-radius:var(--radius-soft)!important;font:12px/1.6 var(--font-mono)!important}
+
+
+#unifiedStateStatus{color:var(--ink-2)}
+@media(max-width:960px){.cols{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}main{margin:8px auto 12px;border-radius:var(--radius-soft)}}
+</style></head><body>
 <header><div><strong>SEETHE<b>TRUTH</b></strong><div class="muted">DEEPINFER / KV BLOCK LIFECYCLE</div></div>
 <nav><a href="learn.html">积木工作台</a><a href="deepinfer_worker_lab.html">Worker ZOS 时间线</a><a href="deepinfer_scheduler_lab.html">Scheduler 联合执行</a>
 <a href="https://github.com/Qesire/SeetheTruth/blob/main/docs/deepinfer-kv-lifecycle.md" target="_blank" rel="noopener noreferrer">源码语义文档</a></nav></header>

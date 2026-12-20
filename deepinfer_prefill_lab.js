@@ -58,7 +58,7 @@ function chunk(){
   $("chunkDetail").textContent=[
    "输入: "+JSON.stringify(sample),
    "调度结果: "+JSON.stringify(result),
-   "蓝绿色轮廓是实际本次计算的 Q 范围",
+   "绿色轮廓是实际本次计算的 Q 范围",
    "不将逻辑 Token 数推断为 GPU 运行耗时"].join("\n");
   renderTokens(sample.tokens,sample.cached||0,result.q);
   window.SeetheTruthPrefillLast={...(window.SeetheTruthPrefillLast||{}),chunk:result};

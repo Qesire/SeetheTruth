@@ -1,0 +1,136 @@
+---
+import { byId, experimentPath } from '../lib/catalog.js';
+
+const experiment = byId.get('experiment:online-attention');
+---
+<online-attention-lab data-lab={experiment.native.lab} data-action={experiment.native.action}>
+  <form>
+    <label>Key 块长
+      <select name="chunk">
+        {[1, 2, 3, 4, 5, 6].map(chunk => <option value={chunk} selected={chunk === 2}>{chunk}</option>)}
+      </select>
+    </label>
+    <label><input type="checkbox" name="steep" /> 放大分数</label>
+    <button class="primary" type="submit">运行</button>
+    <button type="button" data-replay disabled>复跑</button>
+    <button type="reset">重置</button>
+  </form>
+  <p data-status role="status">合成数值实验，尚未运行。</p>
+  <div data-results hidden>
+    <div class="table-scroll" role="region" aria-label="逐块输出" tabindex="0">
+      <table>
+        <caption>每行独立运行至对应的 Key 前缀</caption>
+        <thead><tr><th scope="col">已读 Key</th><th scope="col">最大分数</th><th scope="col">分母 ℓ</th><th scope="col">输出向量</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p data-last-merge hidden></p>
+  </div>
+  <p class="native"><a href={experimentPath(experiment)} target="_blank" rel="noopener">在新标签页打开原生实验</a></p>
+</online-attention-lab>
+
+<script>
+  import { runAttention } from '../lib/online-attention.js';
+
+  const number = value => Number(value.toPrecision(6)).toString();
+
+  class OnlineAttentionLab extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const { signal } = this.events;
+      const form = this.querySelector('form');
+      const status = this.querySelector('[data-status]');
+      const results = this.querySelector('[data-results]');
+      const table = this.querySelector('tbody');
+      const lastMerge = this.querySelector('[data-last-merge]');
+      const replay = this.querySelector('[data-replay]');
+      let accepted;
+
+      const clear = () => {
+        accepted = undefined;
+        replay.disabled = true;
+        results.hidden = true;
+        table.replaceChildren();
+        lastMerge.hidden = true;
+        lastMerge.textContent = '';
+        status.textContent = '合成数值实验，尚未运行。';
+      };
+      clear();
+      const core = () => window.SeetheTruthUnifiedCore;
+      const native = { lab: this.dataset.lab, action: this.dataset.action };
+
+      form.addEventListener('change', clear, { signal });
+      form.addEventListener('reset', clear, { signal });
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        clear();
+        const values = new FormData(form);
+        try {
+          const run = runAttention(core(), native, Number(values.get('chunk')), values.has('steep'));
+          for (const prefix of run.prefixes) {
+            const row = table.insertRow();
+            const { runningMax, normalizer } = prefix.value.rows[0];
+            const summary = [
+              prefix.inputSnapshot.k.length,
+              number(runningMax),
+              number(normalizer),
+              '[' + prefix.value.output[0].map(number).join(', ') + ']',
+            ];
+            for (const value of summary) row.insertCell().textContent = String(value);
+          }
+          if (run.lastMerge) {
+            const { before, after, scale } = run.lastMerge;
+            const underflow = scale === 0 ? '（浮点下溢）' : '';
+            lastMerge.textContent = `合并末块时，最大分数 ${number(before)} → ${number(after)}。旧的总权重和加权和都乘 ${number(scale)}${underflow}。`;
+            lastMerge.hidden = false;
+          }
+          accepted = run.accepted;
+          results.hidden = false;
+          replay.disabled = false;
+          status.textContent = `合成数值 · ${accepted.value.schedule.tiles} 块 · 与整行计算的最大绝对差 ${run.error.toExponential(2)}`;
+        } catch {
+          status.textContent = '运行失败。请重新加载页面后重试。';
+        }
+      }, { signal });
+
+      replay.addEventListener('click', () => {
+        if (!accepted) return;
+        try {
+          const result = core().replay(accepted);
+          if (!result.reproduced) throw new Error('replay did not reproduce the result');
+          status.textContent = '复跑一致，已核对输出和分块统计。';
+        } catch {
+          clear();
+          status.textContent = '复跑未能验证。请重新运行实验。';
+        }
+      }, { signal });
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+
+  customElements.define('online-attention-lab', OnlineAttentionLab);
+</script>
+
+<style>
+  online-attention-lab { display: block; background: var(--paper-2); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-lg); box-shadow: var(--shadow-sheet); padding: clamp(.75rem, 3vw, 1.2rem); }
+  form { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem .85rem; }
+  form label { white-space: nowrap; }
+  form button:not(.primary), select { color: var(--ink); background-color: var(--paper-sheet); border: 1.5px solid var(--edge); border-radius: var(--radius-sketch-sm); padding: .32rem 1.7rem .32rem .6rem; }
+  button:disabled { opacity: .55; cursor: default; }
+  [data-status] { margin: .8rem 0; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  caption { text-align: left; color: var(--muted); }
+  th, td { text-align: right; border-bottom: 1px solid var(--line); padding: .35rem .45rem; }
+  th { background: var(--paper-3); border-bottom: 1.5px solid var(--edge); }
+  .native { margin: 1rem 0 0; }
+  @media (max-width: 400px) {
+    table { font-size: .8rem; white-space: normal; }
+    th, td { padding-inline: .25rem; }
+    td:last-child { overflow-wrap: anywhere; }
+  }
+</style>

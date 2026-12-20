@@ -1,0 +1,204 @@
+import FlowDirections from '../components/FlowDirections.astro';
+import WanTrace from '../components/WanTrace.astro';
+import WanBudget from '../components/WanBudget.astro';
+import ConceptExperiment from '../components/ConceptExperiment.astro';
+import { byId, itemPath } from '../lib/catalog.js';
+
+export const research = new URL('./', byId.get('question:wan-information-flow').sources[0]).href;
+export const native = 'https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/';
+
+给模型一张照片，红车刚开到路灯左边。第一次让相机固定在路边，第二次让镜头跟着车走。固定照片、初始噪声和画幅，只改这一处指令。两次生成的画面应该从哪里开始不同？
+
+<h2 id="photo">第一讲 · 照片给了模型什么？</h2>
+
+这里采用 Wan2.2 I2V A14B 的四步蒸馏配置。
+
+同一个请求里有两份视频。第一份是**条件视频**。把照片放在最前面，后面补零，交给视频编码器 VAE。另配一张掩码，告诉模型哪些帧有真实输入。补零发生在编码之前，编码器会结合自己的时间感受野处理这段输入。检查后面的条件特征时，不能直接把它们当作零向量。
+
+第二份是**正在生成的视频**。它起初是覆盖全片的随机噪声，连首个潜时间位置也包括在内。每步输入时，模型沿通道把当前状态、掩码和照片编码放在一起。采样器收到的是对整份目标状态的预测。固定照片给了每轮相同的参照，开头那一格仍在更新。由此可以把“给了同一张图”和“生成结果首帧逐像素相同”分开检验。
+
+[Wan 技术报告图 5 与第 5.1 节](https://arxiv.org/html/2503.20314v2) 解释了为什么第一帧单独做空间压缩，以及掩码怎样与潜视频对齐。报告还描述了一条 CLIP 图像支路。在这里追踪的四步配置里，`use_image_encoder=false`。[条件构造](https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/runners/wan/wan_runner.py#L627-L675)、[通道拼接](https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/networks/wan/infer/pre_infer.py#L96-L134)和[整份状态更新](https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49)共同限定了本讲结论。第五讲再比较两种图像入口对注意力的影响。
+
+文字已经单独编码，可是分块投影还没有读取文字。两种拍法有一个共同起点。现在要看的是，模型怎样接连几次修改同一份视频。<a href={research+'01_INPUT_BRANCHES.md'}>第一讲的输入分支和研究问题</a>
+
+<h2 id="loop">第二讲 · 已经估计了终点，为什么还要再走一步？</h2>
+
+先看两个方向的变化。在片中，红车从路灯左边开到右边。在生成过程中，车在哪里、背景怎样移动、哪一块路面刚刚露出，都可以在同一次写回中得到修正。第一次前向和最后一次前向覆盖相同的片中时长。沿去噪步观察同一个位置，看到的是模型对这处内容的多次修订。
+
+这里把模型给出的方向叫作**速度**。它和生成中的潜视频一样大。想象锁定一台完全静止的相机，拍一辆停着的车。所有物体都可以静止，模型仍然需要把噪声逐渐变成车和背景。这个例子足以说明去噪速度与物体运动速度的区别。
+
+**训练时沿直线混合，为什么采样时还要转弯？**
+
+先看标准的线性流匹配。训练时取一段真实视频的编码 $z$ 和噪声 $\epsilon$，组成 $x_\sigma=(1-\sigma)z+\sigma\epsilon$。对这对样本，沿 $\sigma$ 增加的方向，速度始终等于 $\epsilon-z$。
+
+模型只拿到混合后的状态、时间和条件。同样一团模糊的红色，可能来自车头已经过灯的样本，也可能来自还差一点才过灯的样本。两种干净画面搭配不同噪声，都能解释眼前的状态。在平方损失下，最优预测取这些可能速度的条件平均。往前走一小步，再看新的状态，各种解释的相对可能性就会变。**沿途重新估计方向，采样轨迹就可能弯曲。**
+
+[Flow Matching 原文](https://arxiv.org/abs/2210.02747)给出条件路径与边缘速度场的关系。[Diffusion Meets Flow Matching 的交互图](https://diffusionflow.github.io/)让你改变数据分布的宽度，直接观察积分轨迹。[CMU 对平均速度的讲解图 2](https://www.cs.cmu.edu/~csd-phd-blog/2026/mean-flows/)进一步区分瞬时方向和整段位移。这里借标准训练目标解释速度的含义，蒸馏模型还会受到自己的训练目标约束。
+
+<FlowDirections />
+
+先固定起始噪声，切换哪种结果更常见。再把滑块拖到前半段。红点代表此刻的判断，蓝线代表沿途继续判断的结果。把二者放在一起，就能理解为什么采样器只走一段，把下一次修订留给模型。
+
+在 Wan 的记号里，噪声水平 $\sigma$ 从一降到零。沿当前速度 $v_k$ 走到数据端，得到暂时的终点估计 $\hat z_k=x_k-\sigma_k v_k$。[实际调度器](https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49)先求这个估计，非末步再加回 $\sigma_{k+1}v_k$。所以模型每一轮都能给出一份终点估计，采样器却只沿这个方向走到下一个时间点。下一轮会根据更新后的整段视频重新判断。
+
+<h2 id="trace">两次生成从哪一步开始分开？</h2>
+
+[Wan2.2 作者的架构说明](https://github.com/Wan-Video/Wan2.2#introduction-of-wan22)把高噪声专家的重点放在整体布局，低噪声专家的重点放在细节。这里的选择发生在一次去噪调用的层面。车和路灯都交给同一个专家处理。选定的配置前两次调用高噪声专家，后两次调用低噪声专家。跨过边界时，上一轮写出的整段潜视频接着往下走，但处理它的权重换了。
+
+选中“自注意力 QKV”和“文本”，把第 0 步切到第 1 步。文字在哪一步有了通往首层自注意力的路径？
+
+<WanTrace />
+
+第 0 步，首层自注意力读入的是噪声、首帧条件和时间调制产生的特征。稍后的交叉注意力才把文本写入视频残差。整网从残差读出速度，采样器再把速度写进下一步的潜变量。第 1 步的首层现在有了一条来自提示词的路径。
+
+这里的“本步路径”包含经过本步其他算子的传递。固定本步状态 $x_k$ 单独更换当前文本，与从同一噪声开始换词重跑，检验的是两个不同的问题。图中固定网格与执行配置。首帧列含掩码，时间列指当前步的调度信息。文字路径给出一条可达路线，表中的各行按首次使用的位置排列。图标表示结构依赖，实际变化幅度取决于输入和权重。
+
+<details class="course">
+<summary>核对四次写回的方向和步长</summary>
+
+四步按固定调度先后执行。上图的色条长度与步长 $h_k$ 成正比。
+
+$$
+\begin{aligned}
+h_k&=\sigma_k-\sigma_{k+1},\\
+x_{k+1}&=x_k-h_kv_k.
+\end{aligned}
+$$
+
+固定输入时，同样的速度偏差在末步写回的直接作用是首步的 10 倍。早期状态偏差还会改变后续的速度预测，比较终局要沿两条轨迹继续积分。<a href={native + 'schedulers/wan/step_distill/scheduler.py#L42-L53'}>调度器源码</a>先减后加再转换精度。<a href={research + '02_FLOW_MATCHING_AND_SAMPLING.md'}>查看原始时间网格与误差分解</a>。
+
+</details>
+
+<h2 id="conditions">第三讲 · 照片没换，它的作用会变吗？</h2>
+
+连续两次都让高噪声专家处理这张照片。分块投影是仿射变换，可以把照片、掩码和偏置合成固定项，留到下一次使用。可是一进入归一化，固定项和当前状态就会一起决定每个通道的相对强弱。
+
+<details class="course">
+<summary>展开分块投影，看看换专家时什么要重算</summary>
+
+把一个 $1\times2\times2$ 的块展平。动态潜变量 $x$ 和图像条件 $z_I$ 各有 64 个数，掩码 $M$ 有 16 个。投影到 5,120 维时，固定专家就可以把图像、掩码和偏置合并为一项。
+
+$$
+\begin{aligned}
+c&=W_Iz_I+W_MM+b,\\
+r&=W_xx+c.
+\end{aligned}
+$$
+
+在第 0、1 步之间，$\Delta r=W_x\Delta x$。从第 1 步进入第 2 步时权重改变，静态项也要按低噪声专家重新确定。文本 K/V 同样要核对专家、层、文本以及精度与布局。即使键值保持不变，当前视频产生的查询仍会改变交叉注意力输出。<a href={native + 'networks/wan/infer/pre_infer.py'}>核对入口投影</a>。
+
+</details>
+
+<h2 id="denominator">为什么没改的通道也会变？</h2>
+
+想象车头位置的一行特征，其中一个通道保持原值。把另两个通道一个调高、一个调低，整行均值可以不动，方差却会改变。LayerNorm 用整行的统计量缩放各个通道，因此那个没动的通道也能跟着变。
+
+<details class="course">
+<summary>核对四通道例子的分母</summary>
+
+在四通道例子中，把动态项 $(a,-a,0,0)$ 与固定项 $(0,1,-1,0)$ 相加。整行均值恰好是零，第三个通道保持 $-1$。第一层 LayerNorm 没有可学习仿射参数，它用整行方差缩放这一项。取 $\varepsilon=10^{-6}$。
+
+$$
+n_3=\frac{-1}{\sqrt{(a^2-a+1)/2+\varepsilon}}.
+$$
+
+</details>
+
+<ConceptExperiment id="concept:wan-layernorm" />
+
+先用 $a=2$ 运行，再试 $a=0$。第二次得到的第三通道和基准行相同，因为 $a=0$ 与 $a=1$ 产生了相同的方差。由此也能看到，仅凭某次输出相同，很难判断一个输入是否参与计算。
+
+<h2 id="modulation">时间表提前知道，能提前算多少？</h2>
+
+把视频和照片都按住，时间换到同一专家负责的另一个时刻。归一化看到同一行，结果保持原样。接下来由时间给出各通道的缩放和偏移，注意力收到的输入随之可能改变。等注意力读完，时间还会通过门控决定各个通道写回多少。**一次在读取前，一次在写回前。** 两处作用可以分别切断，再看远处路面是否还会跟着变化。
+
+[Wan 报告的共享调制消融](https://arxiv.org/html/2503.20314v2)把两件事放在一起讨论。模型可以共享从时间到调制向量的计算，每层又能加上自己的参数。[实际 Block](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L229-L256)把它拆成自注意力和前馈网络各自的缩放、偏移与门控。夹在两者之间的文本读取，接收到的是前面已经写回的视频状态。
+
+[TeaCache 图 4 与表 2](https://arxiv.org/html/2411.19108v1)比较了只看时间嵌入与查看时间调制后输入的做法。同一时间表下，不同视频可以有不同的特征变化，后者因此能给出随请求变化的刷新决策。作者还拟合了输入变化到输出变化的关系。换到少步双专家，先区分“同一函数读到新视频”和“换了一套函数”，再分别检验这种预测。
+
+<details class="course">
+<summary>把视频变化、时间变化和两者的共同作用分开</summary>
+
+令 $n$ 为归一化结果。首层 AdaLN 产生 $u=(1+s)\odot n+b_t$。固定专家，把相邻两次调用的变化按旧状态展开。
+
+$$
+\begin{aligned}
+\Delta u={}&(1+s_0)\odot\Delta n\\
+ &+\Delta s\odot n_0+\Delta b_t\\
+ &+\Delta s\odot\Delta n.
+\end{aligned}
+$$
+
+旧行 $n_0$ 和时间表足以给出中间一行。最后一行是时间与状态共同变化产生的交互项，必须知道当前的 $\Delta n$ 才能确定。
+
+</details>
+
+把一行的所有通道一起平移，去均值会消去这次变化。原来的行还会从残差旁路直接传到后面。现在就能问得更精确一些，车身所在的一行变了，远处的路面真的读到这次变化了吗？
+
+接着看<a href={itemPath(byId.get('question:wan-self-attention'))}>下一讲的首层自注意力实验</a>。<a href={native + 'networks/wan/infer/transformer_infer.py#L171-L264'}>对照六组调制参数及首层投影</a>。
+
+<h2 id="width">缩短每行，还是减少行数？</h2>
+
+单首帧的掩码在同一时空块内反复出现，计算上可以先保留一个值。这样每行的表示变短了，车头和灯杆依然各有自己的位置。把两个位置合成一个会额外丢掉它们之间的区别。
+
+<details class="course">
+<summary>R10 · 130 个坐标怎样穿过 LayerNorm？</summary>
+
+把当前块、条件块、掩码和偏置合成 $\xi=[x;z_I;m;1]$，共 130 维。写成 $r=B\xi$，令 $H$ 为去均值投影，$d=5120$。每行的归一化分母是一个标量，可以在紧凑坐标上求出。
+
+$$
+\begin{aligned}
+G&=(HB)^\top(HB)/d,\\
+n&=HB\xi/\sqrt{\xi^\top G\xi+\varepsilon}.
+\end{aligned}
+$$
+
+固定专家和时间类，可预乘 $W_L\,\mathrm{diag}(1+s)HB$，偏置为 $W_Lb_t+b_L$，其中 $L$ 取 Q、K、V 任一投影。残差旁路仍需原来的 $r$。<a href={research + 'MECHANISM_REVIEW.md'}>合成 FP64 复核</a>支持这一代数变换，真实权重下的 BF16 舍入、量化边界与耗时仍待验证。
+
+</details>
+
+<details class="course">
+<summary>局部缩短对全网乘加量有多大影响？</summary>
+
+把首层 QKV 的投影输入从 5,120 缩到 130，局部主乘加量缩小约 **39.38 倍**。原来这三次投影只占 40 层主要乘加量的 **0.3125%**。要扩大收益，需要说明紧凑表示在哪些后续层仍然成立。
+
+</details>
+
+另一条路是直接让主干少处理一些位置。若一次前向只处理比例 $\rho$ 的位置，视频两两交互数量按 $\rho^2$ 变化，逐行投影和视频对文本的交互按 $\rho$ 变化。试着只勾选第 1、3 步，观察覆盖范围如何改变四步总量。
+
+<WanBudget />
+
+<details class="course">
+<summary>复算分母 · 每次前向 797.039 T MAC</summary>
+
+记 $N=31{,}668$，$d=5120$，前馈宽度 $m=13{,}824$，文本长度 $L=512$。一个专家有 40 层，采用完整自注意力。以下分别为每层的二次项、一次项和固定项，单位为乘加。
+
+$$
+\begin{aligned}
+A&=2N^2d,\\
+B&=6Nd^2+2Ndm+2NLd,\\
+C&=2Ld^2.
+\end{aligned}
+$$
+
+选中的一步按 $40(A\rho^2+B\rho+C)$ 计，其他步仍用完整行数。这是连续比例下的条件估算，省略偏置、归一化、激活、Softmax、输入输出头、VAE、访存及调度。实际执行还要计入恢复位置与算子对齐的代价。
+
+</details>
+
+<h2 id="research">哪些问题值得先验证？</h2>
+
+研究排序看可影响的计算范围，再看同一位置已有工作能解决多少。下列论文用于定位已有机制，四步配置的效果需要单独核对。
+
+1. **R05 · 哪些位置可以暂时合并？** [DLFR-Gen](https://openaccess.thecvf.com/content/ICCV2025/papers/Yuan_DLFR-Gen_Diffusion-based_Video_Generation_with_Dynamic_Latent_Frame_Rate_ICCV_2025_paper.pdf) 已利用动态潜帧率减少后续计算。这里要检验恢复到原网格时，手指运动和局部纹理能否分别保留。
+2. **R04、R03c 与 R10 · 紧凑坐标能走多远？** [Chipmunk](https://arxiv.org/abs/2506.03275) 选择变化显著的列，[TeaCache](https://arxiv.org/abs/2411.19108) 借时间调制信号决定刷新。需要追踪入口子空间之外的新方向，并确认实际执行的矩阵是否随之缩小。
+3. **R07 与 R08 · 替代一次计算后，误差怎样传播？** [SenCache](https://arxiv.org/abs/2602.24208) 从速度对输入的敏感性研究复用。固定种子，对照“只替换一步后恢复原模型”和“持续替换”的最终输出，可区分一步扰动与连续反馈。
+4. **R06 · 少量观测会漏掉什么？** [ToCa](https://arxiv.org/abs/2410.05317) 研究不同位置对复用的敏感性。固定观测数和成本，对比所选位置与随机位置，检查未观测区域的邻边变化。
+
+R01 和 R02a 属于固定条件的工程复用，R02b 可用来研究给定键值时的查询响应。这里的四步配置关闭显式 CFG，R09 留给有条件和无条件两路前向的模型。<a href={research + 'RESEARCH_PRIORITY_QUEUE.md'}>完整顺序</a> · <a href={research + 'MECHANISM_LITERATURE_MATRIX.md'}>按作用位点查文献与效果</a>。
+
+<details class="course">
+<summary>已有实测和新的预算估算怎样对照？</summary>
+
+ 在 A100 上，已有的 wide8192 使用逐位置锚点和 64 个真实观测点。三个开发来源、每源两对，热进程从生成到存盘均值从 41.532 秒降到 39.440 秒，减少 5.04%。这组数据只验证该联合读出配置。上面的减行方案还需要配对计时与成片复核。<a href={new URL('../../reports/20261122/fourstep-wide8192-185220/timing.json', research).href}>六对原始记录</a> · <a href={research + 'PORTAL_REVIEW.md'}>回到 FFNDS 讲义</a>。
+
+</details>

@@ -1,23 +1,46 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#081725">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f2e6">
 <title>SeetheTruth · 工程训练进阶实验室</title>
+<link rel="stylesheet" href="seethetruth.css">
 <link rel="stylesheet" href="state_microscope.css"><style>
-:root{color-scheme:dark;--bg:#081725;--pane:#102b3c;--line:#34576c;--text:#e9f8fe;--muted:#aac6d5;--mint:#7be4cb;--gold:#f1cd90}
-*{box-sizing:border-box}html{font-family:system-ui,"Microsoft YaHei",sans-serif;font-size:15px}body{margin:0;color:var(--text);background:radial-gradient(ellipse at 60% -10%,#1d495a,#081725 60%);line-height:1.65}
-a{color:#9be4f3;text-decoration:none}a:hover{text-decoration:underline}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-header{padding:16px max(14px,3vw);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-nav{display:flex;gap:14px;flex-wrap:wrap}.brand{font-weight:800;letter-spacing:.13em}.tagline{font:11px ui-monospace,monospace;color:var(--mint);letter-spacing:.08em}
-main{max-width:1440px;margin:auto;padding:22px 16px 55px}h1{font-size:clamp(25px,4vw,38px);margin:8px 0}h2{font-size:23px;line-height:1.3;margin:5px 0 12px}h3{font-size:15px;margin:6px 0 11px}.muted{color:var(--muted)}.intro{max-width:1040px}
-.layout{display:grid;grid-template-columns:260px minmax(0,1fr) 285px;gap:14px;align-items:start;margin-top:20px}.panel{background:#102838e8;border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
-.side{position:sticky;top:10px}.stage-list{display:grid;gap:7px}.stage{padding:11px;text-align:left;background:#0d2c3b;color:var(--text);border:1px solid #385d70;border-radius:9px;width:100%;min-height:46px}.stage[aria-current=step]{background:#245763;border-color:var(--mint)}.stage:disabled{opacity:.45;cursor:not-allowed}.stepid{display:inline-block;width:28px;color:var(--mint);font:11px ui-monospace,monospace}.done{float:right;color:#92e1bf}
-.caption{font-size:11px;letter-spacing:.07em;color:#95d2ce;font-weight:700}.block{padding:14px 0;border-top:1px solid #2c4d5f}.code{margin:10px 0;background:#091f2e;border:1px solid #315b6e;border-radius:9px;padding:13px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 ui-monospace,monospace;color:#b5e7e2}
-#log{min-height:155px}#log[data-status=pass]{border-color:#59a693}#log[data-status=fail]{border-color:#ae755b}.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.field{flex:1 1 105px;min-width:80px;display:grid;gap:4px;font-size:12px;color:#b8d6e3}
-.field input,.field select{width:100%;background:#0a1d2d;border:1px solid #4b7083;border-radius:7px;padding:8px;color:white;min-height:42px}
-.btn{background:#1b4354;border:1px solid #4c778d;color:white;padding:10px 13px;min-height:44px;border-radius:9px}.btn.primary{background:#187874;border-color:#81e4cf;font-weight:700}.btn:disabled{opacity:.45;cursor:not-allowed}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid #34566a;padding:9px;border-radius:8px;background:#0b2131;min-width:0}.metric dt{font-size:11px;color:#a6c8d3}.metric dd{margin:5px 0 0;color:#d9f5ed;font:bold 13px ui-monospace,monospace;overflow-wrap:anywhere}
-#schedule{display:flex;align-items:end;gap:3px;min-height:100px;margin:12px 0 8px;border-bottom:1px solid #527486;padding:0 3px}#schedule span{flex:1;display:block;min-width:2px;background:#3bafa5;border-radius:3px 3px 0 0}
-#weights{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}#weights span{aspect-ratio:1;border-radius:3px;min-width:0;border:1px solid #36566e}#links{display:flex;gap:9px;flex-wrap:wrap}#links a{border-bottom:1px dashed #91cece;font-size:12px}
-.progress{height:6px;background:#2b5262;border-radius:99px;overflow:hidden;margin:10px 0}.progress div{height:100%;width:0;background:var(--mint)}
-@media(max-width:1120px){.layout{grid-template-columns:220px 1fr}.right{grid-column:2;position:static}}@media(max-width:730px){main{padding:16px 12px 35px}.layout{display:flex;flex-direction:column}.panel,.side{position:static;width:100%}.stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{font-size:12px}.row{gap:8px}.field{min-width:94px}}
+/* 本页独有：六关训练状态机的三栏栅格、关卡按钮、学习率柱与权重色块；其余组件来自 seethetruth.css */
+main{max-width:1440px;margin:0 auto;padding:22px 16px 55px}
+main h1{margin:6px 0 10px}
+nav{display:flex;gap:14px;flex-wrap:wrap}
+.tagline{font:700 11px/1.5 var(--font-hand);letter-spacing:.14em;color:var(--pen-red)}
+.intro{max-width:1040px;font-size:15px;line-height:1.75}
+.layout{grid-template-columns:260px minmax(0,1fr) 285px;gap:14px;align-items:start;margin-top:20px}
+.layout > aside.panel{position:sticky;top:88px;background:var(--paper-2);border:1.5px dashed var(--rule);box-shadow:none}
+.layout > section.panel{margin:0;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+.stage-list{display:grid;gap:7px}
+.stage{display:block;width:100%;padding:11px;min-height:46px;text-align:left;overflow:visible;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);font:600 13px/1.5 var(--font-ui);color:var(--ink)}
+.stage[aria-current=step]{background:var(--highlight);border-color:var(--pen-red)}
+.stepid{display:inline-block;width:28px;font:11px var(--font-mono);color:var(--pen-blue)}
+.done{float:right;color:var(--pen-green)}
+.panel .caption{font:700 11px/1.5 var(--font-hand);letter-spacing:.07em;color:var(--pen-blue)}
+.block{padding:14px 0;border-top:1px dashed var(--rule)}
+.panel .row{margin:10px 0}
+.code{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 var(--font-mono)}
+#log{min-height:155px}
+#log[data-status=pass]{border-color:var(--pen-green)}
+#log[data-status=fail]{border-color:var(--pen-red)}
+.field{flex:1 1 105px;min-width:80px;display:grid;gap:4px;font-size:12px;color:var(--ink-2)}
+.field input,.field select{width:100%;min-height:42px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.metric{border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);padding:9px;background:var(--paper-sheet);min-width:0}
+.metric dt{font-size:11px;color:var(--ink-2)}
+.metric dd{margin:5px 0 0;font:700 13px var(--font-mono);color:var(--pen-blue);overflow-wrap:anywhere}
+#schedule{display:flex;align-items:end;gap:3px;min-height:100px;margin:12px 0 8px;padding:0 3px;border-bottom:1.5px solid var(--edge)}
+#schedule span{flex:1;display:block;min-width:2px;border-radius:3px 3px 0 0}
+#weights{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+#weights span{aspect-ratio:1;border-radius:3px;min-width:0;border:1px solid var(--edge)}
+#links{display:flex;gap:9px;flex-wrap:wrap}
+#links a{font-size:12px}
+.layout .progress{margin:10px 0}
+.progress div{height:100%;width:0;background:var(--pen-green)}
+/* 统一观测面板由脚本注入到 body 末尾，文件选择器需恢复可见 */
+#unifiedObservationImport{display:block;max-width:240px}
+@media(max-width:1150px){.layout{grid-template-columns:220px minmax(0,1fr)}.layout > aside.panel.right{grid-column:2;position:static}}
+@media(max-width:850px){main{padding:16px 12px 35px}.layout > aside.panel{position:static;width:100%}.stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{font-size:12px}.field{min-width:94px}}
 </style></head><body>
 <header><div><div class="brand">SEETHE TRUTH</div><div class="tagline">ENGINEERING DEPTH · OPTIMIZER STATE MACHINE</div></div>
 <nav><a href="engineering_journey.html">12 关基础工程</a><a href="teaching.html">课程中心</a><a href="learn.html?edition=teaching">积木工作台</a><a href="training.html">训练数学</a></nav></header>

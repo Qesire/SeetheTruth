@@ -1,0 +1,24 @@
+---
+const { name, title } = Astro.props;
+---
+<figure class="xc-plot" data-stage={name}>
+  <figcaption>{title}</figcaption>
+  {name === 'share' && <div class="xc-switch">
+    <button type="button" data-map="delta" aria-pressed="true">权重变化</button>
+    <button type="button" data-map="before" aria-pressed="false">原权重</button>
+    <button type="button" data-map="after" aria-pressed="false">新权重</button>
+  </div>}
+  {name === 'padding' && <label class="xc-slider">复制后共几行
+    <input data-multiple type="range" min="1" max="32" value="4" />
+    <output data-m-count>4</output>
+  </label>}
+  <div data-out={name}></div>
+  {name === 'padding' && <div class="xc-cost">
+    <strong>换到 A14B 的尺寸估算</strong>
+    <label class="xc-slider">有效文本行
+      <input data-length type="range" min="1" max="512" value="64" />
+      <output data-l-count>64</output>
+    </label>
+    <div data-out="cost"></div>
+  </div>}
+</figure>

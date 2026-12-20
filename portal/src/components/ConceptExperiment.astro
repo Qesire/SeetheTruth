@@ -1,0 +1,110 @@
+---
+import { catalog, portalPath } from '../lib/catalog.js';
+import { conceptExperiments } from '../lib/concept-experiments.js';
+
+const { id } = Astro.props;
+const scenario = conceptExperiments[id];
+const operators = scenario?.operators.map(kind => catalog.operators.find(op => op.kind === kind)) ?? [];
+const courses = scenario?.courses.map(id => catalog.courses.find(course => course.id === id)) ?? [];
+---
+{scenario && <concept-experiment data-id={id} data-runtime={portalPath('runtime/micro-graph.js')}>
+  <h3>微实验</h3>
+  <p>{scenario.prompt}</p>
+  <form>
+    <label>{scenario.label}
+      <select name="input">{scenario.options.map(input => <option value={input}>{input}</option>)}</select>
+    </label>
+    <button class="primary" type="submit">运行微实验</button>
+  </form>
+  <p data-status role="status"></p>
+  <dl data-metrics hidden></dl>
+  <button class="text-button" type="button" data-edit disabled>用当前参数打开可编辑图</button>
+  <details class="course">
+    <summary>相关算子与课程</summary>
+    <ul class="asset-list">{operators.map(operator => <li><strong>{operator.title}</strong><br />{operator.knowledge.exercise}</li>)}</ul>
+    <ul class="asset-list">{courses.map(course => <li><a href={'/' + course.href}>{course.title}</a></li>)}</ul>
+  </details>
+</concept-experiment>}
+
+<script>
+  import { runConcept } from '../lib/concept-experiments.js';
+
+  class ConceptExperiment extends HTMLElement {
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const { signal } = this.events;
+      const form = this.querySelector('form');
+      const input = form.querySelector('select');
+      const run = form.querySelector('button');
+      const status = this.querySelector('[data-status]');
+      const metrics = this.querySelector('[data-metrics]');
+      const edit = this.querySelector('[data-edit]');
+      let runtime;
+      let accepted;
+
+      const clear = () => {
+        accepted = undefined;
+        metrics.replaceChildren();
+        metrics.hidden = true;
+        edit.disabled = true;
+        status.textContent = '';
+      };
+      form.addEventListener('change', clear, { signal });
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        clear();
+        run.disabled = input.disabled = true;
+        status.textContent = '正在运行原生计算图…';
+        try {
+          runtime ??= await import(/* @vite-ignore */ this.dataset.runtime);
+          if (signal.aborted) return;
+          const result = runConcept(runtime.core, this.dataset.id, Number(input.value));
+          for (const [label, value] of result.metrics) {
+            const term = document.createElement('dt');
+            const description = document.createElement('dd');
+            term.textContent = label;
+            description.textContent = value;
+            metrics.append(term, description);
+          }
+          accepted = result.record;
+          metrics.hidden = false;
+          edit.disabled = false;
+          status.textContent = `合成数值 · ${accepted.graph.nodes.length} 个原生节点`;
+        } catch {
+          status.textContent = '计算失败，请重新运行。';
+        } finally {
+          run.disabled = input.disabled = false;
+        }
+      }, { signal });
+
+      edit.addEventListener('click', () => {
+        if (!accepted) return;
+        try {
+          const { core, snapshots } = runtime;
+          const snapshot = snapshots.create(core, accepted, '门户背景实验');
+          const restored = snapshots.restore(core, snapshot);
+          const route = snapshots.route(core, snapshot);
+          if (!restored.restored || route !== 'learn.html') throw Error('不可编辑的实验');
+          sessionStorage.setItem(snapshots.HANDOFF_KEY, JSON.stringify(snapshot));
+          location.assign((this.dataset.workbench || '/') + route + '?portal=edit-graph');
+        } catch {
+          status.textContent = '未能打开工作台。当前结果仍显示在上方。';
+        }
+      }, { signal });
+    }
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+  }
+  customElements.define('concept-experiment', ConceptExperiment);
+</script>
+
+<style>
+  concept-experiment { display: block; padding-block: 1rem; border-block: 1.5px dashed var(--rule); }
+  h3 { margin: 0; }
+  form { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+  [data-metrics] { padding: .55rem .8rem; background: var(--paper-2); border: 1.5px dashed var(--ink-3); border-radius: var(--radius-sketch-sm); }
+  [data-metrics] :global(dd) { margin: 0 0 .55rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+</style>

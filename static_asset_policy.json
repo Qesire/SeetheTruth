@@ -1,5 +1,11 @@
 {
   "schema": "seethetruth-static-asset-policy-v1",
+  "androidWanAssets": [
+    "wan-information-flow.html",
+    "wan-self-attention.html",
+    "wan-lessons.css",
+    "wan-runtime.js"
+  ],
   "androidAssets": [
     "activation_math.js",
     "adamw_micro.js",
@@ -96,6 +102,7 @@
     "paper_patches.js",
     "portable_operator_rules.js",
     "python_codegen.js",
+    "seethetruth.css",
     "semantic_state.html",
     "semantic_state.js",
     "semantic_state_examples.js",

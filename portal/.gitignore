@@ -1,4 +1,5 @@
 dist/
+dist-directory/
 private/
 node_modules/
 .astro/

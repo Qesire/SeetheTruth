@@ -1,0 +1,41 @@
+---
+import Portal from '../../layouts/Portal.astro';
+import { byId, catalog, itemPath } from '../../lib/catalog.js';
+
+export function getStaticPaths() {
+  return Object.entries(catalog.navigation.tracks).map(([id, track]) => ({
+    params: { id }, props: { track },
+  }));
+}
+
+const { track } = Astro.props;
+const courses = track.courses.map(id => catalog.courses.find(course => course.id === id));
+const labs = track.labs.map(id => catalog.labs.find(lab => lab.id === id));
+---
+<Portal title={track.title}>
+  <header class="intro"><h1>{track.title}</h1><p class="lede">{track.prompt}</p></header>
+
+  <section class="listing">
+    <h2>研究入口</h2>
+    <ul>{track.items.map(id => {
+      const item = byId.get(id);
+      return <li><a href={itemPath(item)}>{item.title}</a><p>{item.summary}</p></li>;
+    })}</ul>
+  </section>
+
+  <section>
+    <h2>共享课程</h2>
+    {courses.map(course => <details class="course">
+      <summary>{course.title}</summary>
+      <p>{course.theory}</p>
+      <p>{course.why}</p>
+      <p><strong>{course.check}</strong> {course.answer}</p>
+      <a href={'/' + course.href}>打开课程实验</a>
+    </details>)}
+  </section>
+
+  <section class="listing">
+    <h2>原生专项实验</h2>
+    <ul>{labs.map(lab => <li><a href={'/' + lab.href}>{catalog.navigation.labTitles[lab.id]}</a></li>)}</ul>
+  </section>
+</Portal>

@@ -1,0 +1,197 @@
+import ResearchSpectrum from '../components/ResearchSpectrum.astro';
+
+红车开过路灯，喇叭应当在车头经过灯杆时响起。我们已经能走进 Wan 的四十层、H3 的五十层，并找到条件编码器和音画解码器。现在沿着这次生成继续问：如果少算其中一处，什么信息先改变？谁会读到这个变化？最后哪项功能会受到影响？
+
+整座楼的静态结构已经展开。本讲把其中的计算放回执行顺序，建立研究机会谱。它覆盖条件准备、入口、注意力、残差、FFN、采样器与解码；每一枝都说明可用信息、成立条件、实际代价和近邻文献。结构与推导已经可以核对，真实 H3 激活、音画质量与 GPU 延迟仍需单独观测。
+
+## 一行数据要有完整地址
+
+将一个中间状态记为
+
+$$
+r_{n,\ell,i}^{(b,e,\nu)}.
+$$
+
+$n$ 是本次去噪调用，$\ell$ 是主干 block，$i$ 保留原 token 的模态、媒体坐标和角色。$b$ 区分 CFG 分支，$e$ 区分 Wan 专家，$\nu$ 区分残差写回前后的版本。H3 没有显式 CFG 的这条端口可以省去 $b$。媒体时间 $\tau$ 与去噪时间分别记录；VAE 的 chunk/cache 游标也有自己的顺序。
+
+这一地址回答了“能否复用”的前半个问题。后半个问题来自读者：如果后续函数还会读取这个状态的某个分量，就要保留它或提供足够准确的替代；最后一个读者结束后，它的存储就可以释放。
+
+<ResearchSpectrum />
+
+先打开 **S02、S03**，比较条件入口和主干中的条件状态。再看 **S09、S11、S16**，把局部误差一路追到音画输出。**S15** 提供一个精确边界例，帮助检查这条推理是否真的遵循计算顺序。
+
+## 固定的条件为什么仍会产生动态计算？
+
+H3 的上下文编码经过 5120→5376 投影和两个 refiner，形成主干入口的固定条件 $C_0$。这一段没有读取当前目标音画，因此在条件、权重和数值路径相同的请求内，可以跨去噪调用复用。主干的条件行随后经历两种变化。
+
+首先，条件行接受时间和模态调制。固定端口让上下文行继承当前视频时间；关键帧行使用 $\max(t_n^V,0.999)$，生成音频使用自己的 $t_n^A$。H3 这里采用 $t=1-\sigma$，$t=1$ 表示 clean。内容固定并不能推出调制后的 Q/K/V 固定。[时间装配](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py) · [H3 scheduler](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py)
+
+其次，条件行在 joint attention 中读取视频与声音。第 $\ell$ 层的条件状态 $C_{n,\ell}$ 已经包含本次前向中累积的媒体消息。下一次去噪调用又从 $C_0$ 开始，而非直接继承上一轮顶层条件状态。因此，H3 条件在深度方向具有动态状态，在采样调用之间则重建。Wan 的独立文本 CA 键值没有这条媒体→条件更新路径，固定文本 K/V 可以按专家和层缓存。[H3 block](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py) · [Wan block](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py)
+
+缓存边界由此分成三个对象：固定入口 $C_0$；经当前时间调制后的条件特征；读取媒体之后的条件消息。它们分别允许精确复用、按实际时间键复用，以及需要误差模型的近似。
+
+### 时间控制路径本身值得单独计算成本
+
+H3 每层 AdaLN 的线性投影是 $2688\rightarrow96768$，后一个数等于 $6\times3\times5376$。仅该线性层就有 $260{,}112{,}384$ 个权重，五十层合计约 13.0B。它们每次只读取少量不同的时间嵌入。固定 schedule 在循环前已知，因此可以批量预计算实际使用的时间—模态配对，避免在每次前向以很小 batch 重读这些控制权重。[调制实现](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py)
+
+缓存六组 BF16 向量时，每层每配对需要 $6\times5376\times2=64{,}512$ 字节，五十层共约 3.23 MB。若一个调用新增视频、文字和音频三组配对，则约增加 9.68 MB；固定参考配对另计。这些是静态容量与权重计数，实际速度要比较预计算、HBM 读取、缓存空间和执行后端。原代码 FP32 SiLU 后转回线性层 dtype 的顺序也要保留。
+
+Wan 的 unique-timestep 广播已在旧树 R03 中记录，固定 LightX2V 路径已有优化。本轮将它作为适用版本核查；H3 的巨大控制投影则应进入独立 profile。
+
+## 从最后一个读者反向检查，可以得到精确省算
+
+### 编码器：停在真正使用的隐藏态
+
+H3 条件端口执行 Qwen 的完整 64 层语言栈，却取 block 49 后的 hidden state。后十四层不在这个读出的依赖内。正确改写是在原始读出边界返回，并只保存所需状态。若直接把配置改成五十层，模型可能在这个位置提前施加 final norm，得到不同条件。[条件取层](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py)
+
+### 最后一个 joint block：保留来源，按需计算查询
+
+设 $I$ 为当前调用需要交给采样器的目标行。第 49 层可以保留所有来源的 K/V，只算目标的 Q：
+
+$$
+O_I=\operatorname{softmax}(Q_IK^\top/\sqrt d)V.
+$$
+
+softmax 对每个 query 独立归一化，删掉无后续读者的 query 不改变目标行的分母。随后的 norm、FFN、输出头均逐行执行，因此条件行的最后一层 attention 输出与 FFN 可以省去。**条件 K/V 仍保留**；更早一层的条件输出仍会生成这些 K/V。
+
+输出头也可以先 gather 目标行再投影。若同时请求声音与视频，二者目标行都要计算；只有在仅请求视频的最后一次去噪调用，音频头、末次音频更新和音频解码才脱离视频输出的依赖闭包。提前停止音频更新会改变下一次视频预测。[目标读出与写回](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py)
+
+### Wan 的 CFG：在第一次文字读取前共享
+
+固定同一 latent、图像、时间和专家，Wan 正负提示两路直到首个 cross-attention 才分叉。因此入口和 block 0 的 self-attention 可以共享。首个 CA、首层 FFN及后续三十九层仍分别执行。已有四步无显式 CFG 的路径没有这项收益；H3 的条件从首个联合 attention 就参与读取，不能沿用这个边界。[Wan 执行顺序](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py)
+
+这三项来自依赖关系。它们适合作为确定性工程对照，并不自动构成论文贡献或显著整片加速。
+
+## 从注意力边，继续追到真正写回的信息
+
+对一个 head、一个 query，令
+
+$$
+o_i=\sum_j a_{ij}v_j,\qquad
+a_{ij}=\frac{\exp \ell_{ij}}{\sum_u\exp\ell_{iu}}.
+$$
+
+位置固定时，一阶变化为
+
+$$
+\delta o_i=
+\sum_j a_{ij}\delta v_j+
+\sum_j a_{ij}(v_j-o_i)\delta\ell_{ij}.
+$$
+
+第一项是被读取内容的变化，第二项是分配权重的变化。RoPE 保留在 $\ell_{ij}$ 中；不能只用旋转后均值的模长判断一个块能否安全删除。即使跨模态 logits 保持原值，删掉视频块也会改变共同分母，进而改变音频与文字在最终读出中的份额。
+
+H3 的所有 head 拼接成 $o_i\in\mathbb R^{7168}$，再经 $W_O\in\mathbb R^{5376\times7168}$ 写回。当前门控为 $g_i$ 时，实际误差是
+
+$$
+e_i=\operatorname{Diag}(g_i)W_O\delta o_i.
+$$
+
+秩—零度定理给出 $\dim\ker W_O\ge1792$。误差落入这个核时，当前写回严格不变；各头可以分别变化，并在投影后抵消。FFN 的 $14336\rightarrow5376$ 下投影有相同类型的自由度。核的维数没有给出可删块数，删块所能产生的误差方向受概率、V、重新归一化和硬件 tile 约束。
+
+这一观察改变了评估对象，但单独采用输出投影度量已有先例。ReSS 的作者实现缓存每头 $(W_O^h)^\top W_O^h$，按写回漂移和保留质量选择、恢复和交换块；源码注释还讨论跨头抵消，当前可见可调用路径仍是逐头。因而，我们应把它纳入基线，并继续研究 H3 的门控、模态来源和后续读出。[ReSS 固定源码](https://github.com/libary753/ReSS/blob/19fafe1f5769a98fa06c8813a49f366e6822bbde/src/ress/scoring/projected.py)
+
+## 条件行可以视为本次前向中的中继状态
+
+把 H3 隐藏状态分成条件 $c_\ell$ 和媒体 $x_\ell=(v_\ell,a_\ell)$。在一条固定轨迹附近，对完整 block 线性化：
+
+$$
+\begin{aligned}
+\delta c_{\ell+1}&=A_\ell\delta c_\ell+B_\ell\delta x_\ell,\\
+\delta x_{\ell+1}&=D_\ell\delta x_\ell+E_\ell\delta c_\ell.
+\end{aligned}
+$$
+
+这些矩阵是局部 Jacobian 块，已经包含 attention、norm、门控和 FFN；它们不是新添加的模型层。把条件状态逐层消去，可见媒体更新包含
+
+$$
+E_\ell A_{\ell-1}\cdots A_{j+1}B_j\,\delta x_j.
+$$
+
+其中 $j<\ell$，相邻层之间的空乘积取恒等；条件入口本身变化时，另有 $E_\ell A_{\ell-1}\cdots A_0\delta c_0$。这条项记录“第 $j$ 层媒体把消息写入条件，条件把它带过若干层，再在第 $\ell$ 层交还媒体”。同一位置的原始文字不会变化，但其主干隐藏态可以承担这种中继。条件入口在下一去噪调用重建，所以这里讨论的是深度方向的记忆。
+
+由此可提出比“给文字与声音保留若干块”更具体的问题：**条件中继真正能接收并传给音画的方向，有多少可以由较小状态或少量响应观测表示？** 只看条件激活的 PCA 能量，可能留下大而不影响输出的方向；输入—输出降阶思想则同时考虑消息能否进入、是否会被后续读者看见。非线性平衡降阶已有独立理论，迁移到 H3 还需要验证局部线性化、轨迹变化和可实现成本，现有定理不能直接提供整个生成器的稳定保证。[非线性经验降阶](https://arxiv.org/abs/math/0606430) · [增量平衡降阶](https://doi.org/10.1109/TAC.2014.2326548)
+
+低维中继状态若用于实际推理，仍要在原条件行与原位置上生成被读取的 K/V；不能把它直接当作少数新 token 重新编号。消元引入的深度记忆也必须由状态或历史项承接。
+
+这一分支有两个直接近邻：FlashOmni 已明确保护视觉→文字与文字→视觉的双向更新；DifFRACT v2 已追踪跨层、跨 stream 路径。后者冻结 attention 概率与 LN 分母的局部替换模型，对当前输入的重建和完整扰动响应不同；忽略 $\delta P$ 可能漏掉路由变化。[FlashOmni](https://arxiv.org/html/2509.25401v1) · [DifFRACT v2](https://arxiv.org/html/2606.15796v2)
+
+这个分支也会返回 FFNDS：一次音频 FFN 改动可先改变下一层音频 K/V，再改变视频 attention；若改变条件中继，则还会经更深的路径传递。FFN 的局部输出误差由此有了明确的后续读者。
+
+## 一次误差怎样经过采样器到达音画？
+
+将完整采样状态记为 $s_n$。它包含视频、音频 latent，并在实际 solver 需要时包含历史预测；压缩方法引入的缓存也有状态。设 $\eta_{n,\ell}$ 为某一层残差边界上的额外写回误差，则局部传播写成
+
+$$
+\delta s_{n+1}=A_n\delta s_n+\sum_\ell B_{n,\ell}\eta_{n,\ell}
++\text{高阶项}.
+$$
+
+固定共同初态、条件和 decoder，即 $\delta s_0=0$，最终读出 $y=D(s_K)$ 的一阶变化为
+
+$$
+\delta y\approx
+J_D\sum_{n,\ell}
+\Phi_{K,n+1}B_{n,\ell}\eta_{n,\ell},\qquad
+\Phi_{K,n+1}=A_{K-1}\cdots A_{n+1}.
+$$
+
+若初态、条件或 decoder 本身也改变，应补入对应误差项。这里 $B_{n,\ell}$ 包含剩余主干、速度头与当前采样更新，$J_D$ 包含视频与音频解码。局部误差小并不保证它与最终读出近似等价；误差方向、各步关联和解码作用会改变排序。ALLOT 已经研究层×步预算的下游传播和最终视频校准，因此该公式应作为已有数学基础。H3 的进一步问题是区分源模态、条件中继和同步功能，并给出低成本在线操作。[ALLOT 原文](https://arxiv.org/html/2610.29441v1)
+
+ALLOT 的因子化误差估计还使用了可分离性与误差交叉矩条件。H3 的模态误差是否满足这些条件要实测；同一联合分母、共享写回和条件中继可能使不同分支的误差相关。比较联合干预与单独干预之和，可以辨认需要保留的交叉项。
+
+功能稳定还应检查响应。固定原布局和当前状态，给音频一个明确扰动 $\Delta a$，考察
+
+$$
+R_{V\leftarrow A}(\Delta a)=
+Y_V(s+\Delta a)-Y_V(s).
+$$
+
+类似地定义 $R_{A\leftarrow V}$，以及经过条件中继的路径干预。匹配未扰动输出并不必然匹配这些响应。我们要保护的是明确任务中的音画关联，而它需要用成对输入、有限干预和完整音画评价来定义。
+
+## 一个可以继续实现的候选
+
+候选目标是：在保持原编码与位置的前提下，使可执行稀疏块集合同时控制写回误差和双向音画响应误差。其当前状态为**数学构造与实验假说**。
+
+1. **确定允许的改写。** 按源代码保留 token 身份、原坐标、模态、声道和时间索引。先实施可证明的入口复用与末端依赖裁剪，得到明确的工程基线。
+2. **定义原生模态扰动。** 在同一中间状态上分别改变局部声音、L/R 对应方向、视频事件及条件子句。条件干预先固定原编码槽位和布局；真实改写文本若改变长度，须另记媒体位置起点变化。latent 方向与最终 waveform 声像的关系由解码器实测，不能假定二者线性对应。
+3. **离线测量后续响应。** 对少量层/步切口记录真实后缀，寻找写回误差排序与音画响应排序分离的案例；同时与 ReSS 式即时度量、ALLOT 式终局分配比较。
+4. **在线使用原 query 探针。** 每个逻辑 query 块选择少量实际 query 行，流式读取当前 K/V，保留逐 token 相位，计算这些探针的块统计与局部方向响应。每块 $p$ 行、块长 $b$ 时，基础探针的 QK/AV 规模约为密集交互的 $p/b$；多个扰动方向、投影与恢复另计。该比例要求把探针打包执行；若实际仍启动满 query tile，就没有相同比例的节省。这是成本表达式，尚无性能结果。
+5. **选择实际可执行的块。** 基于探针为候选删除集合估计共同分母、写回和响应误差；结合原媒体时间覆盖，按真实 tile 开销做固定预算交换。已有路由和尾补作为共同构件，新增约束必须与它们单独对照。
+6. **检测代理是否失效。** 比较块内探针差异，若少数 query 不能代表该块，缩小分组或提高该块预算。阈值由留出数据决定，回退成本进入总计时。
+7. **分开训练路线。** 直接算统计与固定权重可以形成免骨干训练的校准版本；一旦学习 router、补偿器或响应基，就报告其训练过程。LoRA/整网适配可进一步改变 Q/K、V、W_O、FFN 和残差通信分工。
+
+在线探针直接得到局部统计，完整后缀响应需要额外的传递近似。一个具体接口是离线估计有限窗口的低秩读出 $\widehat H_{n,\ell}=L_{n,\ell}R_{n,\ell}$，在线用 $L(R e)$ 预测残差误差对指定音画观测的作用；模态扰动则需各自的成对响应基。秩、应用成本、存储以及随几何和阶段刷新均计入方法。它是否足以代表真实后缀仍是本候选的关键未决环节，不能将局部 probe 视为未来真值。
+
+此构造允许借用不同执行分组，但不改原模型编码单元。视频 $4^3$、左右各 64 或文本 64 只是初始候选，必须通过原坐标到物理 tile 的映射进入计算。
+
+最先要回答的实验问题也很明确：在相同实际 tile 数和总开销下，加入音画响应约束是否改变了选块，并改善保留下来的功能？若它与即时写回误差高度同序，或探针开销超过收益，就应收缩这个分支。
+
+## 文献清查如何改变研究排序？
+
+<div class="research-comparison" role="region" aria-label="关键近邻与证据边界" tabIndex="0">
+
+| 近邻 | 已经覆盖的机制 | 本轮核实的结果或边界 | 对本研究的作用 |
+| --- | --- | --- | --- |
+| Frame Attention | 分区质量、空间模板、选中块精算和其余贡献恢复 | H3 采用 rank256 LoRA、1K 步；5.3× kernel 与约1.74×流水线来自 Wan | 模板与质量分解作为直接对照，训练结果单独归类 |
+| QUASAR | query 自适应尾补与共同归一化 | H3 96 prompts：133.794→99.291s；AVG5 .835780→.829590 | 直接 H3 免训练基线；粗尾补可能增加误差 |
+| VDN-H3 / StripeAttn | 远距 VV 替代、连续时间结构与非视频保护 | 分别采用训练适配与免训练结构；不能沿用他文对其“所有模态都近似”的概括 | 原模态保护与连续时间已存在直接近邻 |
+| ReSS | 输出投影后误差、保留质量和删块集合交换 | 已核作者代码；论文数表尚未取得 | 写回度量本身作为已知构件 |
+| ALLOT / TASC | 层×步的最终误差分配、目标延迟控制 | ALLOT 已含后缀传播与增广状态；TASC 本轮摘要级 | 总误差与总时延不能单独作为创新标签 |
+| mINT | H3 的任务性头干预与局部后训练 | 首篇 held-out 256：15.2%→77.7%；后篇最佳98%用同测试集选 checkpoint | 直接 H3 因果观察依据，头角色与稀疏预算仍需重测 |
+| TeaCache / TaylorSeer / SenCache | 跨步输出变化、预测和敏感度缓存 | 时间/latent 联合信号已有；FLOPs、NFE与墙钟分别记录 | 完整状态寿命与误差模型的近邻 |
+| GRACE | 编码表示与 DiT 共同适配 | Wan I2V 单A100，863.2→77.7s；VBench87.92→87.90，50步/100NFE | 整个表示接口具有高覆盖潜力，属于可训练分支 |
+
+</div>
+
+[Frame Attention](https://arxiv.org/html/2612.16349v1) · [QUASAR](https://arxiv.org/html/2612.14231v1) · [VDN-H3](https://arxiv.org/html/2609.20744v3) · [StripeAttn](https://arxiv.org/html/2612.12344v1) · [ReSS](https://github.com/libary753/ReSS/tree/19fafe1f5769a98fa06c8813a49f366e6822bbde) · [ALLOT](https://arxiv.org/html/2610.29441v1) · [TASC](https://arxiv.org/abs/2612.09221) · [mINT 第一篇](https://www.hedra.com/blog/mechanistic-interpretability-framework-world-models) · [mINT 后训练](https://www.hedra.com/blog/mint-guided-post-training-minimax-h3-selective-motion) · [SenCache](https://arxiv.org/html/2602.24208v2) · [GRACE](https://arxiv.org/html/2610.10524v1)
+
+当前最值得优先观察的是 **S09 的跨模态响应、S03 的动态条件消息、S11 的真实写回、S16 的完整闭环**。它们合起来才形成 H3 单流结构对应的具体问题。**S04 的控制投影、S01/S02 的固定入口、S15 的末端裁剪**可以先形成精确工程对照。**S20 的 decoder 与表示接口**独立保留，主干加速后它可能成为更大的时间占比。
+
+这里的“机会谱完整”指对固定执行图的主要边界已有对应问题。哪些层真的携带何种语义，候选能否优于文献，以及音画质量与速度能改善多少，都由真实观察决定。下一次实验应优先寻找能让这些候选作出不同预测的样本，而非重复生成大量不能区分机制的对照。
+
+## 本讲的证据怎样使用？
+
+固定源码给出执行顺序、维数、时间和角色。独立 CPU 合成例验证宽投影核、目标 query 裁剪及多步历史的正反例；它们没有加载 H3/Wan 权重。文献数字来自作者报告，并标记模型、训练方式、NFE、硬件和速度量纲。研究候选尚未运行 GPU 或整片音画实验。
+
+完整条目、来源审计和可运行数学见证位于 [FFNDS 第八讲目录](https://github.com/Qesire/FFNDS/blob/research/wan-learning-tree/research/learning_tree/08_FULL_STRUCTURE_RESEARCH_SPECTRUM.md)。前一讲的 [完整楼层图](../wan-h3-tower/) 继续提供每层参数路径；本讲从这些路径上长出研究枝，并保留到原始来源的链接。

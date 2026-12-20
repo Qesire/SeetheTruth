@@ -3,7 +3,10 @@ package io.github.qesire.seethetruth;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -30,7 +33,21 @@ public final class TeachingActivity extends Activity {
         super.onCreate(state);
         webView = new WebView(this);
         webView.setBackgroundColor(0xFF071321);
-        setContentView(webView);
+        // Keep the lesson's sticky controls clear of Android 15 system bars.
+        if (Build.VERSION.SDK_INT >= 35) {
+            FrameLayout frame = new FrameLayout(this);
+            frame.setBackgroundColor(0xFF071321);
+            frame.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+            frame.addView(webView);
+            setContentView(frame);
+        } else {
+            setContentView(webView);
+        }
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

@@ -1,33 +1,89 @@
-# SeetheTruth Research Portal
+# SeetheTruth 研究门户
 
-个人 AI 科研认知门户：助理解、补背景、拓见解。
+用原生数值实验检验论文中的数学推导。
 
-## 开始使用
+## 本地运行
 
-在仓库根目录运行 Node 22：
+在仓库根目录使用 Node 22.12+ 和 Python 3：
 
 ```sh
-node portal/scripts/build.cjs
-python -m http.server 8765
+npm ci --prefix portal
+npm run build --prefix portal
+python -m http.server 8765 --bind 127.0.0.1
 ```
 
-打开 http://localhost:8765/portal/dist/index.html 。首页展示论文、概念、机制、原生实验、外部仪器和研究问题，提供关系跳转与真实资产目录。构建同时生成 portal/dist/catalog.json，供作者 Agent 检索。
+[本地门户](http://127.0.0.1:8765/portal/dist/) 可按研究领域进入，也可从同一个机理查找相关论文。打开论文后，首页会提示还有哪些前置概念待掌握。浏览器记录概念是否打开过，掌握状态由读者手动标记。
+
+FlashAttention 的 L2 草稿用整行计算检验分块归约。LoRA、PagedAttention 与 RoFormer 可作为 L1 精读。Log-Sum-Exp、Softmax、RoPE 与 SVD 的背景抽屉可运行 3–5 个节点的原生计算图。已复跑的图可以带着当前参数打开 Learning Studio。SVD 实验使用给定分解，读者可改变截断项数来观察重构误差。
+
+## Wan 四步去噪专题
+
+从「视频与扩散生成」或「时间步与状态转移」进入[首帧固定，Wan 每一步还要重算什么？](http://127.0.0.1:8765/portal/dist/questions/wan-information-flow/)。读者可选目标与来源，在第 0、1 步间比较文本的跨步路径。LayerNorm 示例沿用原生计算图和工作台快照。四步预算按选中的整次调用估算主 MAC，比较位置恢复方案时另查时间与画面。
+
+研究依据为 [FFNDS 学习树 8497046](https://github.com/Qesire/FFNDS/blob/849704617e4cee41cce2f594f3a6d2355de8c076/research/learning_tree/PORTAL_REVIEW.md)。变更参考配置时同步核对 seed 中的固定来源、wan-information-flow.js 中的时间网格、维度和对应测试。
+
+## 从同一辆车看 Wan 和 MiniMax H3
+
+[第四讲](http://127.0.0.1:8765/portal/dist/questions/wan-self-attention/)里，先选择看原来的位置还是跟着车走，再观察一处改动如何传到另一帧。关掉门控，比较读出和写回。[第五讲](http://127.0.0.1:8765/portal/dist/questions/wan-cross-attention/)切换固定镜头与跟拍，把同一次改动分别放在自注意力前后，最后只换文本。两讲末尾可展开完整计算实验，逐项核对原有前向和干预。
+
+让车头经过路灯时响一声喇叭。[H3 的输入和生成循环](http://127.0.0.1:8765/portal/dist/questions/h3-input-loop/)把片中的事件时刻与去噪进度分开。[单流联合读取](http://127.0.0.1:8765/portal/dist/questions/h3-single-stream/)从文字、首帧、音频和视频的共同分配讲起。改动一行，比较 Wan 和 H3 在首次读取、下一层和下一步各能看到什么。
+
+[第六讲](http://127.0.0.1:8765/portal/dist/questions/wan-ffn/)在原生合成计算图上接起 FFN 和下一次自注意力。关门前后，分别修改车头的输入和隐藏激活。再试着删掉两个方向相反的通道，观察门控后的合成变化。[H3 逐行写回](http://127.0.0.1:8765/portal/dist/questions/h3-ffn/)把同一次改动放到倒数第二层与最后一层，在两路预测中查找影响。
+
+[三模型干预对照](http://127.0.0.1:8765/portal/dist/questions/ffn-interventions/)先比较清空激活和关闭写回门各自切断的路径，再把一行的平移移到门前或门后，用合成向量比较 LayerNorm 和 RMSNorm。接下来沿采样写回追踪改动跨步传播的条件。
+
+[对应讲义、推导与源码位置](https://github.com/Qesire/FFNDS/tree/a1795bf5a5ab35c54b2f5c0ca3c2cc611f071d02/research/learning_tree)涵盖 Wan 第一至六讲、H3 三讲、三模型干预对照及研究分支。画面示意用于说明动作，合成实验给出特定输入上的结果，路径图按公开实现标出可能的依赖。
+
+在仓库根目录运行以下测试。最后一项需要 CPU 版 PyTorch 或等效环境。
+
+```sh
+node --test portal/tests/wan-self-attention.test.js
+node --test portal/tests/wan-cross-attention.test.js
+node --test portal/tests/wan-behavior.test.js portal/tests/wan-h3-compare.test.js
+node --test portal/tests/wan-write.test.js portal/tests/h3-relay.test.js portal/tests/ffn-interventions.test.js
+python portal/tests/browser_reader.py
+node tests/wan_i2v_cross_attention_contracts.js
+node tests/wan_video_rope3d_contracts.js
+python tests/wan_self_attention_oracle.py
+```
+
+## 关联本地实验
+
+从论文标题下进入「本地记录」。导入的 JSON 关联到当前论文，由浏览器保存。「导出论文记录」保留这层关联，可在另一浏览器恢复。需要把文件交回采集工具时，使用「导出原始 JSON」。
+
+- **模型采集**使用 `scripts/capture_model_trace.py` 的格式，显示模型修订、模块、权重和梯度统计。来源声明随文件保留。
+- **Profiler 记录**使用 `telemetry_capture.py` 的格式，分别显示算子自身 CPU 时间和设备时间。合成记录继续标为合成。
+- **原生观测快照**由工作台或专项实验导出。门户先按源引擎复跑，包含状态轨迹时在原有状态显微镜中打开。
+
+marimo 笔记本可调用已有采集器，生成能关联到论文的 JSON。尚未转换的 TorchLens 结果请在 TorchLens 中查看。若手头已有采集文件，可用下方命令封装论文记录。
+
+```sh
+node portal/scripts/pack-paper-record.mjs --paper paper:paged-attention --input kv-snapshot.json --output paged-attention-evidence.json
+```
+
+### 采集注意力 GPU 记录
+
+在仓库根目录用支持 CUDA 的 PyTorch 2.8 执行下方命令。新目录中的两份 Profiler JSON 可以直接导入。比较报告给出输入条件和误差，并用文件指纹定位对应的采集记录。如果当前 PyTorch 构建支持 FlashAttention，可用 `--fused flash` 采集该后端。
+
+```sh
+python -m scripts.capture_attention_profile --fused cudnn --out-dir sdpa-profile
+```
+
+构建结果位于 `portal/dist/`。从仓库根目录启动静态服务器即可使用同源的原生工作台。
+
+## 验证与维护
 
 ```sh
 node portal/scripts/build.cjs --check
+node --test portal/tests/*.test.js
+python -m pip install playwright==1.55.0
+python -m playwright install chromium
+python portal/tests/browser_reader.py
+python portal/tests/browser_paper_evidence.py
 ```
 
-检查种子 ID、关系目标、类型、原生专项动作、课程与算子知识入口。以运行结果记录本次基线。
+详情页由[知识种子](knowledge/seed.json)和[运行时索引](scripts/build.cjs)生成。机器可读目录位于 `portal/dist/catalog.json`，单独运行 P0 构建器则输出到 `portal/dist-directory/`。修改内容后按[写作原则](AGENTS.md#写作原则)逐句复查。
 
-## 开发入口
-
-| 文件 | 职责 |
-|---|---|
-| [发展规划](../docs/research-portal-roadmap.md) | 功能架构、P0–P5、P1 实施顺序 |
-| [AGENTS.md](AGENTS.md) | 正向工作准则、资产复用、交付 |
-| [知识种子](knowledge/seed.json) | 实际论文、概念、机制、实验、仪器与问题 |
-| [知识合同](knowledge/README.md) | 对象字段、关系语义、证据与阅读状态 |
-| [构建器](scripts/build.cjs) | 资产索引、关系验证和静态导航 |
-| [作者 Skill](skills/interactive-paper-authoring/SKILL.md) | 论文入库、知识匹配、背景补齐与研究延伸 |
-
-当前 P0 使用标准库静态目录验证数据层。P1 采用 Astro + MDX 实现阅读器、背景抽屉、微实验与工作台交接，并沿用相同知识 ID 和索引。原有 learn.html、教学实验与 Android 产品继续由现有运行时维护。私有记录使用 portal/private/，生成物位于 portal/dist/。
+- [发展规划](../docs/research-portal-roadmap.md)
+- [知识合同](knowledge/README.md)
+- [论文作者 Skill](skills/interactive-paper-authoring/SKILL.md)

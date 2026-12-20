@@ -1,0 +1,156 @@
+---
+import {portalPath} from '../lib/catalog.js';
+import {alternatives} from '../lib/h3-behavior.js';
+import '../styles/wan-story.css';
+const clock=Astro.props.clock;
+---
+{clock ? <h3-clocks class="ws-figure">
+  <strong>整件事推迟了，还是声音慢了一拍？</strong>
+  <div class="ws-picks" role="group" aria-label="比较画面和鸣笛的时刻">
+    <button type="button" aria-pressed="true">较早经过</button>
+    <button type="button" aria-pressed="false">较晚经过</button>
+    <button type="button" aria-pressed="false">只推迟鸣笛</button>
+    <button type="button" aria-pressed="false">只推迟过灯</button>
+  </div>
+  <div class="h3-pair">
+    <span>片中时刻</span>
+    <div><div class="h3-film">
+      <div><i></i><b>车头过灯</b></div>
+      <div><i></i><b>喇叭起音</b></div>
+    </div>
+    <div class="h3-scale"><small>片头</small><small>片尾</small></div></div>
+  </div>
+  <div role="status" data-sync>车头过灯时喇叭正好响起。试试把两件事一起往后移。</div>
+  <label class="h3-pair">去噪进度<input type="range" min="0" max="49" value="33" /></label>
+  <div class="h3-pair"><span>视频</span><div class="h3-gauge"><i data-video></i></div></div>
+  <div class="h3-pair"><span>音频</span><div><div class="h3-gauge"><i data-audio></i></div>
+    <div class="h3-scale"><small>噪声端</small><small>数据端</small></div></div></div>
+  <p aria-live="polite"></p>
+  <small>上图是人为设定的片中事件。下图沿用 H3 基础版的默认时间表，条长表示与噪声端的距离。</small>
+</h3-clocks> : <h3-shares class="ws-figure" data-runtime={portalPath('runtime/micro-graph.js')}>
+  <strong>视频查询在听谁、看谁？</strong>
+  <div class="ws-picks" role="group" aria-label="只改变车头所在的视频查询">
+    {Object.entries(alternatives).map(([key,[title]])=>
+      <button type="button" data-test={key} disabled aria-pressed="false">{title}</button>)}
+  </div>
+  <div class="h3-names">
+    {['文字','首帧条件','音频','视频'].map((s,i)=><span><i class={'band-'+i}></i>{s}</span>)}
+  </div>
+  {['原分配','当前分配'].map(label=><div class="h3-pair"><span>{label}</span><div class="h3-dist"></div></div>)}
+  <div class="h3-readings" aria-live="polite" aria-atomic="true">
+    <span>视频分给音频的份额 <b data-audio-share></b></span>
+    <span>同层音频查询的读出 <b data-audio-read></b></span>
+    <span>保留的视频线索 <b data-video-content></b></span>
+  </div>
+  <p aria-live="polite">正在读取合成示例…</p>
+  <small>合成实验只干预视频查询这一行。色带宽度表示各来源分到的总权重，绿色内部标出车头和灯杆各占多少。声音的份额和喇叭音量是两个量。</small>
+</h3-shares>}
+<script>
+  import {clocks,readScene,alternatives} from '../lib/h3-behavior.js';
+  class Clocks extends HTMLElement {
+    connectedCallback() {
+      const slider=this.querySelector('input');
+      const picks=this.querySelectorAll('button');
+      const update=()=>{
+        const t=clocks(slider.valueAsNumber);
+        this.querySelector('[data-video]').style.width=(100*t.video)+'%';
+        this.querySelector('[data-audio]').style.width=(100*t.audio)+'%';
+        this.querySelector('p').textContent=t.terminal?'两路都已到达终点。最后一次写回已经完成，无需再做一次预测。':
+          !t.video?'两路一起从噪声出发。单次前向覆盖整段视频和声音。':
+          '音频的去噪时间更靠近数据端。拖动滑块只改变下方的去噪进度，上面的事件位置由你设定。';
+      };
+      const notes=[
+        '车头过灯时喇叭正好响起。试试把两件事一起往后移。',
+        '过灯和鸣笛一起推迟。两者仍然同步，这一对位置之间的时间差保持原样。',
+        '画面没动，喇叭晚响。声音相对画面滞后，这一对位置的相对时间发生了变化。',
+        '喇叭仍在原来的时刻起音。车头晚到，听起来声音就提前了。'
+      ];
+      picks.forEach((pick,i)=>pick.onclick=()=>{
+        const [car,horn]=this.querySelectorAll('.h3-film div');
+        car.style.setProperty('--at',i===1||i===3?'69%':'31%');
+        horn.style.setProperty('--at',i===1||i===2?'69%':'31%');
+        this.querySelector('[data-sync]').textContent=notes[i];
+        picks.forEach(b=>b.setAttribute('aria-pressed',String(pick===b)));
+      });
+      slider.oninput=update;
+      update();
+    }
+  }
+  class Shares extends HTMLElement {
+    async connectedCallback() {
+      const note=this.querySelector('p'), buttons=this.querySelectorAll('button');
+      try {
+        const {core}=await import(/* @vite-ignore */ this.dataset.runtime);
+        const fill=(target,shares,video)=>{
+          const bands=shares.map((x,i)=>{
+            const band=document.createElement('span');
+            band.className='band-'+i;
+            band.style.width=100*x+'%';
+            band.title=['文字','首帧条件','音频','视频'][i]+' '+(100*x).toFixed(1)+'%';
+            if(i===3) {
+              for(const [index,label] of [[3,'车头'],[4,'灯杆']]){
+                if(!video[index]) continue;
+                const part=document.createElement('b');
+                part.style.width=100*video[index]/x+'%';
+                part.textContent=label;
+                band.appendChild(part);
+                band.title+=' · '+label;
+              }
+            }
+            band.setAttribute('aria-label',band.title);
+            return band;
+          });
+          target.replaceChildren(...bands);
+        };
+        const [ref,variant]=this.querySelectorAll('.h3-dist');
+        const original=readScene(core,'original');
+        fill(ref,original.shares,original.video);
+        const choose=button=>{
+          const key=button.dataset.test;
+          const {shares,video,audio}=readScene(core,key);
+          fill(variant,shares,video);
+          const delta=shares[2]-original.shares[2];
+          const same=audio.every((v,i)=>Math.abs(v-original.audio[i])<1e-10);
+          this.querySelector('[data-audio-share]').textContent=Math.abs(delta)<1e-10?'与原来相同':delta>0?'增加':'减少';
+          this.querySelector('[data-audio-read]').textContent=same?'保持原样':'发生变化';
+          this.querySelector('[data-video-content]').textContent=video[4]>0?'车头和灯杆':'只有车头';
+          buttons.forEach(b=>b.setAttribute('aria-pressed',String(button===b)));
+          note.textContent=alternatives[key][1];
+          this.dataset.active=key;
+        };
+        buttons.forEach(b=>{b.disabled=false;b.onclick=()=>choose(b);});
+        choose(buttons[2]);
+      } catch(e) {note.textContent='实验加载失败，下面的推导仍可阅读。';console.error(e);}
+    }
+  }
+  if(!customElements.get('h3-clocks')) customElements.define('h3-clocks',Clocks);
+  if(!customElements.get('h3-shares')) customElements.define('h3-shares',Shares);
+</script>
+<style is:global>
+  .h3-pair {display:grid;grid-template-columns:4.6rem minmax(0,1fr);align-items:start;margin:.55rem 0;gap:.6rem;font-size:.86rem}
+  .h3-scale,.h3-names,.h3-dist,.h3-names span {display:flex;align-items:center;justify-content:space-between}
+  .h3-names {justify-content:start;flex-wrap:wrap;gap:1rem;font-size:.83rem;margin-bottom:1rem}
+  .h3-names i {width:.85rem;height:.85rem;border-radius:2px;margin-right:.3rem}
+  h3-shares .band-0 {background:var(--pen-blue)}
+  h3-shares .band-1 {background:var(--pen-amber)}
+  h3-shares .band-2 {background:var(--pen-red)}
+  h3-shares .band-3 {background:var(--pen-green)}
+  .h3-dist {height:1.55rem;overflow:hidden;border-radius:4px}
+  .h3-dist span {height:100%;border-right:1px solid var(--paper-sheet)}
+  .h3-dist .band-3 {display:flex;align-items:center;color:white;text-align:center}
+  .h3-dist .band-3 b {font-size:.78rem;line-height:1.2;white-space:nowrap}
+  .h3-dist .band-3 b+b {border-left:1px dashed #ffffffbc}
+  .h3-readings {display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;margin:.9rem 0;font-size:.84rem;color:var(--ink-2)}
+  .h3-readings b {color:var(--ink)}
+  .h3-film {background:var(--paper-2);border-radius:5px;padding:.5rem .35rem}
+  h3-clocks [data-sync] {color:var(--pen-blue);margin:.4rem 0 1rem}
+  .h3-film div {position:relative;height:2rem;color:var(--pen-blue)}
+  .h3-film div:nth-child(2) {color:var(--pen-red)}
+  .h3-film div:before {content:"";position:absolute;top:50%;width:100%;opacity:.5;border-top:1px solid currentColor}
+  .h3-film i {position:absolute;left:var(--at,31%);height:100%;border-left:2px solid currentColor}
+  .h3-film b {font-weight:600;position:absolute;left:var(--at,31%);top:50%;transform:translate(-50%,-50%);background:var(--paper-2);padding:0 .4rem;white-space:nowrap}
+  h3-clocks input {width:100%;margin:0;accent-color:var(--pen-blue)}
+  .h3-gauge {height:1.3rem;background:var(--paper-2);border-radius:4px;overflow:hidden}
+  .h3-gauge i {display:block;height:100%;background:var(--pen-blue)}
+  .h3-gauge [data-audio] {background:var(--pen-red)}
+</style>

@@ -1,0 +1,587 @@
+---
+import { mechanismSteps, attentionCases } from '../lib/h3-execution-contract.js';
+
+const uid = Astro.props.id || 'h3-execution';
+const first = mechanismSteps[0];
+const requestSteps = mechanismSteps.filter(step => step.phase === 'request');
+const inputSteps = mechanismSteps.filter(step => step.phase === 'step');
+const layerSteps = mechanismSteps.filter(step => step.phase === 'layer');
+const samplerSteps = mechanismSteps.filter(step => step.phase === 'sampler');
+---
+
+<h3-execution-flow data-instance={uid}>
+  <header class="hf-header">
+    <div><span class="hf-kicker">H3 · 执行与位置</span><h3>跟随一行 token，查看它参与的计算</h3></div>
+    <span class="hf-evidence">源码结构 / 合成代数</span>
+  </header>
+
+  <nav class="hf-views" aria-label="选择观察入口">
+    <button type="button" data-view="flow" aria-pressed="true" aria-controls={`${uid}-flow`}><b>01</b><span>沿执行流程</span></button>
+    <button type="button" data-view="layout" aria-pressed="false" aria-controls={`${uid}-layout`}><b>02</b><span>换地址，核对位置</span></button>
+    <button type="button" data-view="softmax" aria-pressed="false" aria-controls={`${uid}-softmax`}><b>03</b><span>裁块后的读出</span></button>
+  </nav>
+
+  <section id={`${uid}-flow`} data-panel="flow" aria-label="H3 执行流程">
+    <div class="hf-flow-explorer">
+      <div class="hf-flow-map">
+        <div class="hf-origins">
+          <div class="hf-origin hf-condition"><b>条件从编码器进入</b><span>提示 → 条件编码器<br />参考媒体 → 对应 VAE</span><small>条件角色保留</small></div>
+          <div class="hf-origin hf-target"><b>目标从噪声进入</b><span>待生成的音频 / 视频<br />初始化目标 latent</span><small>随采样步更新</small></div>
+        </div>
+        <div class="hf-flow-join" aria-hidden="true">↓</div>
+        {requestSteps.length > 0 && <div class="hf-step-grid hf-request">
+          {requestSteps.map(step => <button type="button" data-step={step.id} aria-pressed={step.id === first.id ? 'true' : 'false'}><span>{String(mechanismSteps.indexOf(step) + 1).padStart(2, '0')}</span>{step.title}</button>)}
+        </div>}
+        <div class="hf-sample-loop">
+          <span class="hf-loop-label">采样步 n · 更新目标 latent</span>
+          <div class="hf-step-grid">
+            {inputSteps.map(step => <button type="button" data-step={step.id} aria-pressed={step.id === first.id ? 'true' : 'false'}><span>{String(mechanismSteps.indexOf(step) + 1).padStart(2, '0')}</span>{step.title}</button>)}
+          </div>
+          <div class="hf-layer-loop">
+            <span class="hf-loop-label">单次前向 · 遍历 Transformer 层 ℓ</span>
+            <div class="hf-step-grid">
+              {layerSteps.map(step => <button type="button" data-step={step.id} aria-pressed={step.id === first.id ? 'true' : 'false'}><span>{String(mechanismSteps.indexOf(step) + 1).padStart(2, '0')}</span>{step.title}</button>)}
+            </div>
+          </div>
+          <div class="hf-step-grid hf-writeback">
+            {samplerSteps.map(step => <button type="button" data-step={step.id} aria-pressed={step.id === first.id ? 'true' : 'false'}><span>{String(mechanismSteps.indexOf(step) + 1).padStart(2, '0')}</span>{step.title}</button>)}
+          </div>
+          <p class="hf-loop-return"><span aria-hidden="true">↻</span> 下一采样步重用条件，读入更新后的目标</p>
+        </div>
+        <p class="hf-map-note">每次前向覆盖整段音视频。媒体时间 p<sub>t</sub> 不是采样步 n，也不是层号 ℓ。</p>
+      </div>
+
+      <div class="hf-stage-card">
+        <div class="hf-stage-top"><span class="hf-kicker" data-stage-index>阶段 01 / {mechanismSteps.length}</span><div class="hf-stage-nav"><button type="button" data-action="previous-step" aria-label="查看上一个执行阶段">←</button><button type="button" data-action="next-step" aria-label="查看下一个执行阶段">→</button></div></div>
+        <h4 data-stage-title>{first.title}</h4>
+        <dl class="hf-stage-data">
+          <div><dt>读入</dt><dd data-stage-input>{first.input}</dd></div>
+          <div class="hf-operator"><dt>执行</dt><dd data-stage-operation>{first.operation}</dd></div>
+          <div><dt>交出</dt><dd data-stage-output>{first.output}</dd></div>
+          <div><dt>继续保留</dt><dd data-stage-invariant>{first.invariant}</dd></div>
+        </dl>
+        <div class="hf-clock"><span>当前使用的时间</span><p data-stage-clock>{first.clock}</p></div>
+        <a class="hf-source" data-stage-source href={first.source} target="_blank" rel="noreferrer">{first.sourceLabel}</a>
+        <small class="hf-scope" data-stage-evidence>源码结构 · diffusers 7e46c94</small>
+      </div>
+    </div>
+  </section>
+
+  <section id={`${uid}-layout`} data-panel="layout" aria-label="token 物理布局与原始 RoPE 坐标" hidden>
+    <form class="hf-layout-controls">
+      <label><span>每声道音频 token 数 U</span><select name="audioPerChannel"><option value="100">100 · 边界未对齐</option><option value="128">128 · 64 的整数倍</option></select></label>
+      <label><span>物理排列</span><select name="layout"><option value="raster">Raster · 原顺序</option><option value="cube" selected>Cube · 视频 4³ 重排</option><option value="interleave">L/R · 按时间交错</option></select></label>
+      <label class="hf-wide"><span>选择原 token · 身份不随地址改变</span><select name="selectedId" aria-label="选择原 token"></select></label>
+      <label class="hf-wide"><span>重排时怎样处理 RoPE 坐标</span><select name="positionPolicy"><option value="carry">正确携带 · p 跟随原 token</option><option value="renumber">错误对照 · 用新地址重编号 p</option><option value="reset_modal">错误对照 · 媒体时间单独归零</option></select></label>
+    </form>
+    <div class="hf-presets" role="group" aria-label="定位一个边界例子"><button type="button" data-preset="video">查看视频重排</button><button type="button" data-preset="audio">查看 L/R 接缝</button><button type="button" data-preset="reset">查看跨模态归零</button></div>
+
+    <div class="hf-address-card">
+      <div class="hf-identity"><span class="hf-kicker">原身份</span><strong data-token-id>V:1:0:4</strong><span data-token-role></span></div>
+      <div class="hf-address"><span>原执行地址</span><b data-original-index></b><small>拼接后的行号</small></div>
+      <span class="hf-address-arrow" aria-hidden="true">→</span>
+      <div class="hf-address"><span>新执行地址</span><b data-new-index></b><small data-layout-name></small></div>
+      <div class="hf-position-readout"><span>原 p = (t, h, w)</span><code data-original-position></code><span>实际使用 p</span><code data-used-position></code></div>
+    </div>
+
+    <div class="hf-position-check" data-position-state="same">
+      <div class="hf-result-heading"><strong data-position-verdict></strong><span data-coordinate-count></span></div>
+      <p data-position-note></p>
+      <div class="hf-phase-readout">
+        <div><span class="hf-kicker">与固定参照 <b data-reference-id>C:0</b> 比较</span><dl><div><dt>原 Δp</dt><dd><code data-original-delta></code></dd></div><div><dt>使用 Δp</dt><dd><code data-used-delta></code></dd></div></dl><p class="hf-phase-result" data-selected-phase-verdict></p><p class="hf-phase-result">ω = 1 · 相位向量最大距离 <b data-phase-error></b></p></div>
+        <figure class="hf-phase-figure">
+          <div class="hf-phase-circles">
+            {['t', 'h', 'w'].map((axis, index) => <svg viewBox="0 0 100 112" role="img" aria-label={`${axis} 轴在频率 1 下的相对相位`} data-phase-axis={index}><circle cx="50" cy="48" r="32" /><path class="hf-phase-grid" d="M12 48H88M50 10V86" /><line class="hf-phase-original" x1="50" y1="48" x2="82" y2="48" /><line class="hf-phase-used" x1="50" y1="48" x2="82" y2="48" /><text x="50" y="105" text-anchor="middle">{axis}</text></svg>)}
+          </div>
+          <figcaption><i class="hf-key-original"></i>原相位 <i class="hf-key-used"></i>使用相位 · 仅画 ω = 1</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="hf-tiles">
+      <figure class="hf-tile-card"><figcaption><strong>所选 token 的 64 行块</strong><span data-selected-tile-range></span></figcaption><label class="hf-selected-tile-origin"><span>对齐起点</span><select name="selectedTileOrigin"><option value="video" selected>视频段内 · 完整候选 tile</option><option value="global">联合序列 · 全局 64 行</option></select></label><div class="hf-token-grid" data-selected-tile aria-hidden="true"></div><p data-selected-tile-composition></p><p data-selected-tile-geometry></p></figure>
+      <div class="hf-tile-card hf-audio-boundary"><label><span>L/R 接缝 · 分块从哪里开始？</span><select name="tileOrigin"><option value="local">音频段内从 0 对齐</option><option value="global">整个联合序列从 0 对齐</option><option value="channelPure">每个声道分别从 0 对齐</option></select></label><div data-audio-boundary></div><p class="hf-tile-conclusion" data-audio-boundary-note></p></div>
+    </div>
+    <div class="hf-token-legend" aria-label="token 图例"><span><i class="hf-c"></i>C 条件</span><span><i class="hf-l"></i>A 左</span><span><i class="hf-r"></i>A 右</span><span><i class="hf-v"></i>V 视频</span><span><i class="hf-selected-key"></i>所选原 token</span><span>空格仅作图形占位</span></div>
+    <small class="hf-scope" data-layout-scope></small>
+  </section>
+
+  <section id={`${uid}-softmax`} data-panel="softmax" aria-label="联合 softmax 的小型数值读出" hidden>
+    <div class="hf-softmax-intro"><div><h4>固定一个视频 Query，改变它读取的 Key</h4><p>跨模态 logits 保持原值。比较分母、来源份额与最终输出。</p></div><span class="hf-evidence" data-attention-size>5 个 Key · 合成数值</span></div>
+    <label class="hf-case-label"><span>选择计算</span><select name="attentionCase">{attentionCases.map(item => <option value={item.id}>{item.label}</option>)}</select></label>
+    <p class="hf-case-description" data-attention-description></p>
+    <div class="hf-shares-legend"><span><i class="hf-c"></i>条件 C</span><span><i class="hf-l"></i>音频 A</span><span><i class="hf-v"></i>视频 V</span></div>
+    <figure class="hf-share-figure"><div class="hf-share-row"><span>稠密</span><div class="hf-share-bar" data-share-bar="dense"></div></div><div class="hf-share-row"><span>当前</span><div class="hf-share-bar" data-share-bar="current"></div></div><figcaption data-share-caption></figcaption></figure>
+    <div class="hf-metrics" aria-live="polite" aria-atomic="true"><div><span>归一化分母 Z</span><p><span data-dense-denominator></span><i aria-hidden="true"> → </i><b data-current-denominator></b></p></div><div><span>音频总份额</span><p><span data-dense-audio></span><i aria-hidden="true"> → </i><b data-current-audio></b></p></div><div><span>最终读出 o</span><p><span data-dense-output></span><i aria-hidden="true"> → </i><b data-current-output></b></p></div></div>
+    <div class="hf-table-wrap"><table class="hf-attention-table"><caption>同一输入下的逐 Key 读数</caption><thead><tr><th scope="col">Key</th><th scope="col">原 logit</th><th scope="col">Value</th><th scope="col">稠密权重</th><th scope="col">当前权重</th></tr></thead><tbody data-attention-rows></tbody></table></div>
+    <div class="hf-proxy-comparison" data-proxy-comparison hidden><h4>块摘要评分与原 token 质量</h4><div class="hf-proxy-blocks" data-proxy-blocks></div><p data-proxy-note></p></div>
+    <p class="hf-reading-result" data-attention-result></p>
+    <small class="hf-scope" data-attention-scope></small>
+
+    <details class="hf-axis-details"><summary>分轴 RoPE 会使内容也沿坐标轴分离吗？</summary><div class="hf-axis-body"><p>检查下方混合差分。若 logit 能写成 f(t) + g(x)，这个差分必须为 0。</p><code class="hf-axis-formula" data-axis-formula></code><p>Δ = L(t₁,x₁) − L(t₁,x₀) − L(t₀,x₁) + L(t₀,x₀)</p><div class="hf-axis-matrices"><figure><figcaption>内容随另一坐标变化</figcaption><div data-axis-matrix></div><p>混合差分 <b data-axis-difference></b></p></figure><figure><figcaption>固定内容的对照</figcaption><div data-axis-control></div><p>混合差分 <b data-axis-control-difference></b></p></figure></div><p data-axis-note></p><small class="hf-scope" data-axis-scope></small></div></details>
+  </section>
+  <p class="hf-live" role="status" aria-live="polite" aria-atomic="true" data-announcement></p>
+</h3-execution-flow>
+
+<script>
+  import { mechanismSteps, layoutSnapshot, attentionCases, executeAttentionCase, axisCouplingCounterexample } from '../lib/h3-execution-contract.js';
+
+  const format = (value, digits = 4) => value == null ? '无共同分母' : Number.isFinite(Number(value)) ? Number(Number(value).toFixed(digits)).toString() : String(value);
+  const vector = values => `(${values.map(value => format(value, 3)).join(', ')})`;
+  const percent = value => `${format(Number(value) * 100, 1)}%`;
+  const labelFor = token => token.id.startsWith('A:L:') ? 'L' : token.id.startsWith('A:R:') ? 'R' : token.id.startsWith('V:') ? 'V' : 'C';
+  const tokenClass = token => `hf-${labelFor(token).toLowerCase()}`;
+  const text = (root, selector, value) => { const node = root.querySelector(selector); if (node) node.textContent = value == null ? '' : String(value); };
+  const composition = tile => tile.composition.map(item => `${item.label} × ${item.count}`).join(' · ');
+  const sourceLabel = modality => ({ context: '条件', audio: '音频', video: '视频' }[modality] || modality);
+
+  class H3ExecutionFlow extends HTMLElement {
+    events?: AbortController;
+    stageIndex = 0;
+    snapshot: any;
+
+    connectedCallback() {
+      this.events?.abort();
+      this.events = new AbortController();
+      const signal = this.events.signal;
+      this.addEventListener('click', event => {
+        const target = (event.target as HTMLElement).closest('button');
+        if (!target || !this.contains(target)) return;
+        if (target.dataset.view) this.selectView(target.dataset.view);
+        if (target.dataset.step) this.selectStage(mechanismSteps.findIndex(step => step.id === target.dataset.step));
+        if (target.dataset.action === 'previous-step') this.selectStage(Math.max(0, this.stageIndex - 1));
+        if (target.dataset.action === 'next-step') this.selectStage(Math.min(mechanismSteps.length - 1, this.stageIndex + 1));
+        if (target.dataset.preset) this.selectPreset(target.dataset.preset);
+      }, { signal });
+      this.querySelector('form').addEventListener('submit', event => event.preventDefault(), { signal });
+      this.querySelector('form').addEventListener('change', () => this.updateLayout(), { signal });
+      this.querySelector('[name="tileOrigin"]').addEventListener('change', () => this.renderBoundary(), { signal });
+      this.querySelector('[name="selectedTileOrigin"]').addEventListener('change', () => this.renderSelectedTile(), { signal });
+      this.querySelector('[name="attentionCase"]').addEventListener('change', () => this.updateAttention(), { signal });
+      this.selectStage(0, false);
+      this.updateLayout(false);
+      this.updateAttention(false);
+      this.renderAxisCounterexample();
+    }
+
+    disconnectedCallback() { this.events?.abort(); }
+
+    announce(value) { text(this, '[data-announcement]', value); }
+
+    selectView(view) {
+      this.querySelectorAll('[data-panel]').forEach((panel: HTMLElement) => { panel.hidden = panel.dataset.panel !== view; });
+      this.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.view === view)));
+      const names = { flow: '执行流程', layout: '物理布局与 RoPE 坐标', softmax: '联合 softmax 读出' };
+      this.announce(`正在查看${names[view]}。`);
+    }
+
+    selectStage(index, announce = true) {
+      if (index < 0 || index >= mechanismSteps.length) return;
+      this.stageIndex = index;
+      const step = mechanismSteps[index];
+      this.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.step === step.id)));
+      for (const field of ['title', 'input', 'operation', 'output', 'invariant', 'clock']) text(this, `[data-stage-${field}]`, step[field]);
+      text(this, '[data-stage-evidence]', step.evidence === 'pinned-source-with-proposed-insertion' ? '源码结构 · diffusers 7e46c94；候选路由另作研究插入。' : '源码结构 · diffusers 7e46c94；没有执行完整 H3。');
+      text(this, '[data-stage-index]', `阶段 ${String(index + 1).padStart(2, '0')} / ${mechanismSteps.length}`);
+      const source = this.querySelector('[data-stage-source]') as HTMLAnchorElement;
+      source.href = step.source;
+      source.textContent = step.sourceLabel;
+      (this.querySelector('[data-action="previous-step"]') as HTMLButtonElement).disabled = index === 0;
+      (this.querySelector('[data-action="next-step"]') as HTMLButtonElement).disabled = index === mechanismSteps.length - 1;
+      if (announce) this.announce(`${step.title}。读入：${step.input}。交出：${step.output}`);
+    }
+
+    value(name) { return (this.querySelector(`[name="${name}"]`) as HTMLSelectElement).value; }
+    setValue(name, value) { (this.querySelector(`[name="${name}"]`) as HTMLSelectElement).value = value; }
+
+    selectPreset(preset) {
+      this.setValue('positionPolicy', preset === 'reset' ? 'reset_modal' : 'carry');
+      this.setValue('layout', preset === 'video' ? 'cube' : 'raster');
+      if (preset === 'audio') this.setValue('audioPerChannel', '100');
+      this.updateLayout(false, preset === 'video' ? 'V:1:0:4' : 'A:R:0');
+      this.announce(preset === 'video' ? '选中 V:1:0:4，按视频 4³ 块重排并携带原坐标。' : preset === 'audio' ? '选中右声道首 token，查看 U 等于 100 的声道边界。' : '选中右声道首 token，将媒体时间单独归零，与条件 C:0 比较相位。');
+    }
+
+    updateLayout(announce = true, forcedId?: string) {
+      const audioPerChannel = Number(this.value('audioPerChannel'));
+      let selectedId = forcedId || this.value('selectedId') || 'V:1:0:4';
+      if (selectedId.startsWith('A:') && Number(selectedId.split(':')[2]) >= audioPerChannel) selectedId = `${selectedId.slice(0, 4)}${audioPerChannel - 1}`;
+      const snapshot = layoutSnapshot({ layout: this.value('layout'), positionPolicy: this.value('positionPolicy'), audioPerChannel, selectedId });
+      this.snapshot = snapshot;
+      const select = this.querySelector('[name="selectedId"]') as HTMLSelectElement;
+      if (select.dataset.audioSize !== String(audioPerChannel)) {
+        const groups = new Map();
+        for (const token of [...snapshot.tokens].sort((a, b) => a.originalIndex - b.originalIndex)) {
+          const groupName = labelFor(token) === 'L' ? '音频左声道' : labelFor(token) === 'R' ? '音频右声道' : labelFor(token) === 'V' ? '目标视频' : '条件序列';
+          if (!groups.has(groupName)) { const group = document.createElement('optgroup'); group.label = groupName; groups.set(groupName, group); }
+          const option = document.createElement('option');
+          option.value = token.id;
+          option.textContent = `${token.id} · 原行 ${token.originalIndex}`;
+          groups.get(groupName).append(option);
+        }
+        select.replaceChildren(...groups.values());
+        select.dataset.audioSize = String(audioPerChannel);
+      }
+      select.value = selectedId;
+      const selected = snapshot.selected;
+      const check = snapshot.positionCheck;
+      text(this, '[data-token-id]', selected.id);
+      text(this, '[data-token-role]', `${sourceLabel(selected.modality)} · ${selected.role === 'prompt_context' ? '提示条件' : '采样目标'} · tag ${selected.modalityTag}${selected.channel ? ` · ${selected.channel}` : ''}`);
+      text(this, '[data-original-index]', selected.originalIndex);
+      text(this, '[data-new-index]', selected.newIndex);
+      text(this, '[data-layout-name]', { raster: 'Raster 原顺序', cube: 'Cube 块内相邻', interleave: 'L/R 时间交错' }[this.value('layout')]);
+      text(this, '[data-original-position]', vector(selected.originalPosition));
+      text(this, '[data-used-position]', vector(selected.usedPosition));
+      text(this, '[data-reference-id]', check.referenceId);
+      text(this, '[data-original-delta]', vector(check.originalDelta));
+      text(this, '[data-used-delta]', vector(check.usedDelta));
+      text(this, '[data-phase-error]', format(check.unitFrequencyPhaseError, 6));
+      text(this, '[data-coordinate-count]', `${check.unchangedCount} 行坐标不变 / ${snapshot.tokens.length} 行`);
+      text(this, '[data-position-verdict]', check.equivalent ? '全部 token 对的原相对旋转保持' : '全局位置等价条件已被破坏');
+      text(this, '[data-selected-phase-verdict]', check.relativeCoordinateError === 0 ? '当前参照边：坐标差保持。' : '当前参照边：坐标差改变。');
+      text(this, '[data-position-note]', check.note);
+      (this.querySelector('[data-position-state]') as HTMLElement).dataset.positionState = check.equivalent ? 'same' : 'changed';
+      this.querySelectorAll('[data-phase-axis]').forEach((svg: SVGElement) => {
+        const axis = Number(svg.dataset.phaseAxis);
+        for (const [kind, angles] of [['original', check.originalDelta], ['used', check.usedDelta]] as const) {
+          const ray = svg.querySelector(`.hf-phase-${kind}`);
+          ray.setAttribute('x2', String(50 + 32 * Math.cos(angles[axis])));
+          ray.setAttribute('y2', String(48 - 32 * Math.sin(angles[axis])));
+        }
+      });
+      this.renderSelectedTile();
+      text(this, '[data-layout-scope]', snapshot.scope);
+      this.renderBoundary();
+      if (announce) this.announce(`${selected.id}：原地址 ${selected.originalIndex}，新地址 ${selected.newIndex}。${check.equivalent ? '全部原相对旋转保持。' : '全局位置等价条件被破坏。'}${check.relativeCoordinateError === 0 ? '当前参照边的坐标差保持。' : '当前参照边的坐标差改变。'}`);
+    }
+
+    renderTile(container, tile) {
+      const cells = tile.rows.map(token => {
+        const cell = document.createElement('span');
+        cell.className = `${tokenClass(token)}${token.id === this.snapshot.selected.id ? ' hf-token-selected' : ''}`;
+        cell.textContent = labelFor(token);
+        cell.title = `${token.id} · 原行 ${token.originalIndex} → 新行 ${token.newIndex}`;
+        return cell;
+      });
+      for (let index = cells.length; index < 64; index++) { const blank = document.createElement('span'); blank.className = 'hf-padding'; blank.title = '本图补齐空格，未指定内核 padding 实现'; cells.push(blank); }
+      container.replaceChildren(...cells);
+    }
+
+    renderSelectedTile() {
+      if (!this.snapshot) return;
+      const hasVideoTile = Boolean(this.snapshot.selectedVideoTile);
+      (this.querySelector('.hf-selected-tile-origin') as HTMLElement).hidden = !hasVideoTile;
+      const useVideoTile = hasVideoTile && this.value('selectedTileOrigin') === 'video';
+      const tile = useVideoTile ? this.snapshot.selectedVideoTile : this.snapshot.selectedTile;
+      this.renderTile(this.querySelector('[data-selected-tile]'), tile);
+      text(this, '[data-selected-tile-range]', useVideoTile ? `视频段 ${tile.start}–${tile.end - 1} · 联合地址 ${tile.rows[0].newIndex}–${tile.rows[tile.rows.length - 1].newIndex}` : `联合地址 ${tile.start}–${tile.end - 1} · ${tile.count} 个有效 token`);
+      text(this, '[data-selected-tile-composition]', composition(tile));
+      const videoRows = tile.rows.filter(row => row.modality === 'video');
+      text(this, '[data-selected-tile-geometry]', videoRows.length ? `视频坐标覆盖：${['t', 'h', 'w'].map(axis => { const values = videoRows.map(row => row.indices[axis]); return `${axis} = ${Math.min(...values)}–${Math.max(...values)}`; }).join('，')}` : '按原 token 身份回查本块成员；行地址不表示媒体时间。');
+    }
+
+    renderBoundary() {
+      if (!this.snapshot) return;
+      const origin = this.value('tileOrigin');
+      const tiles = this.snapshot.audioTiles[origin];
+      const lastLeft = `A:L:${this.snapshot.params.audioPerChannel - 1}`;
+      const boundaryTiles = tiles.filter(tile => tile.rows.some(token => token.id === 'A:R:0' || token.id === lastLeft));
+      const host = this.querySelector('[data-audio-boundary]');
+      const figures = boundaryTiles.map(tile => {
+        const figure = document.createElement('figure');
+        const caption = document.createElement('figcaption');
+        const originLabel = { 'audio-local': '音频段内地址', 'joint-sequence': '联合序列地址', 'channel-local': `${tile.channel || ''} 声道内地址` }[tile.origin] || tile.origin;
+        caption.textContent = `${originLabel} · ${tile.start}–${tile.end - 1}`;
+        const grid = document.createElement('div'); grid.className = 'hf-token-grid'; grid.setAttribute('aria-hidden', 'true');
+        this.renderTile(grid, tile);
+        const note = document.createElement('p'); note.textContent = composition(tile);
+        figure.append(caption, grid, note);
+        return figure;
+      });
+      host.replaceChildren(...figures);
+      const mixed = boundaryTiles.some(tile => tile.rows.some(token => token.id.startsWith('A:L:')) && tile.rows.some(token => token.id.startsWith('A:R:')));
+      const origins = { local: '音频段内对齐', global: '全序列对齐', channelPure: '声道内分别对齐' };
+      text(this, '[data-audio-boundary-note]', `${origins[origin]}：${mixed ? '此处有同块 L/R。声道连续存放不等于每个 64 行块只含一个声道。' : '接缝两侧分在不同块中。改变对齐起点或物理排列后，要重新检查块成员。'}${this.value('layout') === 'interleave' ? '当前 L/R 已按时间交错。' : ''}`);
+    }
+
+    updateAttention(announce = true) {
+      const result = executeAttentionCase({ case: this.value('attentionCase') });
+      text(this, '[data-attention-size]', `${result.rows.length} 个 Key · 合成数值`);
+      text(this, '[data-attention-description]', result.scoreSummary ? `本例改用 7 个 Key，包含两个各有 2 个 token 的视频块。${result.description}` : result.description);
+      for (const mode of ['dense', 'current']) {
+        const data = result[mode];
+        text(this, `[data-${mode}-denominator]`, format(data.denominator));
+        text(this, `[data-${mode}-audio]`, percent(data.audioShare));
+        text(this, `[data-${mode}-output]`, Array.isArray(data.output) ? vector(data.output) : format(data.output));
+        const bar = this.querySelector(`[data-share-bar="${mode}"]`);
+        const bands = ['context', 'audio', 'video'].map(modality => {
+          const segment = document.createElement('span');
+          const share = data.shares[modality];
+          segment.className = { context: 'hf-c', audio: 'hf-l', video: 'hf-v' }[modality];
+          segment.style.width = `${share / data.probabilityTotal * 100}%`;
+          segment.title = `${sourceLabel(modality)}：${percent(share)}`;
+          segment.textContent = share >= .1 ? percent(share) : '';
+          segment.setAttribute('aria-label', segment.title);
+          return segment;
+        });
+        bar.replaceChildren(...bands);
+        bar.setAttribute('aria-label', `${mode === 'dense' ? '稠密' : '当前'}来源权重总和 ${format(data.probabilityTotal)}。${Object.entries(data.shares).map(([name, share]) => `${sourceLabel(name)} ${percent(share)}`).join('，')}`);
+      }
+      const invalid = Math.abs(result.current.probabilityTotal - 1) > 1e-10;
+      text(this, '[data-share-caption]', invalid ? `当前权重和为 ${format(result.current.probabilityTotal)}。色带只把各组并排放入同宽容器，组内数值仍是实际权重；它不是一次联合 softmax。` : '色带宽度表示一次联合 softmax 中各来源的总概率。');
+      const rows = result.rows.map(row => {
+        const tr = document.createElement('tr');
+        if (!row.kept) tr.className = 'hf-pruned';
+        for (const value of [row.id, format(row.logit), Array.isArray(row.value) ? vector(row.value) : format(row.value), percent(row.denseProb), row.kept ? percent(row.currentProb) : '移除']) { const cell = document.createElement('td'); cell.textContent = value; tr.append(cell); }
+        return tr;
+      });
+      this.querySelector('[data-attention-rows]').replaceChildren(...rows);
+      const description = invalid ? '各组分别归一化后直接相加，丢掉了原来的来源质量。此处是错误对照。' : result.case === 'dense' ? '全部 Key 使用同一个分母。只删视频 Key 的对照沿用这一组 logits 与 Value。' : `音频边的原 logit 未改变，音频份额从 ${percent(result.dense.audioShare)} 变为 ${percent(result.current.audioShare)}。变化来自分母和视频贡献。`;
+      text(this, '[data-attention-result]', description);
+      text(this, '[data-attention-scope]', result.scope);
+      const proxy = this.querySelector('[data-proxy-comparison]') as HTMLElement;
+      proxy.hidden = !result.scoreSummary;
+      if (result.scoreSummary) {
+        const candidates = result.scoreSummary.candidateBlocks.map(block => {
+          const card = document.createElement('div');
+          const heading = document.createElement('b'); heading.textContent = block.id;
+          const lines = document.createElement('p'); lines.textContent = `摘要质量 ${format(block.proxyMass)} / 原 token 质量 ${format(block.trueMass)}`;
+          const choice = document.createElement('span'); choice.textContent = `${block.selectedByProxy ? '摘要选中' : '摘要跳过'} · ${block.selectedByExact ? '精确评分选中' : '精确评分跳过'}`;
+          card.append(heading, lines, choice); return card;
+        });
+        this.querySelector('[data-proxy-blocks]').replaceChildren(...candidates);
+        text(this, '[data-proxy-note]', result.scoreSummary.explanation);
+      }
+      if (announce) this.announce(`${result.title}。${description}`);
+    }
+
+    renderAxisCounterexample() {
+      const example = axisCouplingCounterexample();
+      text(this, '[data-axis-formula]', example.formula);
+      text(this, '[data-axis-difference]', format(example.mixedDifference));
+      text(this, '[data-axis-control-difference]', format(example.separableControl.mixedDifference));
+      text(this, '[data-axis-note]', example.note);
+      text(this, '[data-axis-scope]', example.scope);
+      for (const [selector, matrix] of [['[data-axis-matrix]', example.matrix], ['[data-axis-control]', example.separableControl.matrix]] as const) {
+        const table = document.createElement('table');
+        const head = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        for (const label of ['t \\ x', '0', 'π/3']) { const th = document.createElement('th'); th.scope = 'col'; th.textContent = label; headRow.append(th); }
+        head.append(headRow);
+        const body = document.createElement('tbody');
+        matrix.forEach((row, index) => {
+          const tr = document.createElement('tr'); const th = document.createElement('th'); th.scope = 'row'; th.textContent = index === 0 ? '0' : 'π/3'; tr.append(th);
+          row.forEach(value => { const td = document.createElement('td'); td.textContent = format(value); tr.append(td); });
+          body.append(tr);
+        });
+        table.append(head, body); this.querySelector(selector).replaceChildren(table);
+      }
+    }
+  }
+
+  if (!customElements.get('h3-execution-flow')) customElements.define('h3-execution-flow', H3ExecutionFlow);
+</script>
+
+<style is:global>
+  h3-execution-flow { display:block; margin:1.3rem 0 1.8rem; padding:1rem; min-width:0; border:1.5px solid var(--edge); border-radius:var(--radius-sketch-lg); background:var(--paper-sheet); box-shadow:var(--shadow-sheet); font: .88rem/1.65 var(--font-ui); color:var(--ink); }
+  h3-execution-flow *, h3-execution-flow *::before, h3-execution-flow *::after { box-sizing:border-box; }
+  h3-execution-flow [hidden] { display:none !important; }
+  h3-execution-flow :is(h3,h4,p,figure,dl,dd) { margin:0; }
+  h3-execution-flow h3 { font:700 1.09rem/1.5 var(--font-book); }
+  h3-execution-flow h4 { font-size:1rem; line-height:1.5; }
+  h3-execution-flow :is(button,select) { font:inherit; min-height:42px; border:1px solid var(--rule); border-radius:6px; background:var(--paper-sheet); padding:.42rem .55rem; color:var(--ink); box-shadow:none; }
+  h3-execution-flow button { cursor:pointer; text-align:left; }
+  h3-execution-flow button:hover:not(:disabled) { border-color:var(--pen-blue); background:var(--highlight-blue); }
+  h3-execution-flow button:disabled { opacity:.4; }
+  h3-execution-flow :is(button,select,summary):focus-visible { outline:2px solid var(--pen-blue); outline-offset:3px; }
+  h3-execution-flow select { display:block; width:100%; max-width:100%; min-width:0; text-overflow:ellipsis; }
+  h3-execution-flow label { display:block; min-width:0; }
+  h3-execution-flow label > span { display:block; margin-bottom:.25rem; font-size:.8rem; color:var(--ink-2); }
+  h3-execution-flow code { font-size:.84rem; overflow-wrap:anywhere; }
+  h3-execution-flow .hf-header { display:flex; justify-content:space-between; align-items:start; gap:.65rem; margin-bottom:1rem; }
+  h3-execution-flow .hf-kicker { display:block; font-size:.72rem; color:var(--ink-2); letter-spacing:.03em; }
+  h3-execution-flow .hf-evidence { flex-shrink:0; padding:.12rem .4rem; border:1px dashed var(--ink-3); border-radius:4px; font-size:.7rem; color:var(--ink-2); }
+  h3-execution-flow .hf-views { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; padding-bottom:1rem; }
+  h3-execution-flow .hf-views button { display:flex; align-items:center; gap:.5rem; min-width:0; line-height:1.4; padding:.6rem; }
+  h3-execution-flow .hf-views b { font:600 .9rem var(--font-mono); color:var(--ink-3); }
+  h3-execution-flow .hf-views [aria-pressed="true"] { background:var(--highlight-blue); border-color:var(--pen-blue); color:var(--pen-blue); }
+  h3-execution-flow .hf-views [aria-pressed="true"] b { color:var(--pen-blue); }
+  h3-execution-flow .hf-flow-explorer { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:1rem; align-items:start; }
+  h3-execution-flow .hf-flow-map { min-width:0; }
+  h3-execution-flow .hf-origins { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+  h3-execution-flow .hf-origin { padding:.6rem; border:1px solid var(--rule); border-radius:6px; font-size:.76rem; }
+  h3-execution-flow .hf-origin b, h3-execution-flow .hf-origin span, h3-execution-flow .hf-origin small { display:block; }
+  h3-execution-flow .hf-origin b { margin-bottom:.25rem; font-size:.79rem; }
+  h3-execution-flow .hf-origin small { font-size:.7rem; margin-top:.3rem; }
+  h3-execution-flow .hf-condition { border-top:3px solid var(--pen-blue); }
+  h3-execution-flow .hf-target { border-top:3px solid var(--pen-green); }
+  h3-execution-flow .hf-flow-join { line-height:1.1; color:var(--ink-3); text-align:center; font-size:1.2rem; }
+  h3-execution-flow .hf-step-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
+  h3-execution-flow .hf-step-grid button { display:flex; gap:.45rem; align-items:baseline; line-height:1.45; font-size:.76rem; padding:.42rem; overflow-wrap:anywhere; }
+  h3-execution-flow .hf-step-grid button > span { flex-shrink:0; font: .69rem var(--font-mono); color:var(--ink-3); }
+  h3-execution-flow .hf-step-grid [aria-pressed="true"] { border-color:var(--pen-blue); background:var(--highlight-blue); box-shadow:inset 3px 0 0 var(--pen-blue); }
+  h3-execution-flow .hf-request { grid-template-columns:1fr; }
+  h3-execution-flow .hf-sample-loop { position:relative; margin-top:1rem; border:1px dashed var(--ink-3); border-radius:8px; padding:.95rem .5rem .45rem; }
+  h3-execution-flow .hf-loop-label { position:absolute; top:-.65em; left:.5rem; max-width:calc(100% - 1rem); padding:0 .25rem; background:var(--paper-sheet); color:var(--ink-2); font-size:.7rem; line-height:1.3; }
+  h3-execution-flow .hf-layer-loop { position:relative; margin:.95rem 0 .55rem; padding:.8rem .4rem .4rem; border:1px solid var(--pen-blue); border-radius:6px; }
+  h3-execution-flow .hf-layer-loop .hf-loop-label { color:var(--pen-blue); }
+  h3-execution-flow .hf-writeback { grid-template-columns:1fr; }
+  h3-execution-flow .hf-loop-return { margin-top:.35rem; font-size:.7rem; color:var(--ink-2); }
+  h3-execution-flow .hf-loop-return > span { color:var(--pen-green); font-size:1rem; }
+  h3-execution-flow .hf-map-note { margin-top:.65rem; color:var(--ink-2); font-size:.75rem; }
+  h3-execution-flow .hf-stage-card { padding:.8rem; border:1px solid var(--rule); border-radius:var(--radius-sketch-lg); background:var(--paper-2); min-width:0; }
+  h3-execution-flow .hf-stage-top { display:flex; align-items:center; justify-content:space-between; gap:.3rem; margin-bottom:.55rem; }
+  h3-execution-flow .hf-stage-nav { display:flex; gap:.3rem; }
+  h3-execution-flow .hf-stage-nav button { width:2.25rem; min-height:34px; padding:.15rem; text-align:center; }
+  h3-execution-flow .hf-stage-data { margin:.75rem 0; }
+  h3-execution-flow .hf-stage-data > div { padding:.6rem 0; border-top:1px solid var(--rule); }
+  h3-execution-flow .hf-stage-data dt { font-size:.72rem; color:var(--ink-2); margin-bottom:.2rem; }
+  h3-execution-flow .hf-stage-data dd { font-size:.83rem; overflow-wrap:anywhere; }
+  h3-execution-flow .hf-operator dd { color:var(--pen-blue); }
+  h3-execution-flow .hf-clock { border-left:2px solid var(--pen-amber); padding-left:.55rem; margin-bottom:.85rem; }
+  h3-execution-flow .hf-clock > span { font-size:.72rem; color:var(--ink-2); }
+  h3-execution-flow .hf-clock p { font-size:.8rem; }
+  h3-execution-flow .hf-source { display:block; font-size:.76rem; overflow-wrap:anywhere; }
+  h3-execution-flow .hf-scope { display:block; margin-top:.7rem; font-size:.72rem; color:var(--ink-2); overflow-wrap:anywhere; }
+  h3-execution-flow .hf-layout-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem .8rem; }
+  h3-execution-flow .hf-wide { grid-column:1 / -1; }
+  h3-execution-flow .hf-presets { display:flex; flex-wrap:wrap; gap:.35rem; margin:.7rem 0; }
+  h3-execution-flow .hf-presets button { min-height:35px; font-size:.75rem; padding:.3rem .5rem; color:var(--pen-blue); }
+  h3-execution-flow .hf-address-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(5rem,1fr) 1.2rem minmax(5rem,1fr); align-items:center; gap:.45rem; background:var(--paper-2); border:1px solid var(--rule); border-radius:8px; padding:.75rem; }
+  h3-execution-flow .hf-identity strong { display:block; font:700 1rem var(--font-mono); margin:.25rem 0; overflow-wrap:anywhere; }
+  h3-execution-flow .hf-identity > span:last-child { display:block; font-size:.71rem; overflow-wrap:anywhere; }
+  h3-execution-flow .hf-address { text-align:center; }
+  h3-execution-flow .hf-address > span, h3-execution-flow .hf-address small { display:block; font-size:.72rem; }
+  h3-execution-flow .hf-address b { font:700 1.55rem/1.8 var(--font-mono); }
+  h3-execution-flow .hf-address-arrow { color:var(--pen-blue); font-size:1.2rem; }
+  h3-execution-flow .hf-position-readout { grid-column:1 / -1; display:grid; grid-template-columns:9rem minmax(0,1fr); gap:.3rem; padding-top:.65rem; margin-top:.3rem; border-top:1px solid var(--rule); font-size:.78rem; align-items:baseline; }
+  h3-execution-flow .hf-position-readout code { width:fit-content; max-width:100%; }
+  h3-execution-flow .hf-position-check { margin:1rem 0; border-left:3px solid var(--pen-green); padding:.2rem 0 .2rem .7rem; }
+  h3-execution-flow .hf-position-check[data-position-state="changed"] { border-color:var(--pen-red); }
+  h3-execution-flow .hf-result-heading { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.25rem .7rem; }
+  h3-execution-flow .hf-result-heading strong { color:var(--pen-green); }
+  h3-execution-flow [data-position-state="changed"] .hf-result-heading strong { color:var(--pen-red); }
+  h3-execution-flow .hf-result-heading span { font-size:.73rem; color:var(--ink-2); }
+  h3-execution-flow [data-position-note] { margin-top:.3rem; font-size:.8rem; }
+  h3-execution-flow .hf-phase-readout { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:.7rem; margin-top:.65rem; }
+  h3-execution-flow .hf-phase-readout dl > div { display:grid; grid-template-columns:5rem minmax(0,1fr); gap:.4rem; margin:.25rem 0; font-size:.75rem; }
+  h3-execution-flow .hf-phase-readout code { font-size:.75rem; }
+  h3-execution-flow .hf-phase-result { margin-top:.4rem; font-size:.75rem; }
+  h3-execution-flow .hf-phase-circles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); max-width:20rem; }
+  h3-execution-flow .hf-phase-circles svg { display:block; width:100%; height:auto; overflow:visible; }
+  h3-execution-flow .hf-phase-circles circle { fill:none; stroke:var(--rule); stroke-width:1; }
+  h3-execution-flow .hf-phase-grid { stroke:var(--rule-soft); fill:none; }
+  h3-execution-flow .hf-phase-original { stroke:var(--pen-blue); stroke-width:4; stroke-linecap:round; }
+  h3-execution-flow .hf-phase-used { stroke:var(--pen-red); stroke-width:2; stroke-dasharray:4 3; }
+  h3-execution-flow .hf-phase-circles text { fill:var(--ink-2); font:14px var(--font-mono); }
+  h3-execution-flow .hf-phase-figure figcaption { font-size:.68rem; color:var(--ink-2); text-align:center; }
+  h3-execution-flow .hf-key-original, h3-execution-flow .hf-key-used { display:inline-block; width:.8rem; border-top:2px solid var(--pen-blue); vertical-align:middle; margin:0 .2rem; }
+  h3-execution-flow .hf-key-used { border-color:var(--pen-red); border-top-style:dashed; }
+  h3-execution-flow .hf-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:.7rem; }
+  h3-execution-flow .hf-tile-card { border:1px solid var(--rule); border-radius:7px; padding:.65rem; min-width:0; }
+  h3-execution-flow .hf-tile-card figcaption { font-size:.75rem; }
+  h3-execution-flow .hf-tile-card figcaption strong, h3-execution-flow .hf-tile-card figcaption > span { display:block; }
+  h3-execution-flow .hf-tile-card figcaption > span { margin:.15rem 0; color:var(--ink-2); }
+  h3-execution-flow .hf-token-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:2px; margin:.45rem 0; }
+  h3-execution-flow .hf-token-grid > span { display:flex; justify-content:center; align-items:center; min-width:0; height:1.4rem; border-radius:2px; font:500 .64rem var(--font-mono); }
+  h3-execution-flow .hf-c { background:var(--pen-blue); color:var(--paper-sheet); }
+  h3-execution-flow .hf-l { background:var(--pen-red); color:var(--paper-sheet); }
+  h3-execution-flow .hf-r { background:var(--pen-amber); color:var(--paper-sheet); }
+  h3-execution-flow .hf-v { background:var(--pen-green); color:var(--paper-sheet); }
+  h3-execution-flow .hf-token-grid > .hf-token-selected { box-shadow:inset 0 0 0 1.5px var(--paper-sheet); outline:2px solid var(--ink); outline-offset:-1px; font-weight:800; }
+  h3-execution-flow .hf-token-grid > .hf-padding { border:1px dashed var(--rule); background:transparent; }
+  h3-execution-flow .hf-tile-card p { font-size:.73rem; color:var(--ink-2); }
+  h3-execution-flow .hf-audio-boundary label > span { color:var(--ink); font-weight:600; }
+  h3-execution-flow .hf-audio-boundary select { min-height:35px; font-size:.76rem; }
+  h3-execution-flow .hf-selected-tile-origin { margin-top:.4rem; }
+  h3-execution-flow .hf-selected-tile-origin > span { font-size:.72rem; }
+  h3-execution-flow .hf-selected-tile-origin select { min-height:35px; font-size:.76rem; }
+  h3-execution-flow [data-selected-tile-geometry] { margin-top:.3rem; }
+  h3-execution-flow [data-audio-boundary] > figure { margin-top:.6rem; }
+  h3-execution-flow .hf-tile-conclusion { margin-top:.6rem; padding-top:.5rem; border-top:1px solid var(--rule); }
+  h3-execution-flow .hf-token-legend, h3-execution-flow .hf-shares-legend { display:flex; flex-wrap:wrap; gap:.4rem .85rem; margin-top:.65rem; font-size:.7rem; }
+  h3-execution-flow .hf-token-legend > span, h3-execution-flow .hf-shares-legend > span { display:flex; align-items:center; gap:.3rem; }
+  h3-execution-flow .hf-token-legend i, h3-execution-flow .hf-shares-legend i { display:inline-block; width:.7rem; height:.7rem; border-radius:2px; }
+  h3-execution-flow .hf-selected-key { outline:2px solid var(--ink); outline-offset:1px; background:var(--paper-2); }
+  h3-execution-flow .hf-softmax-intro { display:flex; align-items:start; justify-content:space-between; gap:.6rem; }
+  h3-execution-flow .hf-softmax-intro p { margin-top:.3rem; font-size:.81rem; }
+  h3-execution-flow .hf-case-label { margin:.8rem 0 .5rem; }
+  h3-execution-flow .hf-case-description { color:var(--ink-2); font-size:.81rem; }
+  h3-execution-flow .hf-share-figure { margin:.65rem 0; padding:.75rem; background:var(--paper-2); border-radius:7px; }
+  h3-execution-flow .hf-share-row { display:grid; grid-template-columns:2.5rem minmax(0,1fr); gap:.5rem; align-items:center; margin:.35rem 0; font-size:.78rem; }
+  h3-execution-flow .hf-share-bar { display:flex; height:1.8rem; border-radius:4px; overflow:hidden; }
+  h3-execution-flow .hf-share-bar > span { min-width:0; display:flex; align-items:center; justify-content:center; white-space:nowrap; font:600 .72rem var(--font-mono); border-right:1px solid var(--paper-sheet); }
+  h3-execution-flow .hf-share-bar > span:last-child { border-right:0; }
+  h3-execution-flow .hf-share-figure figcaption { margin-top:.4rem; font-size:.72rem; color:var(--ink-2); }
+  h3-execution-flow .hf-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; margin:.9rem 0; }
+  h3-execution-flow .hf-metrics > div { min-width:0; padding:.55rem; border:1px solid var(--rule); border-radius:6px; }
+  h3-execution-flow .hf-metrics > div > span { font-size:.73rem; color:var(--ink-2); }
+  h3-execution-flow .hf-metrics p { font: .85rem/1.6 var(--font-mono); margin-top:.2rem; overflow-wrap:anywhere; }
+  h3-execution-flow .hf-metrics b { color:var(--pen-blue); }
+  h3-execution-flow .hf-metrics i { font-style:normal; color:var(--ink-3); }
+  h3-execution-flow .hf-table-wrap { width:100%; overflow:auto; }
+  h3-execution-flow table { border-collapse:collapse; width:100%; font-size:.75rem; margin:0; }
+  h3-execution-flow caption { text-align:left; color:var(--ink-2); font-size:.72rem; padding-bottom:.3rem; }
+  h3-execution-flow :is(th,td) { border-bottom:1px solid var(--rule); text-align:right; padding:.43rem .35rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  h3-execution-flow th { font-size:.72rem; color:var(--ink-2); }
+  h3-execution-flow .hf-attention-table :is(th,td):first-child { text-align:left; }
+  h3-execution-flow .hf-pruned td { color:var(--ink-3); background:color-mix(in srgb,var(--paper-2) 55%,transparent); }
+  h3-execution-flow .hf-pruned td:last-child { color:var(--pen-red); }
+  h3-execution-flow .hf-reading-result { margin-top:.8rem; padding:.6rem .7rem; border-left:3px solid var(--pen-blue); background:var(--highlight-blue); font-size:.82rem; }
+  h3-execution-flow .hf-proxy-comparison { margin-top:.9rem; }
+  h3-execution-flow .hf-proxy-blocks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin:.45rem 0; }
+  h3-execution-flow .hf-proxy-blocks > div { border:1px dashed var(--ink-3); border-radius:6px; padding:.55rem; }
+  h3-execution-flow .hf-proxy-blocks p, h3-execution-flow .hf-proxy-comparison > p { font-size:.76rem; }
+  h3-execution-flow .hf-proxy-blocks span { display:block; color:var(--pen-blue); font-size:.72rem; margin-top:.3rem; }
+  h3-execution-flow .hf-axis-details { border-top:1px dashed var(--ink-3); padding-top:.85rem; margin-top:1rem; }
+  h3-execution-flow .hf-axis-details summary { cursor:pointer; font-weight:600; font-size:.85rem; padding:.3rem 0; }
+  h3-execution-flow .hf-axis-body { padding-top:.6rem; font-size:.8rem; }
+  h3-execution-flow .hf-axis-formula { display:block; width:fit-content; max-width:100%; margin:.6rem 0; padding:.35rem .5rem; font-size:.76rem; white-space:normal; }
+  h3-execution-flow .hf-axis-matrices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; margin:.7rem 0; }
+  h3-execution-flow .hf-axis-matrices figcaption { color:var(--ink-2); font-size:.75rem; }
+  h3-execution-flow .hf-axis-matrices th:first-child { text-align:left; }
+  h3-execution-flow .hf-axis-matrices p { margin-top:.35rem; }
+  h3-execution-flow .hf-axis-matrices b { color:var(--pen-red); font-family:var(--font-mono); }
+  h3-execution-flow .hf-live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  @media (max-width:760px) {
+    h3-execution-flow .hf-flow-explorer { grid-template-columns:1fr; }
+    h3-execution-flow .hf-flow-map { max-width:none; }
+    h3-execution-flow .hf-step-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    h3-execution-flow .hf-request, h3-execution-flow .hf-writeback { grid-template-columns:1fr; }
+    h3-execution-flow .hf-stage-card { padding:.75rem; }
+    h3-execution-flow .hf-stage-data { display:grid; grid-template-columns:1fr 1fr; gap:0 .7rem; }
+    h3-execution-flow .hf-phase-readout { grid-template-columns:1.1fr 1fr; }
+  }
+  @media (max-width:500px) {
+    h3-execution-flow { padding:.7rem; font-size:.82rem; }
+    h3-execution-flow .hf-header, h3-execution-flow .hf-softmax-intro { flex-direction:column; gap:.4rem; }
+    h3-execution-flow .hf-views { gap:.25rem; }
+    h3-execution-flow .hf-views button { flex-direction:column; align-items:start; gap:.2rem; padding:.45rem; font-size:.76rem; }
+    h3-execution-flow .hf-views b { font-size:.8rem; }
+    h3-execution-flow .hf-step-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    h3-execution-flow .hf-request, h3-execution-flow .hf-writeback { grid-template-columns:1fr; }
+    h3-execution-flow .hf-stage-data { display:block; }
+    h3-execution-flow .hf-layout-controls { grid-template-columns:1fr; gap:.5rem; }
+    h3-execution-flow .hf-address-card { grid-template-columns:minmax(0,1fr) 1.2rem minmax(0,1fr); padding:.6rem; }
+    h3-execution-flow .hf-identity { grid-column:1 / -1; padding-bottom:.4rem; border-bottom:1px solid var(--rule); }
+    h3-execution-flow .hf-identity .hf-kicker, h3-execution-flow .hf-identity strong { display:inline; }
+    h3-execution-flow .hf-identity strong { margin-left:.5rem; }
+    h3-execution-flow .hf-position-readout { grid-template-columns:1fr; gap:.2rem; }
+    h3-execution-flow .hf-position-readout code + span { margin-top:.25rem; }
+    h3-execution-flow .hf-phase-readout, h3-execution-flow .hf-tiles { grid-template-columns:1fr; }
+    h3-execution-flow .hf-phase-circles { max-width:16rem; margin-inline:auto; }
+    h3-execution-flow .hf-phase-readout dl > div { grid-template-columns:4rem minmax(0,1fr); }
+    h3-execution-flow .hf-result-heading { display:block; }
+    h3-execution-flow .hf-result-heading > span { display:block; }
+    h3-execution-flow .hf-metrics { grid-template-columns:1fr; gap:.35rem; }
+    h3-execution-flow .hf-metrics > div { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.45rem .55rem; }
+    h3-execution-flow .hf-metrics p { margin:0; }
+    h3-execution-flow .hf-share-figure { padding:.5rem; }
+    h3-execution-flow .hf-share-row { grid-template-columns:2rem minmax(0,1fr); gap:.3rem; }
+    h3-execution-flow .hf-share-bar > span { font-size:.62rem; }
+    h3-execution-flow :is(th,td) { padding:.35rem .18rem; font-size:.68rem; }
+    h3-execution-flow th { font-size:.65rem; }
+    h3-execution-flow .hf-axis-matrices { gap:.5rem; }
+    h3-execution-flow .hf-proxy-blocks { grid-template-columns:1fr; }
+  }
+</style>

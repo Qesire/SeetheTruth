@@ -1,0 +1,117 @@
+---
+import '../styles/wan-story.css';
+import {models} from '../lib/ffn-interventions.js';
+const {mode} = Astro.props;
+const terms = ['原有状态','注意力','前馈通道','输出偏置'];
+const actions= mode==='cut' ? [['keep','保持原样'],['activation','清空前馈激活'],['gate','关闭写回门']]
+  : [['after','门后整行平移'],['before','门前整行平移'],['split','门后交替增减']];
+---
+<ffn-intervention class="ws-figure" data-probe={mode}>
+  <strong>{mode==='cut'?'这一行还保留了哪些贡献？':'同样的扰动，过了归一化还看得见吗？'}</strong>
+  <div class="ws-picks" role="group" aria-label={mode==='cut'?'前馈干预位置':'改变写回的位置和方向'}>
+    {actions.map(([id,label],i)=><button type="button" data-action={id} aria-pressed={String(!i)}>{label}</button>)}
+  </div>
+  {mode === 'cut' ?
+    <div class="fi-equations">
+      {models.map((model,i)=><div class="fi-eq" data-equation={i}>
+        <b>{model}</b>
+        <div class="fi-terms">{terms.map((term,j)=><span data-term={j}><i aria-hidden="true"></i>{i===2&&j===3?'共用偏置':term}</span>)}</div>
+      </div>)}
+    </div> :
+    <div class="fi-profiles">
+      <label>改动幅度<input type="range" min="-12" max="12" step="1" value="9"/><button type="button" data-reset>归零</button></label>
+      <div class="fi-legend"><span>○　原来</span><span>●　改动后</span></div>
+      {['送入输出头的行','LayerNorm · Wan、混元','RMSNorm · H3'].map((name,i)=>
+        <div class="fi-pair" data-profile={i}>
+          <div><b>{name}</b><em></em></div>
+          <svg viewBox="0 0 352 104" aria-hidden="true">
+            <line x1="10" x2="342" y1="52" y2="52" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            {Array.from({length:8},(_,j)=><g transform={'translate('+(22+j*44)+' 0)'}>
+              <line stroke="var(--ink-3)" stroke-width="2" />
+              <circle r="6.2" fill="var(--paper-sheet)" stroke="var(--pen-blue)" stroke-width="2"/>
+              <circle r="3.6" fill="var(--pen-red)"/>
+            </g>)}
+          </svg>
+        </div>)}
+    </div>}
+  <p aria-live="polite"></p>
+  <small>{mode==='cut'?'划掉的项已被这次操作切断。保留的项仍能参与写回，实际贡献可以为零。混元只看原版单流段。':
+    '每列是同一位置的一个特征通道，纵向表示该分量的值。圆心重合表示读数相同。使用同一组合成输入和各通道不同的门值，图中止于归一化，省去后续的仿射变换。'}</small>
+</ffn-intervention>
+<script>
+  import {paths,profiles} from '../lib/ffn-interventions.js';
+  class FFNIntervention extends HTMLElement {
+    connectedCallback(){
+      const get=s=>this.querySelector(s);
+      const buttons=Array.from(this.querySelectorAll('[data-action]'));
+      const slider=get('input');
+      const cut=this.dataset.probe==='cut';
+      let action=buttons[0].dataset.action;
+      const render=()=>{
+        for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.action===action));
+        if(cut){
+          paths(action).forEach((terms,i)=>terms.forEach((kept,j)=>{
+            const item=get('[data-equation="'+i+'"] [data-term="'+j+'"]');
+            item.dataset.state=kept===null?'absent':kept?'kept':'cut';
+            item.querySelector('i').textContent=kept===null?'无':kept?'+':'×';
+            item.setAttribute('aria-label',(kept===null?'本身没有':kept?'保留':'切断')+item.lastChild.textContent);
+          }));
+          get('p').textContent={
+            keep:'先看最右一项。Wan 的偏置属于前馈输出，混元的两路共用一份偏置，H3 的前馈输出没有偏置。',
+            activation:'三者都保住了注意力。Wan 和混元仍保留输出偏置，H3 只剩原有状态和注意力。',
+            gate:'Wan 和 H3 回到各自的注意力写回之后。混元退回块入口，连刚读到的灯杆信息也一起失去了。'
+          }[action];
+          return;
+        }
+        const amount=slider.valueAsNumber;
+        slider.setAttribute('aria-valuetext',amount===0?'原样':(amount>0?'正向':'反向')+Math.abs(amount)+' 档');
+        const curves=profiles(action,amount/10);
+        curves.forEach(({left,right,changed},i)=>{
+          const p=get('[data-profile="'+i+'"]');
+          p.dataset.changed=String(changed);
+          p.querySelector('em').textContent=changed?'发生变化':'保持原样';
+          p.querySelectorAll('g').forEach((g,j)=>{
+            const [l,a,b]=g.children, y1=52-17*left[j],y2=52-17*right[j];
+            a.setAttribute('cy',y1); b.setAttribute('cy',y2);
+            l.setAttribute('y1',y1); l.setAttribute('y2',y2);
+          });
+        });
+        get('p').textContent=!curves[0].changed?'两组点完全重合。拖动滑块，试着让第二排保持重合，第三排分开。':
+          !curves[1].changed?'每个通道平移相同的量。LayerNorm 减去新的均值后，两组点再次重合。RMSNorm 仍保留了差别。':
+          action==='before'?'门把同一个偏移缩放成不同的量。减去均值后，通道之间的差异仍然存在。':
+          '相邻通道往相反方向移动。整行平均值保持原样，两种归一化都能看到变化。';
+      };
+      for(const b of buttons)b.onclick=()=>{action=b.dataset.action;render()};
+      if(slider){
+        slider.oninput=render;
+        get('[data-reset]').onclick=()=>{slider.value='0';render()};
+      }
+      render();
+    }
+  }
+  if(!customElements.get('ffn-intervention'))customElements.define('ffn-intervention',FFNIntervention);
+</script>
+<style>
+  .fi-eq,.fi-pair {display:grid;align-items:center;gap:.45rem;border-top:1px solid var(--rule-soft);padding:.66rem 0;grid-template-columns:6.25rem 1fr}
+  .fi-terms {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.36rem}
+  [data-term] {display:flex;align-items:center;justify-content:center;gap:.23rem;font-size:.84rem;padding:.42rem 0;color:var(--pen-blue);background:var(--highlight-blue);border-radius:4px}
+  i {font-size:.83rem;font-weight:650;font-style:normal}
+  [data-state="cut"] {color:var(--pen-red);text-decoration:line-through;background:var(--paper-2)}
+  [data-state="absent"] {background:transparent;color:var(--ink-2)}
+  .fi-pair {grid-template-columns:minmax(11rem,2fr) 3fr;padding:0}
+  svg {display:block;width:100%;max-width:24rem}
+  em {display:block;color:var(--pen-blue);font-size:.84rem;font-style:normal}
+  [data-changed="true"] em,.fi-legend span+span {color:var(--pen-red)}
+  label,.fi-legend {display:flex;align-items:center;gap:.9rem;font-size:.86rem}
+  .fi-legend {color:var(--pen-blue);justify-content:flex-end;margin:.65rem 0 .35rem}
+  input {flex:1;min-width:0;accent-color:var(--pen-blue)}
+  ffn-intervention {container-type:inline-size}
+  @container (max-width: 34rem) {
+    .fi-eq,.fi-pair {grid-template-columns:minmax(0,1fr);gap:.25rem}
+    .fi-pair div {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+    .fi-pair {padding-top:.6rem}
+    svg {margin:auto}
+    [data-term] {flex-direction:column;font-size:.77rem;gap:0;line-height:1.48;text-align:center}
+    .fi-terms {gap:.16rem}
+  }
+</style>

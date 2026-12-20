@@ -1,12 +1,40 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SeetheTruth · DeepInfer Prefill 课堂</title><style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#1a4660,#071322 65%);color:#eaf6ff;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:15px 22px;gap:13px;border-bottom:1px solid #36536a}nav{display:flex;gap:14px;flex-wrap:wrap}a{color:#8fe2ec}
-main{max-width:1240px;margin:auto;padding:18px;display:grid;gap:16px}.kicker{color:#79cee0;font:700 11px monospace;letter-spacing:.1em}h1{font-size:29px;margin:5px 0}h2{font-size:18px;margin:6px 0 12px}p{color:#aac8d7;margin:8px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:15px}.panel{background:#11283c;border:1px solid #355771;border-radius:13px;padding:18px;min-width:0}
-.controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:12px 0}label{display:flex;flex-direction:column;gap:5px;min-width:100px}select,input,button{border:1px solid #426980;border-radius:8px;padding:9px;background:#123248;color:#edfaff;font:inherit}button{background:#156878;cursor:pointer}.metric{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.metric div{padding:10px;background:#18384e;border:1px solid #36546a;border-radius:9px}.metric strong{display:block;font:700 19px monospace;color:#75e3c0}.metric small{color:#a9c5d4}
-.tokenstrip{display:flex;gap:5px;overflow:auto;padding:10px 0}.token{min-width:45px;padding:9px 4px;text-align:center;background:#26495c;border:1px solid #53718a;border-radius:6px;font:11px monospace}.token.img{background:#463c63}.token.pad{background:#654d2a}.token.selected{outline:2px solid #7cdec5}.details{margin-top:12px;background:#0c2132;border:1px solid #345367;border-radius:8px;padding:11px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 monospace}table{border-collapse:collapse;width:100%;font-size:12px}td,th{padding:9px;text-align:left;border-bottom:1px solid #29465c}th{color:#c2e3ed}code{color:#95dfdf}small{color:#a7c5d4}
-@media(max-width:850px){.two{grid-template-columns:1fr}h1{font-size:25px}}
-</style><link rel="stylesheet" href="state_microscope.css"></head><body>
+<title>SeetheTruth · DeepInfer Prefill 课堂</title>
+<link rel="stylesheet" href="seethetruth.css">
+<link rel="stylesheet" href="state_microscope.css">
+<style>
+/* 本页独有：中央纸页骨架、双栏、指标格、Token 条与详情块；其余组件来自 seethetruth.css */
+main{width:min(1240px,calc(100% - 32px));margin:16px auto;padding:clamp(16px,2.2vw,30px);display:grid;gap:16px;background:var(--paper-sheet);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-lg);box-shadow:var(--shadow-lift)}
+header strong{font:700 17px/1.3 var(--font-book);letter-spacing:.12em}
+nav{display:flex;gap:14px;flex-wrap:wrap;font:600 13px/1.5 var(--font-ui)}
+main p{color:var(--ink-2)}
+main small{color:var(--ink-2)}
+main label{display:flex;flex-direction:column;gap:5px;min-width:100px;font:600 12px/1.4 var(--font-ui);color:var(--ink-2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:12px 0}
+#evalVote,#evalChunk{background:var(--ink);color:var(--paper-sheet);border-color:var(--ink)}
+#evalVote:hover:not(:disabled),#evalChunk:hover:not(:disabled){background:var(--pen-blue);border-color:var(--pen-blue)}
+.metric{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.metric div{padding:10px;background:var(--paper-2);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm)}
+.metric strong{display:block;font:700 19px/1.3 var(--font-mono);color:var(--pen-green);font-variant-numeric:tabular-nums}
+.tokenstrip{display:flex;gap:5px;overflow:auto;padding:10px 0}
+.token{min-width:45px;padding:9px 4px;text-align:center;background:var(--paper-2);border:1.5px solid var(--edge);border-radius:var(--radius-sketch-sm);font:11px/1.4 var(--font-mono);color:var(--ink)}
+.token.img{border-color:var(--pen-violet);color:var(--pen-violet);background:color-mix(in srgb,var(--pen-violet) 14%,var(--paper-sheet))}
+.token.pad{border-color:var(--pen-amber);color:var(--pen-amber);background:color-mix(in srgb,var(--pen-amber) 16%,var(--paper-sheet))}
+.token.selected{outline:2px solid var(--pen-green);outline-offset:1px}
+.details{margin-top:12px;background:var(--paper-2);border:1.5px solid var(--rule);border-radius:var(--radius-soft);padding:11px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 var(--font-mono);color:var(--ink)}
+/* 共享脚本（unified_state_lab_ui.js / unified_observation_ui.js）用内联深色注入面板，这里改写为纸页 */
+#unifiedStateMicroscope,#unifiedObservationPanel{width:min(1240px,calc(100% - 32px));max-width:1240px!important;margin:16px auto 28px!important;padding:22px!important;background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-lg)!important;box-shadow:var(--shadow-lift)!important;font:14px/1.75 var(--font-book)!important}
+#unifiedStateMicroscope button,#unifiedObservationPanel button{background:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important;box-shadow:var(--shadow-sheet);font:600 13px/1.4 var(--font-ui)!important}
+#unifiedObservationPanel select,#unifiedObservationPanel input[type=number]{background-color:var(--paper-sheet)!important;color:var(--ink)!important;border:1.5px solid var(--edge)!important;border-radius:var(--radius-sketch-sm)!important}
+#unifiedObservationImport{display:block;max-width:260px;padding:7px 10px;background:var(--paper-sheet);color:var(--ink-2);border:1.5px dashed var(--ink-3);border-radius:var(--radius-sketch-sm);font:12px/1.4 var(--font-ui)}
+#unifiedObservationOpenSource{color:var(--pen-blue)!important}
+#unifiedObservationPanel pre{background:var(--paper-2)!important;color:var(--ink)!important;border:1.5px solid var(--rule)!important;border-radius:var(--radius-soft)!important;font:12px/1.6 var(--font-mono)!important}
+
+
+#unifiedStateStatus{color:var(--ink-2)}
+@media(max-width:900px){.two{grid-template-columns:1fr}.metric{grid-template-columns:1fr}main{margin:8px auto 12px;border-radius:var(--radius-soft)}}
+</style></head><body>
 <header><strong>SEETHE TRUTH · DEEPINFER PREFILL</strong><nav><a href="android_teaching.html">移动课堂</a><a href="learn.html">积木学习</a><a href="deepinfer_scheduler_lab.html">Decode 调度</a></nav></header>
 <main><section><div class="kicker">PREFILL / DECODE CONTROL FLOW</div><h1>两阶段 Prefill 投票与多模态 Chunk 边界</h1><p>根据 DeepInfer 官方 C++ Scheduler 计算真实的调度决策：NORMAL 模式何时由 Decode 切换 Prefill，以及一张图片的 IMG + PAD Tokens 为什么必须作为完整单位处理。这里的操作是可检验的数学与决策教学，不运行 GPU 服务。</p></section>
 <div class="two"><section class="panel"><div class="kicker">01 · NORMAL ENGINE</div><h2>ALL / ANY 两阶段投票</h2>

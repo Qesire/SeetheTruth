@@ -1,0 +1,55 @@
+import ConceptDrawer from '../components/ConceptDrawer.astro';
+import OnlineAttentionLab from '../components/OnlineAttentionLab.astro';
+
+## 注意力的中间矩阵何时可以丢弃？
+
+一个 Query 的输出是所有 Value 的加权平均，权重来自它对各个 Key 的分数。若把全部分数和归一化后的概率写入 HBM，长度为 $N$ 的序列就需要两张各含 $N^2$ 个元素的中间矩阵。FlashAttention 让每个块在片上用完这些中间量。要及时释放它们，已经读过的 Key 必须能压缩成一份可与下个块合并的记录。[FlashAttention 原文 §3](https://arxiv.org/html/2205.14135v2#S3)
+
+<div class="background">背景 <ConceptDrawer id="concept:softmax" /> <ConceptDrawer id="concept:matrix-tiling" /> <ConceptDrawer id="concept:gpu-memory-hierarchy" /></div>
+
+## 分批加权时，先统一单位
+
+设两批样品各自以最重的一份为单位。计算总体加权平均时，每批只需交出总权重和加权读数的总和。合并前，两份记录要使用同一个重量单位。
+
+每批只有一份样品时，设第一批的读数为 $2$，权重为 $1$。第二批的读数为 $6$，样品重四倍。两批各用自己的单位时都记为 $1$。采用第二批的单位后，第一批报出的权重和加权读数都要除以 $4$。加权平均就是 $(2/4+6)/(1/4+1)=5.2$。
+
+对应到注意力，每份样品是一个 Key，读数是它的 Value $v_j$。分数 $s_j=q^\top k_j/\sqrt d$ 对应的原权重是 $e^{s_j}$。取块 $A$ 的最大分数 $m_A$，用 $e^{m_A}$ 作该块的单位。换算后的总权重 $\ell_A$ 是分母，加权读数的和 $u_A$ 是向量分子。
+
+$$
+\begin{aligned}
+m_A &= \max_{j\in A} s_j, \\
+\ell_A &= \sum_{j\in A} e^{s_j-m_A}, \\
+u_A &= \sum_{j\in A} e^{s_j-m_A}v_j.
+\end{aligned}
+$$
+
+新块 $B$ 与 $A$ 不相交。用两块中较大的分数 $m=\max(m_A,m_B)$ 定义共同单位 $e^m$。块 $A$ 的汇总乘上 $e^{m_A-m}$ 后就能与换算过的块 $B$ 相加。
+
+$$
+\begin{aligned}
+\ell &= e^{m_A-m}\ell_A+e^{m_B-m}\ell_B, \\
+u &= e^{m_A-m}u_A+e^{m_B-m}u_B.
+\end{aligned}
+$$
+
+换算使每个 Key 的权重都写成 $e^{s_j-m}$。扫描完所有块后，$u/\ell$ 因此等于整行 Softmax 所给的加权和。新块抬高最大值时，式中的 $e^{m_A-m}$ 小于 $1$。
+
+<div class="background">背景 <ConceptDrawer id="concept:log-sum-exp" /></div>
+
+## 改变分块，观察结果
+
+块长设为 2 时，表格下方会给出最后一次合并采用的换算系数。改用块长 6 后只执行一个块，可以用末行输出核对分块结果。勾选「放大分数」会拉大块间分数差，换算系数小到浮点数无法表示时，界面会标出下溢。
+
+<OnlineAttentionLab />
+
+## 把数学等价和 IO 收益分开
+
+稠密注意力仍需遍历各个 Query–Key 对。上方实验的误差来自固定矩阵的浮点计算。要估计 HBM 收益，还须知道块能复用几次以及设备为此发出多少读写。原论文报告的耗时和吞吐量应结合其硬件、序列长度和实现解读。
+
+FlashAttention-2 保留按行归约的数学结构。论文说明如何减少非矩阵乘法操作，并通过重新分工让线程块和 warp 减少通信、提高占用率。读 §3 时，可以从同一行的归约状态入手，找出它在新的线程划分里由谁处理。[FlashAttention-2 原文 §3](https://arxiv.org/html/2307.08691v1#S3)
+
+## 用 GPU Profiler 看计算是否融合
+
+在 RTX 4060 Laptop GPU 上，PyTorch 2.8.0 的 cuDNN 和数学后端收到同一组 FP16 张量，形状为 $(1,4,512,64)$，依次表示批次、头、位置和每头维数。采集时关闭掩码和 dropout。相对同一输入在 CPU 上显式计算的 FP64 Softmax 加权和，最大绝对误差分别为 $1.54\times10^{-4}$ 和 $1.22\times10^{-4}$。
+
+在[本地记录](./records/)导入两份 Profiler JSON。cuDNN 的记录中能找到它生成的 SDPA 前向内核，数学后端则出现 `aten::bmm` 与 `aten::_softmax`。本机 PyTorch 构建缺少 FlashAttention 后端。该采集确认了这组输入的执行路径，尚需硬件计数器测量 HBM 读写量。[PyTorch 2.8 的 SDPA 调用与后端选择](https://docs.pytorch.org/docs/2.8/generated/torch.nn.functional.scaled_dot_product_attention.html)

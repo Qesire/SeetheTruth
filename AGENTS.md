@@ -6,6 +6,10 @@ A learner can build **any well-typed runnable graph**, inspect each actual tenso
 
 Apply [AutoResearcher](https://github.com/Qesire/AutoResearcher) selectively: actual computation reconstruction → minimal equivalent mathematics → decisive counterexample/test → code/teaching change → independent evidence. Begin with the strongest new mechanism or useful implementation. Avoid bureaucratic gate proliferation; the gates below are actual release evidence, not barriers to exploration.
 
+## Writing principle
+
+Do not use rhetorical parallelism in project prose. Every sentence must give its reader information needed to understand the subject or act. Delete repetition before rewriting a passage. Use genuine lists when readers need to look up distinct items. Apply this rule to interface copy, teaching material, documentation and project updates. See the [portal review guidance](portal/AGENTS.md#写作原则).
+
 ## Extension target
 
 `learning_experience_core.js` provides the versioned *learning identity/observation contract*. Do not add a fresh incompatible registry, duplicate operator semantics, separate Android lesson database or ad-hoc fake numerical trace.
