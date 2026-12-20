@@ -7,6 +7,10 @@ H3 的原计算图也给出了解决这个问题的一种入口：**先完成受
 
 本讲固定 [diffusers `7e46c94` 的 H3 实现](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py)。数值证据使用独立 CPU 合成模型；尚无 H3 checkpoint 质量或 GPU 加速实测。
 
+> **2026-12-20 证据定位更新：** 本讲的保护查询、真实有限Z/U合并和合成oracle继续作为机制分析工具。此处以视频actor、音频/条件等保护reader为例；后续真实Ref2VA研究采用条件actor和目标reader，作用域不同，不能把它的负结果扩张到本讲所有候选。已有真实后缀结果不足以支持精确单跳成为默认在线求解架构；当前不以这条候选方法为主线。[完整Ref2VA结构与公开实测边界](https://github.com/Qesire/FFNDS/blob/8c4765f57de83aa94b9d798b614349f48dd04c4b/research/learning_tree/12_H3_REF2VA_STRUCTURE_EVIDENCE.md)。
+
+
+
 ## 1. 先确定“精确”相对于哪个入口
 
 固定一次去噪调用和第 $l$ 层入口 $X^l$。把行分成两个集合：$V$ 是本轮稀疏化 VV 读取的视频行，$S$ 是保持完整 query 读取的音频、条件及参考角色行。$S$ 不必只有一种模态，也不默认很小。

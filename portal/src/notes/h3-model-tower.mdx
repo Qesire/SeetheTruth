@@ -111,6 +111,14 @@ decoder 有 36 个独立的 ViT block，源码编号 `0–35`。每层做 RMSNor
 
 如果给的是参考录音，Ref2VA 还会执行音频 encoder：先从一个声道到 64 通道，再依次按 `2、4、4、5、5` 下采样，每级含 dilation `1、3、9` 的三个残差单元。尾部的因果注意力投影和 GeGLU 将 2,048 维改写到 32 维，参考路径取潜变量后验均值。当前的首帧生成任务直接为声音初始化噪声，因此这条参考编码支路在本次请求里不执行。[音频编码级与投影](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/autoencoders/autoencoder_kl_minimax_h3_audio.py#L222-L386)
 
+## 在五十层之外，给行为与成本建立同一坐标
+
+原楼层图保留各独立参数层与原始 FL2VA 数据。对于多参考请求，另以来源/角色、head、层、去噪调用、sigma、原位置与执行后端登记真实读取和写回。只凭层号不能赋予某层固定语义。模型固定权重、实际激活、同一层的跨步漂移、整条轨迹的变化各有不同含义。
+
+主要矩阵算量可由维度直接得到：QKVO与SwiGLU投影约0.7707 GFLOPs/token/layer，若某行只需提供本层K/V而不写回，可消去其中约0.6166 GFLOPs。末层条件写出具有确定的终端性，不能把它推广成深层提前冻结。注意力实际有效对、tile填充、router、线性投影、卸载与解码需分别计时。
+
+[第十二讲：完整执行图上的Ref2VA证据坐标](https://github.com/Qesire/FFNDS/blob/8c4765f57de83aa94b9d798b614349f48dd04c4b/research/learning_tree/12_H3_REF2VA_STRUCTURE_EVIDENCE.md)作为这座楼的行为补充，而非新的逐层模型配置。
+
 ## 带着这张楼层图，重新定位稀疏化问题
 
 现在选择一条音频到视频的边，就能同时说清楚它处于哪个去噪步、主干哪个 block、哪个注意力头、哪一对原生 token。剪掉它之后，本层的 softmax 分母与 value 读出都会变化；FFN 会处理改变后的残差，后面的 49 层或更少层继续重建 Q/K/V，采样器再把预测变化写入下一轮状态。
