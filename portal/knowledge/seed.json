@@ -8,6 +8,228 @@
   },
   "nodes": [
     {
+      "id": "question:atlas-layers",
+      "type": "question",
+      "title": "一层结束时，哪张表交给下一层？",
+      "summary": "把主干层写成带坐标和条件的残差映射。通过相邻三层的闭合轮廓，分清保持的行地址、新生成的向量与只在本层有效的读数。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "固定预测和行布局时，第 21 层前馈出口与第 22 层入口指向同一版本的残差。第 22 层的键、值由新内容和本层参数生成。",
+      "test": "在第 21 层从写回沿交接进入第 22 层，核对两端张量形状和参数路径。再把读者移至末层，检查后继。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L15-L53",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L33-L49",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L73-L87"
+      ]
+    },
+    {
+      "id": "question:atlas-modules",
+      "type": "question",
+      "title": "围住一个模块，怎样判断它还能不能独立运行？",
+      "summary": "从读写边界找出模块需要的外部输入和必须保留的输出，再沿一次注意力检查从概率单纯形到值向量的映射。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "在确定性前向中，完整保留跨入切口的值和固定状态即可重现模块内部输出。遗漏值分支时，即使概率完全一致也可能无法复现读出。",
+      "test": "在计算图切换 QKV、注意力和前馈闭包。核对每次外部输入、输出与内部读取的变化，再用合成干预检查端口。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/04_SELF_ATTENTION.md#L21-L51",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L177-L212",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05B_H3_SINGLE_STREAM.md#L41-L69"
+      ]
+    },
+    {
+      "id": "question:atlas-modalities",
+      "type": "question",
+      "title": "声音影响了画面，为什么不能把两者当成一份状态？",
+      "summary": "用分块注意力把跨模态的影响路径和各模态自己的时间轨迹分开。对照 Wan 的只读文字与 H3 的联合序列。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "允许音画互读并不改变采样器的分路写回。只在最后一次联合预测之后替换音频速度，在无额外耦合的解码路径下，视频输出保持不变。",
+      "test": "比较联合读取前干预音频值与末次预测后仅替换音频速度。后者固定视频速度并只更新音频目标，核对视频解码入口。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L31-L49",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L55-L71",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L222-L241",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05_CROSS_ATTENTION.md#L23-L71"
+      ]
+    },
+    {
+      "id": "question:atlas-reuse",
+      "type": "question",
+      "title": "同一张照片，每次预测都要重新编码吗？",
+      "summary": "从 Wan 的文字端口和 H3 的图文中间态出发，用函数依赖判断一份条件能沿用到哪里。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "固定编码器、采样状态和精度后，条件编码可以复用。切换专家后，映射后的文字未必相同。",
+      "test": "保持输入一致，分别比较编码器返回值、专家映射和每层文本投影。将截断点移到归一化前后做负对照。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L240-L247",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L202-L222",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L11-L19",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/encoders.py#L31-L97",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/before_denoise.py#L962-L974"
+      ]
+    },
+    {
+      "id": "question:atlas-address",
+      "type": "question",
+      "title": "把车头换到另一行，模型还认得原来的位置吗？",
+      "summary": "把展平地址与三轴旋转分开。用一个两维旋转和一组置换，检查重排后的读取究竟保留了什么。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "只重排行并同步搬运配套坐标、掩码和键值时，注意力读出按相同置换变化。按新行号生成位置会破坏这个关系。",
+      "test": "先同步置换两条键和匹配的值，再只交换键。另用直角旋转制造位置错配并核对点积。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L114-L144",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L33-L49",
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L132-L155",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L177-L211"
+      ]
+    },
+    {
+      "id": "question:atlas-projection",
+      "type": "question",
+      "title": "合头以后，哪一部分差值还能写回？",
+      "summary": "沿着一个查询的读出，经合头投影回到残差宽度。维数能给出不可见方向的下界，具体扰动还要代入矩阵。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "H3 的合头投影至少有 1792 维核。对 Wan 的同宽投影，仅凭维数无法确定它是否可逆。",
+      "test": "用两个独立扰动比较投影前后差值。固定另一切输入，在投影矩阵的核里取一条扰动作为零输出对照。",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L116-L155",
+        "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/config.json#L4-L12",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L187-L212"
+      ]
+    },
+    {
+      "id": "question:atlas-norm",
+      "type": "question",
+      "title": "给一行特征全部加一，差值会在哪里消失？",
+      "summary": "从平移和缩放两个小实验看清 LayerNorm 与 RMSNorm 的区别，并沿残差旁路检查原来的变化去了哪里。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "固定调制参数时，整行平移在 LayerNorm 的标准化结果中抵消，旧残差仍保留这次平移。",
+      "test": "在教学块中比较整行加一和只改一个通道。沿归一化、调制和残差三个端口读取差值。",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L230-L255",
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L132-L148",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L178-L196"
+      ]
+    },
+    {
+      "id": "question:atlas-mass",
+      "type": "question",
+      "title": "去掉一个视频键，音频的份额为什么上升了？",
+      "summary": "从同一个查询出发，手算联合注意力的分子和分母。对照 Wan 的两次读取，定位两种模型真正共享的数学结构。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "在同一查询内删掉质量为正的视频键而保持音频分数不变，会提高非零的音频总份额。读出向哪个方向移动还取决于值向量。",
+      "test": "在 H3 的合成查询里删除 V:1，比较音频份额、分母和读出。检查 Wan 两个独立分母对应的先后位置。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05B_H3_SINGLE_STREAM.md#L41-L69",
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L232-L255"
+      ]
+    },
+    {
+      "id": "question:atlas-gate",
+      "type": "question",
+      "title": "关掉前馈门，留下的是哪一份残差？",
+      "summary": "同一个块里有多次写回。用固定输入的一次关门实验，把分支的输出与它真正写入残差的部分分开。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "在同一入口上把最后一道前馈门设为零，本层出口等于前馈分支入口处的残差。",
+      "test": "固定前馈输入，比较关闭前馈门前后的前馈输出、写回值和进入下一层的残差。",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L230-L255",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L350-L375",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L61-L71"
+      ]
+    },
+    {
+      "id": "question:atlas-relay",
+      "type": "question",
+      "title": "一行新写入的信息，最早何时能到达另一行？",
+      "summary": "在音频前馈写回后放入一个扰动。沿 H3 下一层的键值和视频读取追踪它，再对照 Wan 交叉注意力的单向路径。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "固定行外输入后，只改前馈出口的一行，下一层其他行的查询仍然相同。跨行差异最早可见于后继读取。",
+      "test": "从同一入口做单行替换，依次比较目标行查询、被替换行键值和目标行读出。把替换移到末层，核对剩余的可达路径。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L73-L87",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05_CROSS_ATTENTION.md#L23-L71"
+      ]
+    },
+    {
+      "id": "question:atlas-advance",
+      "type": "question",
+      "title": "下一次预测接到的是速度，还是更新后的状态？",
+      "summary": "沿一小段采样区间，核对 Wan D4 与 H3 的时间方向。把音频与视频两份更新分别接回下一轮的入口。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "给定图中的基础采样配置，Wan D4 有四次预测。H3 的 50 个不同时间点构成 49 个更新区间。",
+      "test": "检查每步终点与下步起点相等，再把采样器置于末步，核对两份目标进入各自的解码器。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/02_FLOW_MATCHING_AND_SAMPLING.md#L33-L61",
+        "https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L19-L42",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L313-L330",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L149-L155",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L222-L241"
+      ]
+    },
+    {
+      "id": "question:atlas-support",
+      "type": "question",
+      "title": "一格潜变量改变后，画面和声音能影响到多远？",
+      "summary": "把反分块的地址恢复、学习算子的混合范围和分段拼接分开。用一个可达集合判断潜变量变化可能传到哪里。",
+      "tracks": [
+        "video",
+        "efficient"
+      ],
+      "status": "source-reviewed",
+      "prediction": "单纯反分块只重新安排元素。H3 的单声道解码独立处理左右两路，视频解码的混合范围受实际分段和拼接限制。",
+      "test": "用单元素标记检验分块的往返映射。固定右声道，仅改左声道，分别检查解码入口和两路输出。",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L261-L274",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L91-L99",
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/autoencoders/autoencoder_kl_minimax_h3.py#L804-L853",
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L101-L109"
+      ]
+    },
+    {
       "id": "paper:flash-attention",
       "type": "paper",
       "title": "FlashAttention",
@@ -1003,6 +1225,326 @@
     }
   ],
   "relations": [
+    {
+      "from": "question:atlas-layers",
+      "to": "question:wan-model-tower",
+      "type": "shares_structure",
+      "reason": "Wan 主干保留视频行的网格坐标，层与层之间沿残差传递。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L15-L53"
+      ]
+    },
+    {
+      "from": "question:atlas-layers",
+      "to": "question:h3-model-tower",
+      "type": "shares_structure",
+      "reason": "H3 让多种来源的行共用主干宽度，同时保留各行的位置和角色。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L33-L49"
+      ]
+    },
+    {
+      "from": "question:atlas-layers",
+      "to": "question:atlas-relay",
+      "type": "extends",
+      "reason": "把一次写回接入下一层以后，才能定位新的跨行读取。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L73-L87"
+      ]
+    },
+    {
+      "from": "question:atlas-modules",
+      "to": "question:wan-self-attention",
+      "type": "shares_structure",
+      "reason": "查询与键产生分数，值从另一条支路进入读取，模块必须保留两处输入。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/04_SELF_ATTENTION.md#L21-L51"
+      ]
+    },
+    {
+      "from": "question:atlas-modules",
+      "to": "question:h3-single-stream",
+      "type": "shares_structure",
+      "reason": "H3 的联合读取需要同时保留各来源的有效键范围。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L177-L212"
+      ]
+    },
+    {
+      "from": "question:atlas-modules",
+      "to": "question:atlas-mass",
+      "type": "extends",
+      "reason": "加权读出把键轴上的概率映到值向量的凸包。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05B_H3_SINGLE_STREAM.md#L41-L69"
+      ]
+    },
+    {
+      "from": "question:atlas-modalities",
+      "to": "question:h3-single-stream",
+      "type": "shares_structure",
+      "reason": "按行角色把联合注意力划成块，可以同时描述音画之间的双向读取。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L31-L49"
+      ]
+    },
+    {
+      "from": "question:atlas-modalities",
+      "to": "question:h3-input-loop",
+      "type": "shares_structure",
+      "reason": "目标音频和视频独立更新，关键帧条件不写回。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L222-L241"
+      ]
+    },
+    {
+      "from": "question:atlas-modalities",
+      "to": "question:wan-cross-attention",
+      "type": "shares_structure",
+      "reason": "Wan 的文字交叉读取只更新视频行。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05_CROSS_ATTENTION.md#L23-L71"
+      ]
+    },
+    {
+      "from": "question:atlas-modalities",
+      "to": "question:atlas-advance",
+      "type": "extends",
+      "reason": "跨步延续由实际写回端口决定。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L222-L241"
+      ]
+    },
+    {
+      "from": "question:atlas-reuse",
+      "to": "question:wan-model-tower",
+      "type": "shares_structure",
+      "reason": "Wan 的 UMT5 结果由不同专家接手，可用来检验复用边界。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L240-L247"
+      ]
+    },
+    {
+      "from": "question:atlas-reuse",
+      "to": "question:h3-input-loop",
+      "type": "shares_structure",
+      "reason": "H3 从图文编码的中间端口读取固定条件，随后重建本轮输入。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L11-L19"
+      ]
+    },
+    {
+      "from": "question:atlas-address",
+      "to": "question:wan-self-attention",
+      "type": "shares_structure",
+      "reason": "Wan 用视频分块的原坐标旋转查询和键。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L114-L144"
+      ]
+    },
+    {
+      "from": "question:atlas-address",
+      "to": "question:h3-single-stream",
+      "type": "shares_structure",
+      "reason": "H3 联合序列中的时间、坐标、标签必须随对应的行一起移动。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L33-L49"
+      ]
+    },
+    {
+      "from": "question:atlas-address",
+      "to": "paper:roformer",
+      "type": "shares_structure",
+      "reason": "二维旋转的复合使点积依赖相对位置。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L132-L155"
+      ]
+    },
+    {
+      "from": "question:atlas-projection",
+      "to": "question:wan-self-attention",
+      "type": "shares_structure",
+      "reason": "投影和门控能改变概率差异抵达残差时的大小。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L116-L155"
+      ]
+    },
+    {
+      "from": "question:atlas-projection",
+      "to": "question:h3-model-tower",
+      "type": "shares_structure",
+      "reason": "从 56 个头的拼接宽度和主干宽度可推出核的维数下界。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/transformer/config.json#L4-L12"
+      ]
+    },
+    {
+      "from": "question:atlas-norm",
+      "to": "question:wan-self-attention",
+      "type": "shares_structure",
+      "reason": "Wan 的残差旁路越过行归一化，允许跟踪公共偏移。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L230-L255"
+      ]
+    },
+    {
+      "from": "question:atlas-norm",
+      "to": "question:h3-single-stream",
+      "type": "shares_structure",
+      "reason": "H3 逐头归一化的统计范围与整行归一化不同。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L178-L196"
+      ]
+    },
+    {
+      "from": "question:atlas-mass",
+      "to": "question:h3-single-stream",
+      "type": "shares_structure",
+      "reason": "H3 在同一查询内为来自不同模态的键计算共同分母。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05B_H3_SINGLE_STREAM.md#L41-L69"
+      ]
+    },
+    {
+      "from": "question:atlas-mass",
+      "to": "question:wan-cross-attention",
+      "type": "shares_structure",
+      "reason": "Wan 的交叉读取使用自注意力写回后的查询，重新建立文本分母。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L232-L255"
+      ]
+    },
+    {
+      "from": "question:atlas-mass",
+      "to": "mechanism:online-reduction",
+      "type": "shares_structure",
+      "reason": "分块读取若要恢复全局归一化，合并前必须统一指数尺度。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05B_H3_SINGLE_STREAM.md#L41-L69"
+      ]
+    },
+    {
+      "from": "question:atlas-gate",
+      "to": "question:wan-ffn",
+      "type": "shares_structure",
+      "reason": "Wan 的前馈分支读取自注意力和交叉注意力都写回后的状态。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L230-L255"
+      ]
+    },
+    {
+      "from": "question:atlas-gate",
+      "to": "question:h3-ffn",
+      "type": "shares_structure",
+      "reason": "H3 的 SwiGLU 内部门与残差写回门处在不同位置。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L350-L375"
+      ]
+    },
+    {
+      "from": "question:atlas-gate",
+      "to": "question:ffn-interventions",
+      "type": "extends",
+      "reason": "前馈关门干预可以检查局部写回的精确差值。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L230-L255"
+      ]
+    },
+    {
+      "from": "question:atlas-relay",
+      "to": "question:h3-receiver-lookahead",
+      "type": "shares_structure",
+      "reason": "下一层的视频查询可以在读取新音频键值之前保持原值。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L73-L87"
+      ]
+    },
+    {
+      "from": "question:atlas-relay",
+      "to": "question:wan-cross-attention",
+      "type": "shares_structure",
+      "reason": "Wan 的文字条件只提供键值，视频行的写回不会反写该条件。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/05_CROSS_ATTENTION.md#L23-L71"
+      ]
+    },
+    {
+      "from": "question:atlas-relay",
+      "to": "question:h3-ffn",
+      "type": "shares_structure",
+      "reason": "逐行前馈的分块导数给出跨行变化的最早位置。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L73-L87"
+      ]
+    },
+    {
+      "from": "question:atlas-advance",
+      "to": "question:wan-information-flow",
+      "type": "shares_structure",
+      "reason": "D4 通过更新后的潜视频完成专家切换。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/02_FLOW_MATCHING_AND_SAMPLING.md#L33-L61"
+      ]
+    },
+    {
+      "from": "question:atlas-advance",
+      "to": "question:h3-input-loop",
+      "type": "shares_structure",
+      "reason": "音频和视频共享一次预测的旧状态，分别按自己的时间网格前进。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L19-L42"
+      ]
+    },
+    {
+      "from": "question:atlas-support",
+      "to": "question:wan-model-tower",
+      "type": "shares_structure",
+      "reason": "Wan 逐时间位置解码时，缓存把历史特征送进后续卷积。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L261-L274"
+      ]
+    },
+    {
+      "from": "question:atlas-support",
+      "to": "question:h3-model-tower",
+      "type": "shares_structure",
+      "reason": "H3 的视频与音频解码具有不同的行间依赖。",
+      "scope": "conceptual",
+      "sources": [
+        "https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L91-L99"
+      ]
+    },
     {
       "from": "paper:flash-attention",
       "to": "mechanism:online-reduction",

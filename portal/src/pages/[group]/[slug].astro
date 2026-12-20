@@ -24,6 +24,7 @@ import ReadingMarker from '../../components/ReadingMarker.astro';
 import ConceptMarker from '../../components/ConceptMarker.astro';
 import ConceptExperiment from '../../components/ConceptExperiment.astro';
 import { byId, items, groups, itemPath, experimentPath, paperRecordsPath, portalPath, related } from '../../lib/catalog.js';
+import { essays, essayURL } from '../../lib/atlas-math.js';
 
 export function getStaticPaths() {
   return items.map(item => ({ params: { group: item.group, slug: item.slug }, props: { item } }));
@@ -52,15 +53,21 @@ const notes = {
   'question:wan-h3-phase-recovery': PhaseRecoveryNote,
   'question:h3-receiver-lookahead': ReceiverLookaheadNote,
 };
-const Note = notes[item.id];
+const mathNotes = import.meta.glob('../../notes/atlas-*.mdx', { eager: true, import: 'default' });
+const index = essays.findIndex(s => item.id === 'question:' + s.slug);
+const chapter = essays[index];
+const Note = chapter ? mathNotes['../../notes/' + chapter.slug + '.mdx'] : notes[item.id];
+const neighbor = delta => essays[index + delta] && byId.get('question:' + essays[index + delta].slug);
+const jump = model => essayURL(portalPath('research-tree/'), chapter, model);
+if (chapter && !Note) throw Error('缺少数学结构文章 ' + item.id);
 const isMultimodalTopic = item.id === 'question:multimodal-diffusion-blocks';
 const isVideoLesson = ['wan-information-flow', 'wan-self-attention', 'wan-cross-attention', 'h3-input-loop', 'h3-single-stream', 'wan-ffn', 'h3-ffn', 'ffn-interventions', 'wan-h3-tower', 'wan-model-tower', 'h3-model-tower', 'wan-h3-research-spectrum', 'wan-h3-literature-audit', 'wan-h3-phase-recovery', 'h3-receiver-lookahead'].includes(item.slug);
-const groupLink = isMultimodalTopic || isVideoLesson ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
+const groupLink = chapter ? 'research-tree/' : isMultimodalTopic || isVideoLesson ? 'tracks/video/' : item.type === 'instrument' ? 'observatory/' : 'library/';
 ---
 <Portal title={item.title}>
-  <article class:list={['reader', { 'wan-note': isVideoLesson }]}>
+  <article class:list={['reader', { 'wan-note': isVideoLesson || chapter }]}>
     <header class="intro">
-      <a class="kicker" href={portalPath(groupLink)}>{groups[item.group]}</a>
+      <a class="kicker" href={portalPath(groupLink)}>{chapter ? '模型解析 · ' + chapter.number + '　' + chapter.name : groups[item.group]}</a>
       {item.type === 'paper' && <span class="kicker"> / {item.stage === 'seed' ? '计划 ' : ''}{item.targetLevel}</span>}
       <h1>{item.title}</h1>
       {item.type === 'paper' && item.outline ? (
@@ -78,7 +85,17 @@ const groupLink = isMultimodalTopic || isVideoLesson ? 'tracks/video/' : item.ty
       <script is:inline src={portalPath('runtime/' + byId.get('experiment:online-attention').native.source)} defer></script>
       <script is:inline src={portalPath('runtime/learning_experience_core.js')} defer></script>
     </>}
-    {Note ? <Note /> : (
+    {chapter ? <>
+      <nav class="math-entry" aria-label="在图上看推导" style={`--article-ink:${chapter.color};--article-tint:${chapter.tint}`}>
+        <a href={jump('wan')}>定位 Wan 操作 →</a>
+        <a href={jump('h3')}>定位 H3 操作 →</a>
+      </nav>
+      <section data-math-article={chapter.id}><Note /></section>
+      <nav class="math-next" aria-label="相邻推导">
+        {neighbor(-1) && <a href={itemPath(neighbor(-1))}>← {neighbor(-1).title}</a>}
+        {neighbor(1) && <a href={itemPath(neighbor(1))}>{neighbor(1).title} →</a>}
+      </nav>
+    </> : Note ? <Note /> : (
       <>
         {item.type === 'paper' && <dl class="facts">
           <div><dt>研究问题</dt><dd>{item.note.question}</dd></div>
@@ -129,6 +146,14 @@ const groupLink = isMultimodalTopic || isVideoLesson ? 'tracks/video/' : item.ty
     )}
   </article>
 </Portal>
+
+<style>
+  .math-entry, .math-next { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin-block: 1.2rem 2rem; }
+  .math-entry a { border-radius: 20px; padding: .55em 1em; text-decoration: none; background: var(--article-tint); color: var(--article-ink); font-size: 14px; }
+  .math-entry a:hover { text-decoration: underline; }
+  .math-next { padding-top: 1rem; border-top: 1px solid #d7d6c8; justify-content: space-between; }
+  [data-math-article] :global(.katex-display) { max-width: 100%; overflow-x: auto; padding: 4px 0; }
+</style>
 
 <style>
   .wan-note h1 { font-size: clamp(1.7rem, 3vw, 2.3rem); text-wrap: balance; }

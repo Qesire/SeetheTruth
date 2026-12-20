@@ -1,5 +1,6 @@
 import { parameter } from './wan-self-attention.js';
 import { executeAttentionCase } from './h3-execution-contract.js';
+import { experimentShape } from './atlas-observation.js';
 
 // A binding identifies a teaching tensor, never a weight or activation of
 // the model/layer currently being illustrated.
@@ -8,6 +9,7 @@ export const interventions = {
     { id: 'channel', label: '层输入第 3 行，第 1 维 +1', focus: 'conditioned' },
     { id: 'row', label: '层输入第 3 行，整行 +1', focus: 'afterSelf' },
     { id: 'rope', label: '取消 Q 与 K 的旋转', focus: 'prob' },
+    { id: 'padding', label: '让补零行参与注意力', focus: 'context' },
     { id: 'text', label: '文本第 1 行，第 1 维 +1', focus: 'crossprob' },
     { id: 'ffn', label: '关闭前馈写回门', focus: 'afterFFN' },
   ],
@@ -82,9 +84,44 @@ function jointRead(core) {
   return { current, demo, probes, scope: 'H3 教学算例 · 单查询，头宽 2，标量 V' };
 }
 
-export function runExperiment(core, model, id) {
+// Two query classes make the dilution from identical padding unequal.
+// The control and intervention use the exact same valid rows. Only the
+// passed K/V prefix changes, matching the length branch in attention.py.
+function paddingRead(core,m) {
+  const n=8;
+  if (!Number.isInteger(m)||m<1||m>n) throw RangeError('有效键值行数应在 1 至 8 之间');
+  const q=Array.from({length:n},(_,i)=>i%2?[0,1]:[1,0]);
+  const k=q.map((_,i)=>i<m?[Math.SQRT2*Math.log(2),0]:[0,0]);
+  const v=q.map((_,i)=>[i<m?i+1:0]);
+  const run=end=>core.executeLab('paper','online_attention',{q,k:k.slice(0,end),v:v.slice(0,end),chunk:2});
+  const base=run(m),current=run(n);
+  verify(core,base,current);
+  const normalizer=(record,i)=>{
+    const {normalizer:z,runningMax}=record.value.rows[i];
+    return z*Math.exp(runningMax);
+  };
+  const rows=q.map((_,i)=>{
+    const before=base.value.output[i][0], after=current.value.output[i][0];
+    const z=normalizer(base,i), total=normalizer(current,i), w=i%2?1:2;
+    const numerator=w*m*(m+1)/2;
+    // Closed forms for this single synthetic input, separate from the
+    // native runner's chunked, log-rescaled algorithm.
+    const errors=[z-m*w,total-(m*w+n-m),before-(m+1)/2,after-numerator/(m*w+n-m)];
+    if (!errors.every(x=>Number.isFinite(x)&&Math.abs(x)<1e-10)) throw Error('有效长度实验与解析结果不符');
+    return {before,after,z,total,share:(total-z)/total};
+  });
+  const first=rows[0];
+  const probes=new Map([
+    ['prob',{a:0,b:first.share,metric:'首行补位份额'}],
+    ['context',{a:first.before,b:first.after,metric:'首行读出'}],
+  ]);
+  const padding={kind:'padding',m,n,rows};
+  return {current,base,padding,probes,scope:`Wan 长度算例 · N = ${n} · M = ${m} · 头宽 2，标量 V`};
+}
+
+export function runExperiment(core, model, id, valid=6) {
   const edit = interventions[model]?.find(n => n.id === id);
   if (!edit) throw RangeError('该模型不支持此干预');
-  const result = model === 'wan' ? wanBlock(core, id) : jointRead(core);
-  return { ...result, edit };
+  const result = id==='padding' ? paddingRead(core,valid) : model === 'wan' ? wanBlock(core, id) : jointRead(core);
+  return { ...result, edit, shape: experimentShape(result) };
 }

@@ -1,6 +1,22 @@
 import { executionTree, projectExecution, paths } from './atlas-execution.js';
 import { drawFigure, escape, format, reading } from './atlas-figure.js';
 import { interventions, runExperiment } from './atlas-experiment.js';
+import { createSurface } from './atlas-surface.js';
+import { mathById, structures, structureURL, executionSearch, replaceExecution } from './atlas-math.js';
+import { projectMathematics, mathAt } from './atlas-projection.js';
+import { handoffs, timeLabel, timeSpans } from './atlas-time.js';
+import { renderStructure, createReader } from './atlas-reader.js';
+import { trailFor } from './atlas-trails.js';
+import { createClosureView } from './atlas-closure-view.js';
+import { continuityWindow } from './atlas-continuity.js';
+import { valueLife } from './atlas-values.js';
+import { drawObservation } from './atlas-observation.js';
+import { renderDock } from './atlas-dock.js';
+import { drawMicro } from './atlas-micro-figure.js';
+import { createInstructionPanel, microStamp } from './atlas-micro-panel.js';
+import { historyHops, historyStep, instructions } from './atlas-instructions.js';
+import { retainedAt, retainedIn, retainedMarkup } from './atlas-retained.js';
+import { createPlayback } from './atlas-play.js';
 
 const targets = { encode: 'encode', entry: 'entry', attention: 'attention', write: 'write', loop: 'head', decode: 'decode' };
 const initial = { encode: 'vae', entry: 'patch', attention: 'q', cross: 'crossq', write: 'up', head: 'vhead', decode: 'decode0' };
@@ -12,6 +28,20 @@ const external = (url, title) => url && /^(https?:\/\/|\/(?!\/)|\.\.?\/)/.test(u
 function renderReadout(tree, n, result) {
   const probe = reading(tree, result, n);
   const heading = `<p class="af-scope">${escape(result.scope)} · 已复跑</p>`;
+  const figure = drawObservation(result.shape,n.id);
+  if (result.padding) {
+    const {rows,n:capacity,m}=result.padding;
+    const {before,after,z,total,share}=rows[0];
+    const effect=m===capacity?'没有补位，八行读出均保持。':
+      `第 1 行分母从 ${format(z)} 变为 ${format(total)}。补位分走 ${format(100*share)}% 的权重，分子保持。`;
+    return heading+`<h4>第 1 行读出 ${format(before)} → ${format(after)}</h4>
+      ${figure}<p>${effect}</p>
+      <div class="af-trace">${button('goto','kPacked','截取 K')}${button('goto','vPacked','截取 V')}${button('goto','prob','查分母')}${button('goto','context','看读出')}</div>
+      <details><summary>复算这 8 行</summary>
+        <p>奇数行查询为 (1, 0)，偶数行为 (0, 1)。有效键均为 (√2 ln 2, 0)，值为 1 至 ${m}。先只传有效键值，再把两者补零到 8 行后全部传入。查询保持不变。</p>
+        <p>除以 √2 后，有效键的指数权重在奇数行是 2，在偶数行是 1。补零键的指数权重均为 1。用解析结果逐行核对分母和读出，并通过在线注意力引擎复跑。此对照只改变可读范围。</p>
+      </details>`;
+  }
   if (result.demo) {
     const { dense, current, rows } = result.demo;
     const bars = rows.map(row => `<div class="af-pair"><span>${row.id}</span><div>
@@ -19,6 +49,7 @@ function renderReadout(tree, n, result) {
       </div><span>${(100 * row.denseProb).toFixed(1)} → ${(100 * row.currentProb).toFixed(1)}%</span></div>`).join('');
     return heading + `<h4>音频份额 ${format(dense.audioShare)} → ${format(current.audioShare)}</h4>
       <p>两条音频边的质量合计仍为 4。删除 V:1 后，共同分母从 ${format(dense.denominator)} 降到 ${format(current.denominator)}。</p>
+      ${figure}<p>三种份额相加为 1。越靠近某个顶点，该组份额越大。这里的图文只有一个键，没有独立的参考帧键。</p>
       <p>每个键的概率，上行为基线，下行为干预。</p>
       <div class="af-plot" aria-label="每个键在干预前后的概率">${bars}</div>
       <p>加权读取值 ${format(dense.output)} → ${format(current.output)}</p>
@@ -43,10 +74,13 @@ function renderReadout(tree, n, result) {
         <p>${prob ? '查询 × 键' : '行 × 特征'}<br>蓝减，橙增<br>色深按本图最大值归一<br>≤ 10⁻¹² 留白</p></div>
       <p>坐标 [${probe.coordinate.join(', ')}] 的值从 ${format(probe.a)} 变为 ${format(probe.b)}。</p>` + body;
   } else body = '<p>选中操作没有绑定教学张量。可沿下面的结果定位到实算节点。</p>' + body;
-  return heading + body;
+  const steps = result.shape.rows.map(r=>button('measure',r.id,r.label)).join('');
+  return heading + `<h4>扰动沿哪几行继续传播？</h4>${figure}
+    <p>色阶按每行六个特征中最大的绝对差分档，从浅到深。点下方位置查看该处张量。</p>
+    <div class="af-trace">${steps}</div>` + body;
 }
 
-export function mountExecution(host, { model, context, nodes, instance, runtime }) {
+export function mountExecution(host, { model, context, nodes, instance, runtime, base, switchModel }) {
   const spec = paths[model];
   const wan = model === 'wan';
   const abort = new AbortController();
@@ -56,9 +90,13 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
   const modules = interventions[model];
   const on = (el, key, fn) => el.addEventListener(key, fn, { signal: abort.signal });
   const get = name => host.querySelector('[data-' + name + ']');
-  let tree = executionTree(model);
-  let view, selected, runtimeAPI, result, generation = 0, zoom = 1;
-  let compact;
+  const opening = mathById.get(context?.math);
+  const at = (value, limit) => Number.isInteger(value) && value >= 0 && value < limit ? value : 0;
+  let tree = executionTree(model, at(context?.step, spec.calls), at(context?.layer, spec.layers),
+    {fused:context?.fused || (context?.variant==='fused' && !context?.op?.startsWith('refine'))});
+  let view, math, selected, runtimeAPI, result, generation = 0;
+  let compact, guide;
+  let nextLine=context?.line, nextVariant=context?.variant;
   const anchors = [
     ['prompt', '请求输入'], ['encode', '条件编码'], ['entry', '入口与坐标'], ['attention', wan ? '自注意力' : '联合注意力'],
     ...(wan ? [['cross', '交叉注意力']] : []), ['write', '前馈写回'], ['head', '输出与更新'], ['decode', '解码'],
@@ -69,22 +107,52 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
       <label>预测<select data-step>${options(spec.calls)}</select></label>
       <label>主干层<select data-layer>${options(spec.layers)}</select></label>
       <select data-locate aria-label="定位计算阶段"><option value="">沿计算树定位</option>${anchors.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+      <select data-math-index aria-label="定位数学结构"><option value="">数学结构</option>${structures.map(n => `<option value="${n.id}">${n.name}</option>`).join('')}</select>
       <button type="button" data-collapse>收拢</button>
       <button type="button" data-lab>实验</button>
       <div class="af-zoom"><button type="button" data-less aria-label="缩小计算图">−</button><button type="button" data-fit aria-label="图宽适配">100%</button><button type="button" data-more aria-label="放大计算图">+</button></div>
       <button type="button" data-svg>导出 SVG</button>
     </div>
     <div class="af-body">
-      <div class="af-canvas" data-drawing tabindex="0" aria-label="可滚动计算树"></div>
+      <div class="af-stage">
+        <div class="af-clock">
+          <button type="button" data-prev-op aria-label="上一个操作">←</button>
+          <div class="af-time">
+            <div><strong data-stamp></strong><span data-count></span></div>
+            <input type="range" data-clock min="1" step="1" max="${tree.clock.total}" aria-label="按逻辑次序定位操作" />
+            <span class="af-live-track" aria-hidden="true"><i data-value-span hidden></i></span>
+          </div>
+          <button type="button" data-next-op aria-label="下一个操作">→</button>
+          <button type="button" data-play-source hidden>▶ 本段</button>
+          <button type="button" data-continuity title="缩到三层，追踪每种模态的延续">跨层</button>
+          <button type="button" data-semantic title="缩小显示数学结构，放大还原操作">数学层</button>
+          <button type="button" data-inside title="展开此处实际求值、视图、搬运与读写">源码层</button>
+        </div>
+        <div class="af-fields" data-outlines aria-label="闭包图层"></div>
+        <div class="af-canvas" data-drawing tabindex="0" aria-label="计算图。滚动浏览，按住 Ctrl 加滚轮或双指缩放，左右方向键逐项移动。"></div>
+      </div>
       <aside class="af-panel" data-panel aria-label="当前操作和干预">
+        <details class="af-retained" data-retained hidden>
+          <summary>此处还要保留哪些值</summary>
+          <div data-retained-list></div>
+        </details>
+        <div data-micro-panel hidden></div>
+        <div data-guide hidden></div>
+        <div data-boundaries hidden></div>
+        <div data-structure></div>
         <div data-explain></div>
+        <div data-handoffs></div>
+        <div data-usage hidden></div>
         <section class="af-lab">
           <h3>模块实验</h3>
-          <p>${wan ? '使用缩小的单层教学块，比较干预前后的张量。' : '单查询读取图文、左右声道和两个视频键。'} 数值来自合成输入，未加载模型权重。</p>
+          <p>${wan ? '用教学块或单头注意力比较干预前后的读出。' : '单查询读取图文、左右声道和两个视频键。'} 数值来自合成输入，未加载模型权重。</p>
           <div class="af-run">
             <select data-edit aria-label="选择干预">${modules.map(n => `<option value="${n.id}">${n.label}</option>`).join('')}</select>
             <button type="button" data-run>运行对照</button>
           </div>
+          <label class="af-pad-control" data-pad-control hidden>有效键值行数 M
+            <select data-pad-count>${Array.from({length:8},(_,i)=>`<option ${i===5?'selected':''}>${i+1}</option>`).join('')}</select> / 8
+          </label>
           <p role="status" data-feedback></p>
           <div data-readout></div>
           <button type="button" data-clear hidden>清除实验</button>
@@ -93,11 +161,58 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
         <div data-neighbors></div>
       </aside>
     </div>
-    <div class="af-key"><span>↓ 计算顺序，间距与耗时无关</span><span>箭头从输出指向读取它的操作</span><span>＋ 展开子图</span><span data-scope></span></div>`;
+    <div class="af-key"><span data-axis-caption>↓ 逻辑次序 τ · 组内按求值先后错开 · // 折叠</span><span class="af-life-key">■ 产生　● 读取　○ 已折叠</span><span>Ctrl + 滚轮缩放</span><span data-scope></span></div>`;
   const drawing = get('drawing');
   const panel = get('panel');
+  const updateInstruction = createInstructionPanel(get('micro-panel'));
   const feedback = get('feedback');
   const edit = get('edit');
+  const paddingOps=new Set(['validLength','patch','qPacked','kPacked','vPacked','scores','prob','context']);
+  const updatePadding=()=>{get('pad-control').hidden=!wan||edit.value!=='padding';};
+  const structure = get('structure');
+  const readEssay = createReader(base, abort.signal);
+  const surface = createSurface(drawing, {
+    uid, signal: abort.signal, start: context?.level==='source'?1.54:context?.level === 'continuity' ? .38 : opening && context?.level !== 'ops' ? .62 : 1,
+    refine(n) {
+      if (n.jump || n.group) jumpTo(tree.clock.at(n.first));
+      else { selected=n.id; highlight(false,false); }
+    },
+    change(z, level) {
+      const percent = Math.round(z * 100) + '%';
+      if (get('fit').textContent !== percent) get('fit').textContent = percent;
+      get('less').disabled = z <= .36;
+      get('more').disabled = z >= 2;
+      if (drawing.dataset.level !== level) {
+        const previous = drawing.dataset.level;
+        drawing.dataset.level = level;
+        get('semantic').textContent = level === 'math' ? '看操作' : '数学层';
+        get('semantic').setAttribute('aria-pressed', String(level === 'math'));
+        get('continuity').setAttribute('aria-pressed', String(level === 'continuity'));
+        const inside=level==='source';
+        get('play-source').hidden=!inside;
+        get('inside').setAttribute('aria-pressed',String(inside));
+        get('inside').textContent=inside?'回操作':'源码层';
+        get('axis-caption').textContent=inside?'↓ 源码求值次序 · 同高来自一次拆分 · 虚线按需执行':
+          level==='continuity'?'↓ 跨层延续 · // 折叠':'↓ 逻辑次序 τ · 组内按求值先后错开 · // 折叠';
+        if (previous) {
+          const n=view.nodes.get(selected);
+          // A change between two concrete views does not change the
+          // selected operation, its lifetime or the surrounding essay.
+          const sameOp = previous==='ops' && inside || previous==='source' && level==='ops';
+          if (sameOp) updateAddress(n,mathAt(math,n).family);
+          showTime(n,sameOp);
+          if (!sameOp) describeStructure(n);
+          panel.scrollTop=0;
+        }
+      }
+    },
+  });
+  const fields = createClosureView({
+    bar: get('outlines'), box: get('boundaries'), surface, initial: context?.field, compare: context?.compare,
+    signal: abort.signal, change: () => describeStructure(view.nodes.get(selected)),
+  });
+  get('step').value = tree.step;
+  get('layer').value = tree.layer;
   if (wan && group === 'write') edit.value = 'ffn';
   if (wan && group === 'cross') edit.value = 'text';
   if (wan && context?.id.includes('ROPE')) edit.value = 'rope';
@@ -106,7 +221,10 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
     const n = tree.records.get(id);
     if (!n) return;
     n.parents.forEach(p => expanded.add(p));
-    if (n.group && expanded.has(id)) id = n.children[0];
+    if (n.group && expanded.has(id)) {
+      locate(n.children[0]);
+      return;
+    }
     selected = id;
   }
   function expand(id) {
@@ -116,20 +234,188 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
     const preferred = !wan && id === 'decode' ? 'unpack' : initial[id];
     locate(preferred || n.children[0]);
   }
-  function center() {
-    const node = view.nodes.get(selected);
-    const svg = drawing.firstElementChild;
-    const ratio = svg.clientWidth / svg.viewBox.baseVal.width;
-    drawing.scrollTop = (node.y + node.height / 2) * ratio - drawing.clientHeight * .44;
-    drawing.scrollLeft = Math.max(0, node.x * ratio - drawing.clientWidth / 2);
+  function describeStructure(n) {
+    const abstract = surface.abstract;
+    const node = mathAt(math, n);
+    const previous = structure.querySelector('[data-chapter="' + node.family + '"] [data-article][data-loaded]');
+    structure.innerHTML = renderStructure(tree, math, n, abstract, base);
+    if (previous && !previous.hidden) {
+      structure.querySelector('[data-article]').replaceWith(previous);
+      const button = structure.querySelector('[data-essay]');
+      button.setAttribute('aria-expanded', 'true');
+      button.textContent = '收起推导';
+    }
+    if (abstract) get('explain').before(structure);
+    else get('handoffs').after(structure);
+    get('math-index').value = node.family;
+    updateGuide();
+    updateAddress(n,node.family);
   }
-  function resize() {
-    const svg = drawing.firstElementChild;
-    const width = Math.min(drawing.clientWidth, 890);
-    svg.style.width = Math.round(width * zoom) + 'px';
-    get('fit').textContent = Math.round(zoom * 100) + '%';
-    get('less').disabled = zoom <= .6;
-    get('more').disabled = zoom >= 2;
+  function updateAddress(n,family) {
+    // A copied address reopens the same occurrence, even when a formula
+    // has several applications. Other query parameters belong to the page.
+    const q=new URLSearchParams(executionSearch(location));
+    if (!surface.abstract && surface.level!=='source' && !fields.active && !q.has('math')) return;
+    const params = new URLSearchParams(structureURL('', model, family, tree.step, tree.layer, n.id));
+    params.forEach((value, key) => q.set(key, value));
+    if (surface.level === 'math') q.delete('level');
+    else q.set('level', surface.level);
+    if (surface.level==='source') {
+      q.set('line',surface.instruction.id);
+      q.set('variant',surface.source.variant);
+    } else {
+      q.delete('line');
+      q.delete('variant');
+    }
+    if (tree.fused) q.set('qkv','fused');
+    else q.delete('qkv');
+    if (fields.active) q.set('field', fields.active);
+    else q.delete('field');
+    if (fields.comparison) q.set('compare', fields.comparison);
+    else q.delete('compare');
+    replaceExecution(q);
+  }
+  function startGuide(key) {
+    const item = mathById.get(key);
+    const points = trailFor(tree, key);
+    guide = { key, points, index: 0 };
+    const box = get('guide');
+    box.hidden = false;
+    box.innerHTML = `<div class="af-math-card af-guide" data-chapter="${key}" style="--ink-math:${item.color};--tint-math:${item.tint}">
+      <div class="af-math-name"><strong>${item.name} · 图上跟读</strong>${button('stop-guide', '', '结束')}</div>
+      <div class="af-steps">${points.map((p, i) => `<button type="button" data-guide-at="${i}" aria-label="${i+1} · ${escape(p.title)}">${i+1}</button>`).join('')}</div>
+      <h3 data-landmark></h3><p data-reason></p>
+      <div class="af-options">${button('guide-prev', '', '上一处')}${button('guide-next', '', '下一处')}
+        <button type="button" data-essay="${key}" aria-expanded="false">展开推导</button></div>
+      <div class="af-essay" data-article hidden></div></div>`;
+    visit(0);
+  }
+  function visit(index) {
+    const point = guide?.points[index];
+    if (!point) return;
+    guide.index = index;
+    jumpTo(point);
+  }
+  function updateGuide() {
+    if (!guide) return;
+    const { points, index } = guide;
+    const point = points[index];
+    const here = point.index === tree.records.get(selected).first && point.id === selected;
+    for (const b of get('guide').querySelectorAll('[data-guide-at]'))
+      b.setAttribute('aria-pressed', String(here && Number(b.dataset.guideAt) === index));
+    get('landmark').textContent = (index + 1) + ' / ' + points.length + '　' + point.title;
+    get('reason').textContent = here ? point.hint : '正在查看其他操作。点序号可以回到这条路径。';
+    get('guide-prev').disabled = !index;
+    get('guide-next').disabled = here && index === points.length - 1;
+    get('guide-next').textContent = here ? '下一处' : '返回此处';
+    get('guide-next').dataset.index = index + Number(here);
+  }
+  function adjacent(n, forward) {
+    if (n.group || n.jump) return tree.clock.at(forward ? n.first : n.last);
+    return tree.clock.at(n.first + (forward ? 1 : -1));
+  }
+  function showLife(n) {
+    const span = get('value-span'), box = get('usage');
+    box.hidden = span.hidden = true;
+    span.parentElement.removeAttribute('title');
+    box.replaceChildren();
+    if (n.group || n.jump) return;
+    const life = valueLife(tree,n);
+    const { birth, first, last, count, groups } = life;
+    const destination = point => {
+      const name = tree.records.get(point.id).label;
+      if (point.zone === 'request') return name;
+      if (point.zone === 'decode') return '解码 · '+name;
+      const where = '预测 '+(point.step+1)+(point.zone==='block'?' · 层 '+(point.layer+1):'');
+      return where+' · '+name;
+    };
+    const anchor = (p,title) => button('value-at',p.index,title+'　'+(p.index+1)+' · '+destination(p));
+    const description = count ? '产生于 '+(birth.index+1)+' · 被直接读取 '+count+' 次'
+      : ['rgb','delivery'].includes(n.id) ? '在此交付输出' : '这条路径没有后续读取';
+    const summary = count ? anchor(first,count>1?'首读':'读者') + (count>1 ? anchor(last,'末读'):'') : '';
+    const sites = groups.map(g=> (g.count>1 ? anchor(g.first,'首处') + anchor(g.last,'末处') +
+      `<p>${escape(tree.records.get(g.id).label)}共读取 ${g.count} 次</p>` : anchor(g.first,'读者'))).join('');
+    const details = life.inputs.map(p=>anchor(p,'来源')).join('') + (count>2 ? sites : '');
+    box.hidden = false;
+    box.innerHTML = `<section class="af-usage" data-value="${n.id}" data-read-count="${count}"><strong>${escape(n.label)} · 值的寿命</strong>
+      <p>${description}</p>${summary}
+      <details><summary>核对读取位置</summary>${details}
+        <p>序号按依赖排列。末读表示此后没有操作直接读取这个版本。间接影响可以沿后续状态继续传播，显存释放时刻由实现决定。</p>
+      </details></section>`;
+    if (!last) return;
+    span.hidden = false;
+    span.style.left = 100*birth.index/(tree.clock.total-1)+'%';
+    span.style.width = 100*(last.index-birth.index)/(tree.clock.total-1)+'%';
+    span.parentElement.title = '当前值的可读区间 '+(birth.index+1)+'–'+(last.index+1);
+  }
+  function showRetained(n) {
+    const section=get('retained');
+    section.hidden=surface.abstract || !!n.group || !!n.jump;
+    if (!section.open || section.hidden) return;
+    const cut=surface.level==='source'?retainedIn(surface.source,surface.instruction):retainedAt(tree,tree.clock.at(n.first));
+    const host=get('retained-list');
+    host.innerHTML=retainedMarkup(cut);
+    host.scrollTop=0;
+  }
+  on(get('retained'),'toggle',()=>showRetained(view.nodes.get(selected)));
+  function showTime(n, local=false) {
+    const { clock } = tree;
+    const spans = timeSpans(tree, n.members);
+    const label = ([a,b]) => a === b ? String(a + 1) : (a + 1) + '–' + (b + 1);
+    const range = label(spans[0]) + (spans.length > 1 ? '…' : '');
+    const micro=surface.level==='source';
+    const detail=n.parallel&&n.parallel[0]!=='prompt'?(n.fused?' · 同次输出':
+      ' · 组内 '+(n.parallel.indexOf(n.finish)+1)+'/'+n.parallel.length):'';
+    const basis='τ '+(n.tick+1)+detail;
+    updateInstruction(tree,micro ? surface.source : null,micro ? surface.instruction : null);
+    get('stamp').textContent = basis+'  ·  '+(micro?microStamp(surface.instruction):timeLabel(tree,n)+(n.group || n.jump ? '' : ' · ' + n.label));
+    get('stamp').title = get('stamp').textContent;
+    showRetained(n);
+    if (!local) showLife(n);
+    get('count').textContent = range + ' / ' + clock.total;
+    get('count').title = '逐项序号 ' + spans.map(label).join('、') + '。同组内按源码求值次序错开，分数表示图上的相对位置。';
+    get('clock').value = n.first + 1;
+    get('clock').setAttribute('aria-valuetext', timeLabel(tree, n) + ' · ' + n.label);
+    for (const [button, point] of [[get('prev-op'), adjacent(n, false)], [get('next-op'), adjacent(n, true)]]) {
+      button.disabled = !point;
+      if (micro) {
+        const step=nextInstruction(button===get('next-op'));
+        button.disabled=!step;
+        button.title=step?.label||'已到边界';
+        continue;
+      }
+      button.title = point ? (n.group || n.jump ? '进入范围 · ' : '') + tree.records.get(point.id).label +
+        ' · 逻辑顺序，与耗时无关' : '已到边界';
+    }
+    if (local) return;
+    const links = handoffs(tree, n.id);
+    get('handoffs').innerHTML = links.map((link, i) =>
+      `<button type="button" data-handoff="${i}">${link.label} → ${escape(tree.records.get(link.id).label)}</button>`).join('');
+  }
+  function jumpTo(point) {
+    if (!point) return;
+    const same = tree.step === point.step && tree.layer === point.layer;
+    if (!same) {
+      resetResult();
+      tree = executionTree(model, point.step, point.layer,tree);
+      get('step').value = tree.step;
+      get('layer').value = tree.layer;
+    }
+    locate(point.id);
+    if (same && view.nodes.has(selected)) highlight(false, true);
+    else render();
+  }
+  function enterStructure(key) {
+    const item = mathById.get(key);
+    if (!item) return;
+    showOperation(item[model]);
+    surface.setZoom(.62);
+  }
+  function showOperation(id, focus = false) {
+    if (!tree.records.has(id)) return;
+    locate(id);
+    if (view.nodes.has(selected)) highlight(focus, true);
+    else render({ focus });
   }
   function source(n) {
     const topics = nodes.filter(r => r.model === model && r.stageKey === n.stage && r.kind === 'topic');
@@ -144,12 +430,16 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
       if (path.includes('write')) edit.value = 'ffn';
       else if (path.includes('cross') || n.id === 'text') edit.value = 'text';
       else if (['qrope', 'krope'].includes(n.id)) edit.value = 'rope';
+      else if (['validLength','qPacked','kPacked','vPacked'].includes(n.id)) edit.value = 'padding';
     }
+    updatePadding();
     const trail = n.parents.map(id => button('fold', id, '− ' + tree.records.get(id).label)).join('');
     const path = n.path || (['attention', 'write'].includes(n.stage) && !n.jump && !['before', 'after'].includes(n.id) ? tree.floor.parameterScope : '');
     get('explain').innerHTML = `<div class="af-trail">${trail}</div>
       <p class="af-phase">${escape(n.section)}</p>
       <h2>${escape(n.label)} <small>${escape(n.value)}</small></h2>
+      ${renderDock(tree,n)}
+      ${wan && paddingOps.has(n.id) && !result?.padding?button('domain-run','padding','试算补零行的影响'):''}
       <p class="af-detail">${escape(n.detail)}</p>
       ${path ? `<code>${escape(path)}</code>` : ''}${source(n)}
       ${n.group ? button('expand', n.id, '展开此模块') : n.jump ? button('expand', n.id, '在这里展开') : ''}`;
@@ -162,7 +452,8 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
       }).join('');
     };
     get('neighbors').innerHTML = peers(n.inputs, '读取自', true) + peers(n.outputs, '交给', false);
-    get('scope').textContent = tree.expert + ' · ' + tree.time;
+    get('scope').textContent = n.zone==='request'?'首次预测之前 · 每个请求一次':
+      n.zone==='decode'?'最后一次更新之后 · 解码输出':tree.expert + ' · ' + tree.time;
     get('readout').innerHTML = result ? renderReadout(tree, n, result) : '';
     get('clear').hidden = !result;
     const probe = reading(tree, result, n);
@@ -171,35 +462,38 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
     get('observe').replaceChildren();
     panel.scrollTop = 0;
   }
-  // A changed selection only restyles two bubbles and their incident edges.
-  // Keep the SVG and the scroll position stable when reading adjacent values.
+  // Request and decode nodes are unique. Opening one by name or by a
+  // wire should show the same boundary as stepping to it on the clock.
+  function atBoundary() {
+    const op=tree.records.get(selected);
+    if (op?.zone!=='request' && op?.zone!=='decode') return false;
+    const {step,layer}=tree.clock.at(op.first);
+    if (tree.step===step && tree.layer===layer) return false;
+    resetResult();
+    tree=executionTree(model,step,layer,tree);
+    get('step').value=step;
+    get('layer').value=layer;
+    return true;
+  }
   function highlight(focus, align) {
-    const prev = drawing.querySelector('[aria-pressed="true"]');
-    const next = drawing.querySelector('[data-op="' + selected + '"]');
+    if (atBoundary()) return render({focus,align:true});
     const point = view.nodes.get(selected);
-    prev?.setAttribute('aria-pressed', 'false');
-    next.setAttribute('aria-pressed', 'true');
-    const layer = drawing.querySelector('[data-op]');
-    for (const path of drawing.querySelectorAll('[data-tracing]')) {
-      path.removeAttribute('data-tracing');
-      path.setAttribute('marker-end', 'url(#' + uid + '-muted)');
-    }
-    for (const key of [...point.inputs.map(a => a + '/' + selected), ...point.outputs.map(b => selected + '/' + b)]) {
-      const path = drawing.querySelector('[data-read="' + key + '"]');
-      path.dataset.tracing = '';
-      path.setAttribute('marker-end', 'url(#' + uid + '-active)');
-      layer.before(path);
-    }
-    if (align) center();
+    surface.mark(point, focus, align,nextLine,nextVariant);
+    nextLine=null;
+    nextVariant=null;
     inspect(point);
-    if (focus) next.focus({ preventScroll: true });
+    showTime(point);
+    fields.update(tree, point);
+    describeStructure(point);
   }
   function render({ focus = false, align = true } = {}) {
+    playback.stop();
+    atBoundary();
     view = projectExecution(tree, expanded);
+    math = projectMathematics(tree);
     selected = view.owner.get(selected) || selected;
     compact = drawing.clientWidth < 620;
-    drawing.innerHTML = drawFigure(tree, view, { experiment: result, uid, small: compact });
-    resize();
+    surface.mount(tree, view, math, result, compact);
     highlight(focus, align);
   }
   function resetResult() {
@@ -211,8 +505,9 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
   function move(unit, index) {
     resetResult();
     get(unit).value = index;
-    tree = executionTree(model, Number(get('step').value), Number(get('layer').value));
-    if (!tree.records.has(selected) || tree.records.get(selected).jump) locate(unit === 'step' ? 'entry' : 'residual');
+    tree = executionTree(model, Number(get('step').value), Number(get('layer').value),tree);
+    const op=tree.records.get(selected);
+    if (!op || op.jump || op.zone==='request' || op.zone==='decode') locate(unit === 'step' ? 'clock' : 'residual');
     render();
   }
   function activate(id) {
@@ -220,11 +515,24 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
     if (n.jump) {
       selected = n.id;
       move(n.jump.unit, n.jump.index);
-      drawing.querySelector('[data-op="' + selected + '"]').focus({ preventScroll: true });
+      drawing.querySelector('[data-live=true] [aria-pressed=true]').focus({ preventScroll: true });
       return;
     }
     if (n.group) { expand(id); render({ focus: true }); }
     else { selected = id; highlight(true, false); }
+  }
+  function activateMath(id) {
+    const node = math.nodes.get(id);
+    const same = mathAt(math, view.nodes.get(selected)).id === id;
+    if (same && node.jump && tree.records.get(selected).jump) { activate(selected); return; }
+    if (!same || tree.records.get(selected).group) showOperation(node.focus, true);
+    if (same) surface.setZoom(1);
+  }
+  function activateJourney(id) {
+    const target = surface.journey(id);
+    if (!target) return;
+    fields.select(target.field);
+    jumpTo({ ...target, id: target.op });
   }
   async function experiment() {
     const ticket = ++generation;
@@ -234,11 +542,13 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
     try {
       runtimeAPI ||= await import(/* @vite-ignore */ runtime);
       if (ticket !== generation || abort.signal.aborted) return;
-      result = runExperiment(runtimeAPI.core, model, choice);
+      result = runExperiment(runtimeAPI.core, model, choice, Number(get('pad-count').value));
       locate(result.edit.focus);
       feedback.textContent = '已比较 · ' + result.edit.label;
       render();
-      panel.scrollTop = get('feedback').offsetTop - 60;
+      if (surface.level!=='ops') surface.setZoom(1,null,false);
+      panel.scrollTop = panel.clientHeight>570 ? edit.closest('section').offsetTop-10
+        : result.padding ? get('pad-control').offsetTop-8 : feedback.offsetTop-54;
     } catch (error) {
       if (ticket !== generation || abort.signal.aborted) return;
       feedback.textContent = '执行失败，可重试。' + error.message;
@@ -258,52 +568,272 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
     el.querySelectorAll('[id]').forEach(item => { item.id = uid + '-' + item.id; });
   });
   function download() {
-    const svg = drawFigure(tree, projectExecution(tree, expanded), { experiment: result, uid, interactive: false });
+    const projection = surface.abstract ? projectMathematics(tree) : projectExecution(tree, expanded);
+    const options = { experiment: result, uid, interactive: false, closures: fields.enabled, selected };
+    const micro=surface.level==='source';
+    const svg = micro ? drawMicro(tree,surface.source,{...options,small:compact,selected:surface.instruction.id}):
+      surface.level === 'continuity' ? continuityWindow(tree,options).svg : drawFigure(tree, projection, options);
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${model}-step-${tree.step + 1}-block-${tree.layer}${result ? '-' + result.edit.id : ''}.svg`;
+    a.download = `${model}-step-${tree.step + 1}-block-${tree.layer}${micro?'-source-'+surface.source.site.key+'-'+surface.source.variant:surface.abstract ? '-' + surface.level : ''}${result&&!micro ? '-' + result.edit.id : ''}.svg`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  function updateDock(pair,trial='',focus='') {
+    const dock=get('dock');
+    if (!dock) return;
+    dock.outerHTML=renderDock(tree,view.nodes.get(selected),pair,trial);
+    if (focus) get(focus)?.focus({preventScroll:true});
+  }
+  function chooseLine(id,focus=false,align=true) {
+    const target=surface.source?.nodes.get(id);
+    if (!target) return;
+    nextLine=target.id;
+    const op=target.results?.includes(selected)?selected:target.results?.[0]||target.op;
+    if (op===selected && surface.level==='source') {
+      const n=view.nodes.get(selected);
+      surface.mark(n,focus,align,nextLine);
+      nextLine=null;
+      showTime(n,true);
+      updateAddress(n,mathAt(math,n).family);
+      panel.scrollTop=0;
+      return;
+    }
+    if (op!==selected && tree.records.has(op)) {
+      locate(op);
+      if (!view.nodes.has(selected)) { render({focus,align}); return; }
+    }
+    highlight(focus,align);
+  }
+  function nextInstruction(forward) {
+    const micro=surface.source;
+    const here=surface.instruction;
+    const list=[...micro.nodes.values()];
+    const next=list[list.indexOf(here)+(forward?1:-1)];
+    if (next && (forward||!next.origin)) return {local:next.id,label:microStamp(next)};
+    const edge=micro.site.ids.at(forward?-1:0);
+    const point=adjacent(tree.records.get(edge),forward);
+    return point && {point,label:tree.records.get(point.id).label};
+  }
+  function tracePair([a,b],sender=false) {
+    if (!view.nodes.has(a) || !view.nodes.has(b) || selected!==b) {
+      locate(a);
+      locate(b);
+      if (view.nodes.has(a) && view.nodes.has(b)) highlight(false,true);
+      else render();
+    }
+    const fits=surface.showTransfer(a,b,sender);
+    updateDock([a,b]);
+    const target=get('light-wire');
+    if (!target) return;
+    if (!fits) {
+      target.dataset.sourceNext=String(!sender);
+      target.textContent=sender?'看接收':'看来源';
+    }
+    panel.scrollTop=get('dock').offsetTop-10;
+    target.focus({preventScroll:true});
+  }
+  on(host,'change',event=>{
+    if (event.target.hasAttribute('data-local-index')) {
+      chooseLine(event.target.value);
+      get('local-index')?.focus({preventScroll:true});
+    }
+    if (event.target.hasAttribute('data-slot')) updateDock(event.target.value.split('/'),'','slot');
+    if (event.target.hasAttribute('data-trial')) updateDock(get('dock').dataset.dock.split('/'),event.target.value,'trial');
+  });
   on(host, 'click', e => {
+    const pin=e.target.closest('[data-plug]');
+    if (pin) {
+      if (surface.level==='source') { chooseLine(pin.dataset.socket); return; }
+      const graph=surface.abstract ? math : view;
+      const wire=graph.links.find(l=>l.from+'/'+l.to===pin.dataset.plug);
+      if (wire) tracePair(wire.reads[0]);
+      return;
+    }
+    const instruction=e.target.closest('[data-instruction]');
+    if (instruction) { chooseLine(instruction.dataset.instruction,true,false); return; }
     const op = e.target.closest('[data-op]');
     if (op) { activate(op.dataset.op); return; }
+    const mathElement = e.target.closest('[data-math-node]');
+    if (mathElement) { activateMath(mathElement.dataset.mathNode); return; }
+    const journey = e.target.closest('[data-journey]');
+    if (journey) { activateJourney(journey.dataset.journey); return; }
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.goto) {
-      if (view.nodes.has(d.goto)) { selected = d.goto; highlight(true, true); }
-      else { locate(d.goto); render({ focus: true }); }
+    if ('inside' in d) {
+      surface.setZoom(surface.level==='source'?1:1.54,null,true,true);
+      return;
     }
+    if (d.localStep) { chooseLine(d.localStep,true); return; }
+    if (d.cacheHop) {
+      const hop=historyHops(surface.source,surface.instruction)[Number(d.cacheHop)];
+      const destination=historyStep(instructions(tree,selected,hop.variant),hop);
+      nextLine=destination.id;
+      nextVariant=hop.variant;
+      highlight(true,true);
+      return;
+    }
+    if (d.variant) {
+      nextVariant=d.variant;
+      if (surface.source.site.key==='qkv' && (d.variant==='fused')!==tree.fused) {
+        tree=executionTree(model,tree.step,tree.layer,{fused:d.variant==='fused'});
+        render();
+      } else highlight(false,true);
+      get('micro-panel').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
+    if (d.outTo) {
+      showOperation(d.outTo);
+      surface.setZoom(1,null,true,true);
+      return;
+    }
+    if (d.lightWire) { tracePair(d.lightWire.split('/'),d.sourceNext==='true'); return; }
+    if (d.goto) showOperation(d.goto, true);
+    if (d.measure) {
+      showOperation(d.measure);
+      panel.scrollTop = get('feedback').offsetTop - 12;
+      get('readout').querySelector('[data-measure="' + d.measure + '"]').focus({preventScroll:true});
+    }
+    if (d.port) showOperation(d.port);
+    if ('valueAt' in d) jumpTo(tree.clock.at(Number(d.valueAt)));
+    if ('lifetime' in d) jumpTo(fields.selected.points[Number(d.lifetime)]);
+    if ('closeField' in d) fields.select('');
+    if (d.only) fields.isolate();
+    if ('swapFields' in d) fields.swap();
+    if (d.fromOp && d.toOp) {
+      const remote = 'sender' in d;
+      if (!remote) {
+        locate(d.fromOp);
+        locate(d.toOp);
+        render();
+      }
+      const fits = surface.showTransfer(d.fromOp,d.toOp,d.sender==='true');
+      updateDock([d.fromOp,d.toOp]);
+      const link = get('boundaries').querySelector(`[data-from-op="${d.fromOp}"][data-to-op="${d.toOp}"]`);
+      link.setAttribute('aria-pressed','true');
+      if (!fits) {
+        link.dataset.sender = String(d.sender!=='true');
+        link.textContent = (link.dataset.sender==='true'?'看来源 · ':'看接收 · ') +
+          tree.records.get(d.fromOp).label+' → '+tree.records.get(d.toOp).label;
+      }
+      link.focus({preventScroll:true});
+    }
+    if (d.domainRun) {
+      edit.value = d.domainRun;
+      experiment();
+    }
+    if ('prevOp' in d || 'nextOp' in d) walk('nextOp' in d);
+    if ('handoff' in d) jumpTo(handoffs(tree, selected)[Number(d.handoff)]);
+    if (d.occurrence) showOperation(math.nodes.get(d.occurrence).focus);
+    if (d.essay) readEssay(b);
+    if (d.follow) startGuide(d.follow);
+    if ('guideAt' in d) visit(Number(d.guideAt));
+    if ('guidePrev' in d) visit(guide.index - 1);
+    if ('guideNext' in d) visit(Number(d.index));
+    if ('stopGuide' in d) {
+      guide = null;
+      get('guide').hidden = true;
+      get('guide').replaceChildren();
+      panel.scrollTop = 0;
+    }
+    if (d.related) enterStructure(d.related);
+    if (d.counterpart) switchModel({ model: wan ? 'h3' : 'wan', math: d.counterpart },
+      { model, step: tree.step, layer: tree.layer, math: d.counterpart, op: selected });
+    if ('drill' in d) { showOperation(get('member').value, true); surface.setZoom(1); }
+    if ('semantic' in d) surface.setZoom(surface.level === 'math' ? 1 : .62);
+    if ('continuity' in d) surface.setZoom(surface.level === 'continuity' ? .62 : .38);
     if (d.expand) activate(d.expand);
     if (d.fold) { expanded.delete(d.fold); selected = d.fold; render({ focus: true }); }
-    if ('collapse' in d) { expanded.clear(); selected = 'encode'; render(); drawing.scrollTop = 0; }
+    if ('collapse' in d) { expanded.clear(); selected = 'encode'; render(); surface.setZoom(1, null, false); drawing.scrollTop = 0; }
     if ('svg' in d) download();
     if ('lab' in d) {
       panel.scrollTop = edit.closest('section').offsetTop;
       edit.focus({ preventScroll: true });
     }
     if ('more' in d || 'less' in d || 'fit' in d) {
-      zoom = 'fit' in d ? 1 : Math.min(2, Math.max(.6, Math.round((zoom + ('more' in d ? .2 : -.2)) * 10) / 10));
-      resize(); center();
+      surface.setZoom('fit' in d ? 1 : surface.zoom + ('more' in d ? .2 : -.2));
     }
     if ('run' in d) experiment();
     if ('clear' in d) { resetResult(); render(); get('run').focus({ preventScroll: true }); }
   });
+  function walk(forward) {
+    if (surface.level==='source') {
+      const next=nextInstruction(forward);
+      if (!next) return;
+      if (next.local) chooseLine(next.local);
+      else {
+        nextLine=forward?'first':'last';
+        jumpTo(next.point);
+      }
+      return;
+    }
+    const n = tree.records.get(selected);
+    const point = adjacent(n, forward);
+    if (!point) return;
+    jumpTo(point);
+    if (surface.abstract) surface.setZoom(1);
+  }
+  on(get('clock'), 'input', event => {
+    const point = tree.clock.at(Number(event.target.value) - 1);
+    const label = tree.records.get(point.id).label;
+    const stamp = point.zone === 'request' ? '请求' : point.zone === 'decode' ? '解码'
+      : '预测 ' + (point.step + 1) + (point.zone === 'block' ? ' · 层 ' + (point.layer + 1) : '');
+    get('stamp').textContent = 'τ ' + (tree.clock.tickAt(point.index)+1) + '  ·  ' + stamp + ' · ' + label;
+    get('count').textContent = (point.index + 1) + ' / ' + tree.clock.total;
+  });
+  on(get('clock'), 'change', event => {
+    jumpTo(tree.clock.at(Number(event.target.value) - 1));
+    if (surface.abstract) surface.setZoom(1);
+  });
+  on(structure, 'change', e => {
+    if (e.target.matches('[data-member]')) showOperation(e.target.value);
+  });
+  on(get('boundaries'), 'change', e => {
+    if (e.target.matches('[data-module-scope]')) jumpTo(fields.modulePoint(e.target.value));
+    if (e.target.matches('[data-compare-scope]')) {
+      fields.compareWith(e.target.value);
+      if (surface.level === 'continuity') surface.setZoom(.62);
+      get('compare-scope')?.focus({preventScroll:true});
+    }
+    if (e.target.matches('[data-layer-scope]')) {
+      const key = e.target.value;
+      jumpTo(fields.layerPoint(key));
+      surface.setZoom(key === 'main' ? .38 : 1);
+    }
+  });
   on(drawing, 'keydown', e => {
-    if (e.target.dataset.op && (e.key === 'Enter' || e.key === ' ')) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      activate(e.target.dataset.op);
+      walk(e.key === 'ArrowRight');
+      drawing.focus({ preventScroll: true });
+    }
+    if (['+', '=', '-', '0'].includes(e.key)) {
+      e.preventDefault();
+      surface.setZoom(e.key === '0' ? 1 : surface.zoom + (e.key === '-' ? -.2 : .2));
+    }
+    if ((e.target.dataset.op || e.target.dataset.mathNode || e.target.dataset.journey || e.target.dataset.instruction) && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      if (e.target.dataset.op) activate(e.target.dataset.op);
+      else if (e.target.dataset.instruction) chooseLine(e.target.dataset.instruction,true,false);
+      else if (e.target.dataset.journey) activateJourney(e.target.dataset.journey);
+      else activateMath(e.target.dataset.mathNode);
     }
   });
   for (const key of ['step', 'layer']) on(get(key), 'change', e => move(key, Number(e.target.value)));
+  on(get('math-index'), 'change', e => enterStructure(e.target.value));
   on(edit, 'change', () => {
     const choice = edit.value;
     resetResult();
     render({ align: false });
     edit.value = choice;
+    updatePadding();
     panel.scrollTop = edit.closest('section').offsetTop;
+  });
+  on(get('pad-count'),'change',()=>{
+    if (wan && edit.value==='padding') experiment();
   });
   on(get('locate'), 'change', e => {
     if (!e.target.value) return;
@@ -312,14 +842,34 @@ export function mountExecution(host, { model, context, nodes, instance, runtime 
     else locate(id);
     e.target.value = '';
     render();
+    if (surface.abstract) surface.setZoom(1);
   });
+  const playback=createPlayback(host,surface,chooseLine,abort.signal);
+  on(get('inside'),'pointerenter',e=>{ if (e.pointerType==='mouse') surface.previewSource(); });
+  on(get('inside'),'focus',e=>{ if (e.target.matches(':focus-visible')) surface.previewSource(); });
   const observer = new ResizeObserver(() => {
     if (!drawing.clientWidth) return;
     if (compact !== (drawing.clientWidth < 620)) render();
-    else resize();
+    else surface.resize();
   });
-  expand(group);
-  if (context?.id.includes('ROPE')) locate('qrope');
+  if (opening) {
+    const op = tree.records.get(context.op);
+    const chosen = op && mathAt(projectMathematics(tree), op)?.family === opening.id;
+    locate(chosen ? op.id : opening[model]);
+  } else {
+    expand(group);
+    if (context?.id.includes('ROPE')) locate('qrope');
+  }
+  if (context?.level==='source') {
+    const n=tree.records.get(selected);
+    if (n.group||n.jump) {
+      const point=tree.clock.at(n.first);
+      tree=executionTree(model,point.step,point.layer,tree);
+      get('step').value=point.step;
+      get('layer').value=point.layer;
+      locate(point.id);
+    }
+  }
   render();
   get('flow-exit').focus({ preventScroll: true });
   observer.observe(drawing);

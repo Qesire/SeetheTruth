@@ -1,7 +1,7 @@
 ---
 import LayerLedger from './LayerLedger.astro';
 import { hs, visionFloors, languageFloors, refinerFloors, videoEncoderFloors, videoDecoderFloors, audioEncoderFloors, audioDecoderFloors, t5Floors, wanVaeEncoder, wanVaeDecoder } from '../lib/model-side-floors.js';
-import wan from '../data/model-towers/wan.json';
+import wan from '../data/model-towers/wan.json' with { type: 'json' };
 
 const { model = 'h3' } = Astro.props;
 

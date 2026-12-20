@@ -1,5 +1,7 @@
 import { samplePath } from './atlas-path.js';
 import { createGrowthLayout, growthFor } from './atlas-growth.js';
+import { createMathRibbon } from './atlas-ribbon.js';
+import { essays, essayById, essayRequest, mathByStage, mathRequest, executionSearch, replaceExecution } from './atlas-math.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Numerical guard for layout calculations. Interactive zoom stops at the
@@ -107,6 +109,7 @@ function createController(root) {
   // 放大时框按 g 增大、空隙缩短：版式由纯函数模块给出，这里只负责写进 DOM。
   const layout = createGrowthLayout(nodes);
   const rectOf = (node) => layout.rectOf(node);
+  const ribbon = createMathRibbon(svg, byId, rectOf);
   const clearOf = (node) => {
     const band = layout.bandOf(node);
     return node.model === 'wan' ? band.gapBefore : band.gapAfter;
@@ -219,6 +222,8 @@ function createController(root) {
     if (viewCache) return viewCache;
     const box = viewport.getBoundingClientRect();
     const view = { x: 0, y: 0, width: viewport.clientWidth, height: viewport.clientHeight };
+    view.portrait = layout.configure(view.width, view.height, overviewBounds);
+    if (!layout.growth) appliedGrowth = 0;
     if (inspector && inspector.dataset.open === 'true') {
       const pane = inspector.getBoundingClientRect();
       const overlapX = Math.max(0, Math.min(box.right, pane.right) - Math.max(box.left, pane.left));
@@ -248,7 +253,9 @@ function createController(root) {
     ), MIN_SCALE, MAX_SCALE);
   }
   function overviewScale(view = viewRect()) {
-    return fitScale(overviewBounds, view, 0.62, view.width < 600 ? 16 : 40);
+    if (view.portrait) return view.portrait;
+    const adjusted = { ...view, height: view.height - (view.width >= 600 ? 66 : 0) };
+    return fitScale(overviewBounds, adjusted, 0.62, view.width < 600 ? 16 : 40);
   }
   function normalizedCamera(next, view = viewRect()) {
     const z = clamp(next.z, overviewScale(view), MAX_SCALE);
@@ -345,6 +352,15 @@ function createController(root) {
   function fittedCamera(records, maximum = 1.05, padding = 42) {
     const list = records.length ? records : overview;
     const view = viewRect();
+    if (list === overview) {
+      const z = overviewScale(view);
+      layout.apply(1);
+      const bounds = layout.boundsOf(list);
+      return {
+        x: (view.width - bounds.width * z) / 2 - bounds.x * z,
+        y: (view.height - bounds.height * z) / 2 - bounds.y * z - (view.portrait ? 14 : 5), z,
+      };
+    }
     // 框随缩放增大：按目标比例下的版式求适配，迭代几轮收敛。
     let z = fitScale(boundsOf(list), view, maximum, padding);
     for (let pass = 0; pass < 5; pass += 1) {
@@ -814,6 +830,21 @@ function createController(root) {
     const edge = selectionKind === 'edge' ? edgeById.get(selected) : null;
     const source = edge && byId.get(edge.source);
     const target = edge && byId.get(edge.target);
+    const structureList = inspector.querySelector('[data-rt-math]');
+    if (structureList) {
+      structureList.replaceChildren();
+      const record = node || (source?.stageKey ? source : target);
+      for (const item of mathByStage.get(record?.stageKey) || []) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.dataset.openMath = item.id;
+        chip.dataset.mathModel = record.model === 'h3' ? 'h3' : 'wan';
+        chip.style.setProperty('--ink-math', item.color);
+        chip.style.setProperty('--tint-math', item.tint);
+        chip.textContent = item.name + ' · ' + item.formula;
+        structureList.append(chip);
+      }
+    }
     inspector.querySelectorAll('[data-execute]').forEach(button => {
       const sides = [node, source, target].filter(n => n && n.model !== 'shared').map(n => n.model);
       button.hidden = sides.length > 0 && !sides.includes(button.dataset.execute);
@@ -895,13 +926,20 @@ function createController(root) {
   let flow;
   let flowOrigin;
   let flowRequest = 0;
+  const positions = new Map();
   function closeExecution() {
     flowRequest++;
     flow?.destroy();
     flow = null;
+    positions.clear();
     flowHost.hidden = true;
     flowHost.replaceChildren();
     delete root.dataset.executing;
+    if (mathRequest(executionSearch(location))) {
+      const params=new URLSearchParams(executionSearch(location));
+      for (const key of ['model','math','step','layer','op','level','field','compare','line','variant','qkv']) params.delete(key);
+      replaceExecution(params);
+    }
     for (const el of root.querySelectorAll(':scope > [data-flow-inactive]')) {
       el.inert = false;
       delete el.dataset.flowInactive;
@@ -909,11 +947,21 @@ function createController(root) {
     (flowOrigin || viewport).focus({ preventScroll: true });
     flowOrigin = null;
   }
+  function openMath(request, origin) {
+    openExecution(request.model, { ...request, id: 'math-' + request.math }, origin);
+  }
+  function switchModel(request, from) {
+    positions.set(from.model + '/' + from.math, from);
+    const saved = positions.get(request.model + '/' + request.math);
+    openMath(saved || request);
+  }
   async function openExecution(model, context, origin) {
-    if (!flowHost || !flowHost.hidden) return;
+    if (!flowHost || (!flowHost.hidden && origin)) return;
+    flow?.destroy();
+    flow = null;
     cancelAnimation();
     closeSearch();
-    flowOrigin = origin;
+    if (origin) flowOrigin = origin;
     const ticket = ++flowRequest;
     root.dataset.executing = model;
     for (const el of root.querySelectorAll(':scope > .rt-frame, :scope > .rt-toolbar, :scope > .rt-caption')) {
@@ -925,7 +973,8 @@ function createController(root) {
     try {
       const { mountExecution } = await import('./atlas-workbench.js');
       if (ticket !== flowRequest || destroyed) return;
-      flow = mountExecution(flowHost, { model, context, nodes, instance, runtime: root.dataset.runtime });
+      flow = mountExecution(flowHost, { model, context, nodes, instance, runtime: root.dataset.runtime,
+        base: root.dataset.atlasBase, switchModel });
     } catch (error) {
       if (ticket !== flowRequest || destroyed) return;
       flowHost.innerHTML = '<button type="button" data-flow-exit>← 返回根图谱</button><p role="alert">计算树加载失败，请返回重试。</p>';
@@ -1054,7 +1103,22 @@ function createController(root) {
       item.append(button);
       results.append(item);
     });
-    if (!matches.length) {
+    const mathMatches = essays.filter(item => [item.name, item.formula, item.prompt, item.rule, item.slug]
+      .some(value => value.normalize('NFKC').toLocaleLowerCase().includes(query)));
+    for (const note of mathMatches) {
+      const item = document.createElement('div');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.openMath = note.id;
+      button.dataset.mathModel = note.id === 'modalities' || note.id === 'mass' ? 'h3' : 'wan';
+      button.textContent = '数学结构 · ' + note.name;
+      const label = document.createElement('small');
+      label.textContent = note.prompt;
+      button.append(label);
+      item.append(button);
+      results.append(item);
+    }
+    if (!matches.length && !mathMatches.length) {
       const empty = document.createElement(results.matches('ul,ol') ? 'li' : 'p');
       empty.className = 'rt-search-empty';
       empty.textContent = `未找到“${search.value.trim()}”。可试“注意力”或“FFN”。`;
@@ -1117,6 +1181,7 @@ function createController(root) {
     root.dataset.cameraScale = scaleText;
     root.dataset.growth = growth.toFixed(4);
     root.dataset.minScale = overviewScale(view).toFixed(6);
+    ribbon.update(camera, overviewScale(view), view, Boolean(selected));
     canvas.style.transform = `translate(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px) scale(${scaleText})`;
     canvas.style.transformOrigin = '0 0';
     visibleNodes.clear();
@@ -1246,6 +1311,13 @@ function createController(root) {
   }, { capture: true });
   on(root, 'click', (event) => {
     if (event.target.closest('[data-flow-exit]')) { closeExecution(); return; }
+    const cover = event.target.closest('[data-cover]');
+    if (cover) { ribbon.setMode(cover.dataset.cover); requestRender(); return; }
+    const math = event.target.closest('[data-open-math]');
+    if (math) {
+      openMath(essayRequest(essayById.get(math.dataset.openMath),math.dataset.mathModel), math.closest('[data-rt-results]') ? search : math);
+      return;
+    }
     const execute = event.target.closest('[data-execute]');
     if (execute) {
       const edge = edgeById.get(selected);
@@ -1273,12 +1345,17 @@ function createController(root) {
     const result = event.target.closest('[data-rt-search-target], [data-rt-related-target]');
     if (result) { selectNode(result.dataset.rtSearchTarget || result.dataset.rtRelatedTarget); viewport.focus({ preventScroll: true }); }
   });
+  function activateStructure(target) {
+    openMath(essayRequest(essayById.get(target.dataset.rtStructure),target.dataset.mathModel), target);
+  }
   on(viewport, 'click', (event) => {
     if (performance.now() < suppressClickUntil && event.detail !== 0) { event.preventDefault(); event.stopPropagation(); return; }
     if (event.detail > 1) return;
     const node = event.target.closest('[data-node-id]');
     const edge = event.target.closest('[data-edge-id]');
-    if (node) activateNode(node);
+    const structure = event.target.closest('[data-rt-structure]');
+    if (structure) activateStructure(structure);
+    else if (node) activateNode(node);
     else if (edge) selectEdge(edge.dataset.edgeId);
   });
   on(viewport, 'dblclick', (event) => {
@@ -1314,7 +1391,7 @@ function createController(root) {
     if (pointers.size === 1) gesture = {
       kind: 'pan', start: point, last: point, moved: false,
       pointerType: event.pointerType,
-      tapTarget: event.target.closest('[data-node-id], [data-edge-id]'),
+      tapTarget: event.target.closest('[data-node-id], [data-edge-id], [data-rt-structure]'),
     };
     else startPinch();
   });
@@ -1352,7 +1429,7 @@ function createController(root) {
     if (event.type === 'pointerup' && event.pointerType === 'touch' && pointers.size === 1
       && gesture?.kind === 'pan' && gesture.pointerType === 'touch' && !moved && gesture.tapTarget) {
       const point = pointerPosition(event);
-      const released = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-node-id], [data-edge-id]');
+      const released = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-node-id], [data-edge-id], [data-rt-structure]');
       if (released === gesture.tapTarget && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 5) tapTarget = released;
     }
     // A press can also stop a running zoom before its final placement pass.
@@ -1366,7 +1443,8 @@ function createController(root) {
     } else { gesture = null; root.dataset.dragging = 'false'; viewport.dataset.dragging = 'false'; }
     if (tapTarget) {
       consumedTouchTap = true;
-      if (tapTarget.dataset.nodeId) activateNode(tapTarget);
+      if (tapTarget.dataset.rtStructure) activateStructure(tapTarget);
+      else if (tapTarget.dataset.nodeId) activateNode(tapTarget);
       else if (tapTarget.dataset.edgeId) selectEdge(tapTarget.dataset.edgeId);
     }
     persist();
@@ -1382,6 +1460,8 @@ function createController(root) {
   });
   on(viewport, 'keydown', (event) => {
     if (event.target.closest('input, textarea, select, [data-rt-inspector]')) return;
+    const structure = event.target.closest('[data-rt-structure]');
+    if (structure && ['Enter', ' '].includes(event.key)) { event.preventDefault(); activateStructure(structure); return; }
     const edge = event.target.closest('[data-edge-id]');
     if (edge && ['Enter', ' '].includes(event.key)) { event.preventDefault(); selectEdge(edge.dataset.edgeId); return; }
     if (['+', '=', '-', '_'].includes(event.key)) { event.preventDefault(); zoomAt(['+', '='].includes(event.key) ? 1.25 : 1 / 1.25, viewCentre(), true); }
@@ -1486,6 +1566,8 @@ function createController(root) {
   introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 1800);
   root.dataset.rtReady = 'true';
   render();
+  const math = mathRequest(executionSearch(location));
+  if (math && document.querySelector('[data-rt]') === root) openMath(math, viewport);
   // 摘要优先，各层级整组提交，避免同一层在加载过程中出现不同字号。
   const idleQueue = [2, 3].flatMap(tier => Array.from(groups.values())
     .filter(group => !group.tiers[tier]).map(group => ({ group, tier })));
@@ -1511,6 +1593,7 @@ function createController(root) {
 
   function destroy() {
     if (flowHost && !flowHost.hidden) closeExecution();
+    ribbon.destroy();
     persist();
     destroyed = true;
     cancelAnimation();

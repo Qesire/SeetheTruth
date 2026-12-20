@@ -1,4 +1,6 @@
 import test from 'node:test';
+import './atlas-closures.cases.js';
+import './atlas-source.cases.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync, existsSync } from 'node:fs';
@@ -257,39 +259,76 @@ test('model-specific tensor dependencies, tapped conditions and terminal states'
   }
   assert.deepEqual(reads(h3, 'condition'), ['lang49']);
   assert.deepEqual(reads(h3, 'finalText'), ['lang63']);
-  for (const [i, tap] of [8, 16, 24].entries()) assert.deepEqual(reads(h3, 'tap' + i), ['lang' + i, 'vision' + tap]);
+  // DeepStack also indexes the destination with the visual position mask.
+  for (const [i, tap] of [8, 16, 24].entries()) assert.deepEqual(reads(h3, 'tap' + i), ['lang' + i, 'vision' + tap,'tokens']);
   assert.deepEqual(reads(h3, 'context'), ['prob', 'vheads']);
   assert.deepEqual(reads(h3, 'act'), ['up', 'silu']);
   assert.deepEqual(reads(h3, 'vhead'), ['scale']);
   assert.deepEqual(reads(h3, 'ahead'), ['scale']);
   assert.deepEqual(reads(h3, 'unpack'), ['nextV']);
   assert.deepEqual(reads(h3, 'mono'), ['nextA']);
+  assert.deepEqual(reads(h3, 'delivery'), ['rgb','stereo','sampleRate']);
   assert.ok(!h3.records.has('cross'));
+});
+
+test('effective K/V length changes the partition sum even when the discarded values are zero',()=>{
+  const core=require('../../learning_experience_core.js');
+  const t=executionTree('wan');
+  const view=projectExecution(t,new Set(['attention']));
+  for(let m=1;m<=8;m++){
+    const experiment=runExperiment(core,'wan','padding',m);
+    assert.equal(experiment.shape.rows.length,8);
+    for(const [i,row] of experiment.shape.rows.entries()){
+      const mass=i%2?1:2;
+      assert.equal(row.before,(m+1)/2);
+      assert.ok(Math.abs(row.total-row.z-(8-m))<1e-10);
+      assert.ok(Math.abs(row.share-(8-m)/(8-m+m*mass))<1e-10);
+      assert.ok(Math.abs(row.after-row.before*(1-row.share))<1e-10);
+      assert.equal(row.after,experiment.current.value.output[i][0]);
+    }
+    const figure=drawFigure(t,view,{experiment,interactive:false});
+    assert.equal((figure.match(/data-cell="padding"/g)||[]).length,8*(8-m));
+    assert.equal((figure.match(/data-cell="valid"/g)||[]).length,8*m);
+    if (m===6) assert.deepEqual(experiment.shape.rows.slice(0,2).map(r=>r.after),[3,2.625]);
+  }
+  for (const invalid of [0,9,1.5,NaN]) assert.throws(()=>runExperiment(core,'wan','padding',invalid),RangeError);
+  assert.throws(()=>runExperiment(core,'h3','padding'),RangeError);
 });
 
 test('teaching interventions obey attention, residual and joint normalization invariants', () => {
   const core = require('../../learning_experience_core.js');
   const run = id => runExperiment(core, 'wan', id);
   const row = run('row');
+  const affected = result => result.shape.rows.map(r=>r.values.filter(v=>v>1e-12).length);
+  assert.deepEqual(affected(row),[1,0,1,1,1]);
   assert.equal(row.trace, 115);
   assert.ok(row.probes.get('prob').max < 1e-12);
   assert.ok(Math.abs(row.probes.get('after_ffn').max - 1) < 1e-12);
   const text = run('text');
+  assert.deepEqual(affected(text),[0,0,0,8,8]);
   assert.equal(text.probes.get('after_self').max, 0);
   assert.ok(text.probes.get('after_cross').max > 0);
   const rope = run('rope');
+  assert.deepEqual(affected(rope),[0,0,8,8,8]);
   assert.equal(rope.probes.get('v_heads').max, 0);
   assert.ok(rope.probes.get('prob').max > 0);
   const gate = run('ffn');
+  assert.deepEqual(affected(gate),[0,0,0,0,8]);
   const value = id => gate.current.session.trace.steps.find(s => s.id === id).values;
   assert.deepEqual(value('after_ffn'), value('after_cross'));
   assert.equal(gate.probes.get('ffn_down_bias').max, 0);
   const single = run('channel');
+  assert.deepEqual(affected(single),[1,1,8,8,8]);
   for (const n of executionTree('wan').records.values()) {
     if (n.probe) assert.ok(single.probes.has(n.probe), n.id);
   }
   assert.ok(single.probes.get('prob').max > 0);
   const joint = runExperiment(core, 'h3', 'prune');
+  for (const [point,expected] of [[joint.shape.before,[1/12,4/12,7/12]],[joint.shape.after,[1/8,4/8,3/8]]]) {
+    assert.ok(point.p.every((v,i)=>Math.abs(v-expected[i])<1e-12));
+    assert.ok(Math.abs(point.xy[0]-(84*expected[0]+17*expected[1]+151*expected[2]))<1e-10);
+    assert.ok(Math.abs(point.xy[1]-(138-116*expected[0]))<1e-10);
+  }
   assert.ok(Math.abs(joint.probes.get('prob').a - 4 / 12) < 1e-12);
   assert.ok(Math.abs(joint.probes.get('prob').b - 4 / 8) < 1e-12);
   assert.ok(Math.abs(joint.probes.get('context').a - 44 / 12) < 1e-12);

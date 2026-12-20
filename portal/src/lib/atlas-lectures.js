@@ -32,6 +32,6 @@ export function passage(model, n) {
   if (at('write')) return ref('06B_H3_FFN', at('afterFFN', 'ffgate') ? '86-109' : '21-56');
   if (at('head', 'targetV')) return tower('81-90');
   if (n.stage === 'loop') return ref('02B_H3_INPUT_AND_LOOP', '62-89');
-  if (n.stage === 'decode') return tower(at('sound', 'stereo') ? '101-110' : '91-100');
+  if (n.stage === 'decode') return tower(at('delivery')?'91-110':at('sound', 'stereo','sampleRate') ? '101-110' : '91-100');
   return tower(at('attention', 'residual') ? '41-60' : '73-80');
 }

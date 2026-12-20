@@ -1,0 +1,42 @@
+一轮预测到了顶层，视频头交出一组数。若马上把它当成下一轮的输入，第一个丢掉的量就是这轮开始时的潜视频。要知道红车下一轮落在哪一份状态上，还需要这次更新跨过的时间区间。
+
+## Wan 如何走到下一位专家
+
+[讲义采用的 D4 路径](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/02_FLOW_MATCHING_AND_SAMPLING.md#L33-L61)关闭 CFG，按高、高、低、低的顺序调用专家。设当前潜视频是 $x_k$，速度预测为 $v_k$，噪声比例 $\sigma$ 逐步下降。先沿这个方向估计终点，再退回下一次预测的位置，得到
+
+$$
+\begin{aligned}
+\hat z_k&=x_k-\sigma_k v_k,\\
+x_{k+1}&=\hat z_k+\sigma_{k+1}v_k\\
+&=x_k-(\sigma_k-\sigma_{k+1})v_k.
+\end{aligned}
+$$
+
+[调度器的两次加减](https://github.com/ModelTC/LightX2V/blob/ed146db64d0b6130c669285fc1aa0b280a6a4823/lightx2v/models/schedulers/wan/step_distill/scheduler.py#L42-L49)在末步取到 $\sigma_{k+1}=0$，此时终点估计恰好就是交出的状态。五个网格点为 $1,15/16,5/6,5/8,0$。令第一步某个分量为 $x_0=3$，预测为 $v_0=2$。终点估计是 $1$，实际第二轮拿到的却是 $3-2/16=2.875$。
+
+第二次预测的结果经过采样更新才交给低噪声专家。新的专家将这份潜视频与原来的首帧条件重新装配。它有自己的参数，上一轮第 40 层的残差已完成了产生速度的任务。
+
+## H3 为什么有两种步长
+
+[H3 基础调度器](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L19-L42)使用朝向数据端的速度，并把时间写成 $t=1-\sigma$。同一个基础坐标 $u$ 经不同的平移参数 $s$ 变换，
+
+$$
+\sigma_s(u)=\frac{su}{1+(s-1)u},
+\quad t_s=1-\sigma_s.
+$$
+
+视频取 $s=12$，音频取 $s=3$。代入一个便于手算的坐标 $u=1/2$，得到 $t_V=1/13$ 与 $t_A=1/4$。这个坐标用于比较两条曲线，不要求它恰好落在本例的离散网格上。
+
+两份速度都在旧状态 $(x^V_k,x^A_k)$ 上计算。对模态 $m$，基础确定性更新在实数算术下可写成
+
+$$
+x^m_{k+1}=x^m_k+(t^m_{k+1}-t^m_k)v^m_k.
+$$
+
+[实际代码](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L313-L330)先求终点估计，再按相邻噪声比例混合。浮点加减、类型转换和混合顺序会影响末位，复现实装时要保留这些细节。另有重新加噪的随机采样分支，这条等式只描述当前确定性配置。
+
+## 末端点还有一次预测吗
+
+图中 H3 使用[含终点的 50 个不同网格点](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/schedulers/scheduling_minimax_h3.py#L149-L155)，相邻点之间共有 49 个区间。选中“音频推进”后，沿交接进入下一次音频投影。最后一次更新完成后，这个入口改指向声道拆分。视频更新则进入潜网格还原。
+
+[写回范围](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/modular_pipelines/minimax_h3/denoise.py#L222-L241)只含待生成目标。关键帧条件保留原值。沿两条线核查时，尤其要确认音频更新没有去读刚写好的新视频状态。共享一次预测意味着两份速度拥有同一对旧输入。

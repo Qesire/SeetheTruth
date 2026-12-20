@@ -1,8 +1,11 @@
 ---
 import { byId, itemPath, portalPath, catalog } from '../lib/catalog.js';
 import { buildResearchAtlas } from '../lib/research-atlas.js';
+import { essays } from '../lib/atlas-math.js';
 import '../styles/research-tree.css';
 import '../styles/atlas-execution.css';
+import '../styles/atlas-math.css';
+import '../styles/atlas-closures.css';
 
 const { tree } = Astro.props;
 const atlas = buildResearchAtlas(tree, { byId, itemPath, portalPath, relations: catalog.relations });
@@ -22,7 +25,7 @@ const linksOf = (node) => atlas.edges.filter((edge) => edge.source === node.id |
 const words = new Intl.Segmenter('zh', { granularity: 'word' });
 const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
 ---
-<section class="rt" data-rt data-runtime={portalPath('runtime/micro-graph.js')} data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
+<section class="rt" data-rt data-runtime={portalPath('runtime/micro-graph.js')} data-atlas-base={portalPath()} data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
   <div class="rt-toolbar">
     <div class="rt-search-wrap">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
@@ -41,6 +44,11 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
   </div>
 
   <div class="rt-frame" data-rt-frame>
+    <div class="rt-footprint-keys" data-footprints role="group" aria-label="阶段闭包。点击模型下方的标签查看具体延续">
+      <button type="button" data-cover="layers" aria-pressed="true">层</button>
+      <button type="button" data-cover="modules" aria-pressed="false">模块</button>
+      <button type="button" data-cover="modalities" aria-pressed="false">模态</button>
+    </div>
     <div class="rt-location" aria-live="polite">
       <button type="button" data-rt-act="back" aria-label="返回上一视图" disabled>←</button>
       <span data-rt-crumb>模型全景</span>
@@ -85,6 +93,7 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
         <button type="button" data-execute="wan">展开 Wan 计算树</button>
         <button type="button" data-execute="h3">展开 H3 计算树</button>
       </div>
+      <div class="rt-structures" data-rt-math></div>
       <a class="rt-read-link" data-rt-open href="#">打开讲义<span aria-hidden="true">↗</span></a>
       <section class="rt-inspector-section"><h3>与它相连</h3><div data-rt-relations></div></section>
       <details class="rt-inspector-section rt-evidence"><summary>讲义与来源</summary><div data-rt-sources></div></details>
@@ -98,13 +107,13 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
         <span class="rt-control-divider" aria-hidden="true"></span>
         <button type="button" data-rt-act="reset" aria-label="恢复原始比例">1:1</button>
       </div>
-      <details class="rt-help"><summary aria-label="操作帮助">?</summary><div><p>滚轮 / 双指：缩放</p><p>拖动 / 方向键：平移</p><p>点击节点：展开关系</p><p>Home：全景 · Esc：关闭</p></div></details>
+      <details class="rt-help"><summary aria-label="操作帮助">?</summary><div><p>滚轮或双指缩放</p><p>拖动或用方向键平移</p><p>点彩色公式查看数学结构</p><p>Home 回全景，Esc 返回</p></div></details>
     </div>
     <div class="rt-minimap" aria-hidden="true"><canvas data-rt-mini width="320" height="176"></canvas></div>
   </div>
 
   <footer class="rt-caption">
-    <div class="rt-legend"><span><i class="rt-line-solid" aria-hidden="true"></i>结构归属</span><span><i class="rt-line-dashed" aria-hidden="true"></i>主题对照</span>{atlas.edges.some((edge) => edge.type === 'dependency') && <span><i class="rt-line-arrow" aria-hidden="true"></i>阅读前置</span>}</div>
+    <div class="rt-legend"><span><i class="rt-line-solid" aria-hidden="true"></i>结构归属</span><span><i class="rt-line-dashed" aria-hidden="true"></i>主题对照</span><span><i class="rt-formula-key" aria-hidden="true">ƒ</i>数学结构</span>{atlas.edges.some((edge) => edge.type === 'dependency') && <span><i class="rt-line-arrow" aria-hidden="true"></i>阅读前置</span>}</div>
     <p><a href={portalPath('knowledge.gexf')} download="knowledge.gexf">导出知识关系（Gephi）</a> <span aria-hidden="true">·</span> <a href={sourceHref} target="_blank" rel="noreferrer">FFNDS · {sourceCommit}</a></p>
   </footer>
   <div class="rt-flow" data-rt-flow hidden></div>
@@ -112,14 +121,17 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
 </section>
 
 <details class="rt-reading-index">
-  <summary>按目录阅读 <span>{atlas.counts.sources} 份讲义与附录</span></summary>
+  <summary>按目录阅读 <span>{atlas.counts.sources} 份讲义与附录 · {essays.length} 篇结构推导</span></summary>
   <div class="rt-reading-columns">
     {tree.trees.map((model) => (
       <section><h2>{model.title}</h2>{model.stages.map((stage) => (
         <div><h3>{stage.title}</h3><ul>{stage.nodes.map((node) => <li><a href={nodeHref(node)}>{node.title}</a></li>)}</ul></div>
       ))}</section>
     ))}
-    <section><h2>共同主题与研究谱</h2><ul>{tree.band.shared.map((node) => <li><a href={nodeHref(node)}>{node.title}</a></li>)}</ul></section>
+    <section><h2>共同主题与研究谱</h2><ul>{tree.band.shared.map((node) => <li><a href={nodeHref(node)}>{node.title}</a></li>)}</ul>
+      <h3>跨模型推导</h3>
+      <ol>{essays.map(s => byId.get('question:' + s.slug)).map(item => <li><a href={itemPath(item)}>{item.title}</a></li>)}</ol>
+    </section>
   </div>
 </details>
 <noscript><p>研究图需要 JavaScript。展开上方“按目录阅读”，可直接进入全部讲义。</p></noscript>

@@ -67,7 +67,7 @@ audioEncoderFloors.push(
 const audioDecoderFloors = h3.audioDecoder.stages.map((s) => ({
   index:s.index,label:`BigVGAN stage ${s.index} · 时间放大 ${s.rate} 倍`,path:s.path,
   input:s.index === 0 ? '32→2048 的 dec_in_proj 与 2048→1024 的 conv_pre 输出。' : `上一级 ${s.widthOut*2} 通道特征。`,
-  operation:`转置卷积将时间放大 ${s.rate} 倍，通道 ${s.widthOut*2}→${s.widthOut}。随后并行读取 decoder.resblocks.${s.index*3}、.${s.index*3+1}、.${s.index*3+2}，核大小分别为 3、7、11；每条 AMP 分支依次使用 dilation 1、3、5，每次由两段抗混叠 SnakeBeta 激活与卷积构成残差更新。三条分支结果取平均。`,
+  operation:`转置卷积将时间放大 ${s.rate} 倍，通道 ${s.widthOut*2}→${s.widthOut}。随后按源码循环，依次用同一份输入调用 decoder.resblocks.${s.index*3}、.${s.index*3+1}、.${s.index*3+2}，核大小分别为 3、7、11；每条 AMP 分支依次使用 dilation 1、3、5，每次由两段抗混叠 SnakeBeta 激活与卷积构成残差更新。每返回一条分支就累计，最后除以 3。`,
   output:s.index === 6 ? '8 通道经过 activation_post 与 conv_post（8→1），裁到 [-1,1]；两个 batch 样本还原为左右声道。' : `${s.widthOut} 通道交给下一级。`,
   note:'七级总上采样倍率为 800，40 Hz 潜时间序列展开为 32 kHz 波形。左右声道使用同一组参数分别解码。',
   source:hs.audioVae+'#L389-L486',
@@ -130,6 +130,7 @@ const zh = (text) => phraseZh[text] ?? text.replaceAll('causal Conv3d','因果 C
 const labelZh = { downsample2d:'空间降采样',downsample3d:'时空降采样',upsample2d:'空间上采样',upsample3d:'时空上采样' };
 const mapWanExecution = (items) => items.map((f) => ({
   index:f.index,label:labelZh[f.label] ?? f.label,path:f.module_path,
+  kind:f.kind, channels:[f.in_channels, f.out_channels],
   input:f.in_channels === null ? '分词后的 token ID 与有效行掩码。' : `${f.in_channels} 通道的当前特征。`,
   operation:f.operators.map(zh).join(' → ') + '。',
   output:f.kind === 'slice' ? '有效文本行 [L,4096] 交给所选噪声专家的文本映射。' : f.kind === 'clamp' ? 'RGB 像素交给视频输出封装。' : f.kind === 'normalize' && f.stage === 'encoder' ? '归一化的 16 通道首帧条件，与掩码共同进入 DiT 入口。' : `${f.out_channels} 通道，继续交给下一条执行记录。`,
@@ -139,5 +140,22 @@ const mapWanExecution = (items) => items.map((f) => ({
 const t5Floors = mapWanExecution(wan.expanded_t5_execution);
 const wanVaeEncoder = mapWanExecution(wan.expanded_vae_execution.filter((f) => f.stage === 'encoder'));
 const wanVaeDecoder = mapWanExecution(wan.expanded_vae_execution.filter((f) => f.stage === 'decoder'));
+
+// Preserve numeric shapes alongside the prose for the timeline inspector.
+const videoEncoderStages = h3.visualEncoder.stages;
+for (const f of videoEncoderFloors) {
+  const [index, part] = f.index.split('.');
+  const stage = videoEncoderStages[index];
+  if (stage) {
+    const before = videoEncoderStages[Number(index)-1]?.outChannels ?? 128;
+    f.channels = [part === 'r0' ? before : stage.outChannels,stage.outChannels];
+    if (part === 'down') f.strides = [stage.temporalStride,stage.spatialStride];
+  } else f.channels = { entry:[3,128], norm:[1024,1024], out:[1024,48], quant:[48,48] }[index];
+}
+for (const [i, f] of audioDecoderFloors.entries()) {
+  const stage = h3.audioDecoder.stages[i];
+  f.channels = [stage.widthOut*2,stage.widthOut];
+  f.rate = stage.rate;
+}
 
 export { hs, visionFloors, languageFloors, refinerFloors, videoEncoderFloors, videoDecoderFloors, audioEncoderFloors, audioDecoderFloors, t5Floors, wanVaeEncoder, wanVaeDecoder };

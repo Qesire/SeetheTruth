@@ -103,6 +103,24 @@ export function createGrowthLayout(nodes) {
   let inverseX = [];
   let inverseY = [];
   let current = 0;
+  let portraitPadding = 0;
+  const sharedGap = band => band.key === 'shared' || band.key === 'core:h3';
+  const compactWidth = bands.filter(b => !b.topic).reduce((s, b) => s + b.width +
+    (sharedGap(b) ? GROWTH.minCoreGap : 0), 0);
+  // Portrait overview borrows the blank vertical space for mathematical
+  // labels. The underlying card rectangles and their type metrics stay fixed.
+  function configure(width, height, bounds) {
+    const phone = width < 600 && height >= Math.max(520, width * 1.17);
+    const available = height - 174;
+    const scale = Math.max(.06, Math.min((width - 32) / compactWidth,
+      (available - (rows.length - 1) * 35) / (bounds.height - (rows.length - 1) * (basePitch - 128)), .36));
+    const room = phone ? Math.max(0, (available / scale - bounds.height) / (rows.length - 1)) : 0;
+    if (room !== portraitPadding) {
+      portraitPadding = room;
+      current = 0;
+    }
+    return room > 0 ? scale : 0;
+  }
 
   // 坐标映射只取列带与行的边缘：它们在基线与放大后都严格递增，映射才单调。
   // 行内各框共用行中心，边缘之间的线性插值对行内任意一点都是精确的。
@@ -132,6 +150,7 @@ export function createGrowthLayout(nodes) {
     const gaps = bands.map((band, index) => {
       if (!index) return 0;
       const previous = bands[index - 1];
+      if (portraitPadding && sharedGap(band)) return GROWTH.minCoreGap;
       return shrink(band.baseGap, band.topic || previous.topic ? GROWTH.minBandGap : GROWTH.minCoreGap, g);
     });
     const total = bands.reduce((sum, band) => sum + band.width * g, 0) + gaps.reduce((sum, gap) => sum + gap, 0);
@@ -147,7 +166,8 @@ export function createGrowthLayout(nodes) {
       cursor += band.width * g;
     });
 
-    const pitch = Math.max(0, ...rowBoxes.map(({ node, baseGap }) => node.height * g + shrink(baseGap, GROWTH.minRowGap, g)));
+    const pitch = Math.max(0, ...rowBoxes.map(({ node, baseGap }) =>
+      node.height * g + shrink(baseGap + portraitPadding, GROWTH.minRowGap, g)));
     const rowCy = (index) => blockCentreY + (index - (rows.length - 1) / 2) * pitch;
     rowBoxes.forEach(({ node }) => {
       const rect = rects.get(node.id);
@@ -193,6 +213,7 @@ export function createGrowthLayout(nodes) {
 
   return {
     apply,
+    configure,
     get growth() { return current; },
     rectOf: (node) => rects.get(node.id),
     bandOf: (node) => bands.find((band) => band.members.includes(node)),

@@ -1,10 +1,17 @@
 ---
 import Portal from '../layouts/Portal.astro';
 import { catalog, byId, itemPath, portalPath } from '../lib/catalog.js';
+import { essays } from '../lib/atlas-math.js';
+const chapters = essays.map(s => byId.get('question:' + s.slug));
 const levels = { L1: '结构化精读', L2: '机理实验', L3: '深度研究' };
 ---
 <Portal title="知识库">
   <header class="intro"><h1>知识库</h1></header>
+  <section class="listing">
+    <h2>从模型操作到数学结构</h2>
+    <p><a href={portalPath('research-tree/')}>在双根图谱中沿读取路径查看</a></p>
+    <ol>{chapters.map(item => <li><a href={itemPath(item)}>{item.title}</a></li>)}</ol>
+  </section>
   <section class="related">
     <h2>论文</h2>
     <ul>{catalog.papers.map(paper => <li>

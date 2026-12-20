@@ -2,6 +2,16 @@
 
 用原生数值实验检验论文中的数学推导。
 
+## 在计算图上读讲义
+
+启动下方的本地服务后，打开[双模型图谱](http://127.0.0.1:8765/portal/dist/research-tree/)。电脑和横屏手机共用一张可缩放画布。点模型进入主干，点“跨层”沿行地址追踪前后写回，点“源码层”检查当前调用的求值次序。橙线标出选中值的保留区间。
+
+可以从 [Wan 的有效键值行](http://127.0.0.1:8765/portal/dist/research-tree/?model=wan&math=address&op=kPacked&step=3&layer=21&level=ops) 运行补零对照，或从 [H3 的联合投影](http://127.0.0.1:8765/portal/dist/research-tree/?model=h3&math=projection&op=q&step=3&layer=21&level=source&variant=fused&qkv=fused&line=i1) 看一次拆分产生三个输出。图上时刻按源码求值或数学依赖定义，实际耗时需要另行采样。模型规格与合成教学读数分别标明。
+
+[计算图设计与复核方法](docs/atlas-execution-design.md)说明时序、闭包、张量刻度、实现版本和离线导出。构建后可在仓库根目录运行 `node portal/scripts/export-atlas.cjs`，把图谱、12 篇推导和实验引擎写入 `portal/dist/SeetheTruth-Atlas.html`。
+
+根图谱可下载讲义关系 GEXF。需要逐层分析输入和输出时，可将[完整的直接读边导出到 NetworkX](docs/atlas-execution-design.md#用-networkx-检查跨层读取)。每个操作都带有回到源码层的地址。
+
 ## 本地运行
 
 在仓库根目录使用 Node 22.12+ 和 Python 3：
