@@ -595,8 +595,9 @@ function createController(root) {
     }
   }
 
-  // 一轮先写完同类卡片，再一起读取边界。每轮只触发一次离屏布局。
-  function measureGroup(group, tier) {
+  // The first title layout is synchronous. Body measurements can yield
+  // between trials, but only a complete group can change the visible tier.
+  function* measureGroup(group, tier) {
     if (!stage) {
       stage = document.createElement('div');
       stage.className = 'rt-measure';
@@ -606,48 +607,68 @@ function createController(root) {
     }
     const { members, tiers } = group;
     const probes = members.map(({ id }) => {
-      const probe = elements.get(id).cloneNode(true);
+      // The title and both bodies are absolutely positioned in the same
+      // frame. Shaping the two unused passages also costs layout time.
+      const probe = elements.get(id).cloneNode(false);
       probe.removeAttribute('data-shown');
       probe.removeAttribute('data-node-id');
       probe.style.transform = 'none';
       probe.dataset.tier = '1';
-      const title = probe.querySelector('[data-block="title"]');
-      title.style.transform = 'none';
-      const body = probe.querySelector(`[data-layout="${tier}"]`);
+      const source = blocks.get(id);
+      const frame = source.title.parentElement.cloneNode(false);
+      const title = tier === 1 ? source.title.cloneNode(true) : null;
+      const body = tier > 1 ? source.bodies[tier - 2].cloneNode(true) : null;
+      if (title) title.style.transform = 'none';
+      probe.append(frame);
       stage.append(probe);
-      return { id, title, body };
+      return { id, title, body, frame, content: title || body };
     });
     for (const p of probes) {
-      const rect = p.title.parentElement.getBoundingClientRect();
+      const rect = p.frame.getBoundingClientRect();
       p.width = rect.width;
       p.height = rect.height;
+      p.density = p.content.textContent.length / (p.width * p.height);
     }
     const keys = TIER_BLOCKS[tier];
-    function trySize(index) {
-      const sizes = Object.fromEntries(keys.map(key => [key, fontSize(index, key)]));
-      for (const p of probes) {
-        if (tier === 1) p.title.style.fontSize = `${sizes.title}px`;
-        else {
-          p.titleHeight = tiers[1].layout[p.id].titleHeight * sizes.title / tiers[1].sizes.title;
-          setBody(p.body, sizes, p.titleHeight, 0);
-        }
+    const sizesAt = index => Object.fromEntries(keys.map(key => [key, fontSize(index, key)]));
+    function fits(p, sizes) {
+      if (!p.content.parentNode) p.frame.append(p.content);
+      if (tier === 1) p.title.style.fontSize = `${sizes.title}px`;
+      else {
+        p.titleHeight = tiers[1].layout[p.id].titleHeight * sizes.title / tiers[1].sizes.title;
+        setBody(p.body, sizes, p.titleHeight, 0);
       }
-      for (const p of probes) {
-        const content = p.body || p.title;
-        p.used = content.getBoundingClientRect().height;
-        if (p.used > p.height || content.scrollWidth > p.width + 0.5) return null;
-      }
-      return sizes;
+      p.used = p.content.getBoundingClientRect().height;
+      return p.used <= p.height && p.content.scrollWidth <= p.width + 0.5;
     }
+    // Density only decides where to start. Every card must fit at the
+    // winning size. A failed check supplies a tighter upper bound.
+    probes.sort((a, b) => b.density - a.density);
+    let limiting = probes[0];
     let low = 0;
     let high = tier === 1 ? Math.ceil(Math.log(Math.min(...probes.map(p => p.height)) / 1.5) / Math.log(FONT_STEP))
       : tiers[tier - 1].index;
-    while (low < high) {
-      const mid = (low + high + 1) >> 1;
-      if (trySize(mid)) low = mid;
-      else high = mid - 1;
+    let sizes;
+    while (high >= 0) {
+      low = 0;
+      while (low < high) {
+        const mid = (low + high + 1) >> 1;
+        if (fits(limiting, sizesAt(mid))) low = mid;
+        else high = mid - 1;
+        if (tier > 1) yield;
+      }
+      sizes = sizesAt(low);
+      for (const p of probes) {
+        if (!fits(p, sizes)) {
+          limiting = p;
+          high = low - 1;
+          sizes = null;
+          break;
+        }
+        if (tier > 1) yield;
+      }
+      if (sizes) break;
     }
-    const sizes = trySize(low);
     if (!sizes) {
       stage.replaceChildren();
       // An exceptionally long passage must not prevent the rest of the atlas
@@ -946,6 +967,8 @@ function createController(root) {
     flowHost.hidden = true;
     flowHost.replaceChildren();
     delete root.dataset.executing;
+    requestRender();
+    if (idleQueue.length && !idleHandle) scheduleIdle(pump);
     if (mathRequest(executionSearch(location))) {
       const params=new URLSearchParams(executionSearch(location));
       for (const key of ['model','math','step','layer','op','level','field','compare','line','variant','qkv','timing']) params.delete(key);
@@ -1171,7 +1194,8 @@ function createController(root) {
   }
   function render() {
     frame = 0;
-    if (destroyed) return;
+    if (destroyed || root.hasAttribute('data-executing')) return;
+    if (!overviewReady) prepareOverview();
     growth = growthAt(camera.z);
     if (layout.growth !== growth) layout.apply(growth);
     commitGrowth();
@@ -1569,32 +1593,46 @@ function createController(root) {
     history = Array.isArray(stored.history) ? stored.history.filter(finiteCamera).slice(-16) : [];
     restoreSnapshot(stored.state, false);
   } else updateInspector();
-  restoreFits();
-  for (const group of groups.values()) if (!group.tiers[1]) measureGroup(group, 1);
-  // 入场按从上到下的顺序错开：同一批纸片依次浮上来。
-  [...nodes].sort((a, b) => a.y - b.y || a.x - b.x).forEach((node, index) => {
-    elements.get(node.id).style.setProperty('--rt-order', String(index));
-  });
-  edges.forEach((edge, index) => edgeElements.get(edge.id).style.setProperty('--rt-order', String(index % 12)));
-  root.dataset.rtIntro = 'true';
-  introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 1800);
-  root.dataset.rtReady = 'true';
-  render();
-  const math = mathRequest(executionSearch(location));
-  if (math && document.querySelector('[data-rt]') === root) openMath(math, viewport);
-  // 摘要优先，各层级整组提交，避免同一层在加载过程中出现不同字号。
-  const idleQueue = [2, 3].flatMap(tier => Array.from(groups.values())
-    .filter(group => !group.tiers[tier]).map(group => ({ group, tier })));
+  let overviewReady = false;
+  const idleQueue = [];
   let idleHandle = 0;
+  let measuring;
+  function prepareOverview() {
+    overviewReady = true;
+    restoreFits();
+    for (const group of groups.values()) if (!group.tiers[1]) measureGroup(group, 1).next();
+    // 入场按从上到下的顺序错开：同一批纸片依次浮上来。
+    [...nodes].sort((a, b) => a.y - b.y || a.x - b.x).forEach((node, index) => {
+      elements.get(node.id).style.setProperty('--rt-order', String(index));
+    });
+    edges.forEach((edge, index) => edgeElements.get(edge.id).style.setProperty('--rt-order', String(index % 12)));
+    root.dataset.rtIntro = 'true';
+    introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 1800);
+    // 摘要优先，各层级整组提交，避免同一层在加载过程中出现不同字号。
+    for (const tier of [2, 3]) for (const group of groups.values()) {
+      if (!group.tiers[tier]) idleQueue.push({ group, tier });
+    }
+    if (idleQueue.length) scheduleIdle(pump);
+    else root.dataset.rtFits = 'true';
+  }
   function scheduleIdle(callback) {
+    if (destroyed || root.hasAttribute('data-executing')) return;
     idleHandle = window.requestIdleCallback ? window.requestIdleCallback(callback, { timeout: 120 }) : window.setTimeout(callback, 32);
   }
-  function pump() {
+  function pump(deadline) {
     idleHandle = 0;
-    if (destroyed) return;
+    if (destroyed || root.hasAttribute('data-executing')) return;
     if (animation || root.dataset.dragging === 'true') { scheduleIdle(pump); return; }
-    const job = idleQueue.shift();
-    if (job && job.group.tiers[job.tier - 1]) measureGroup(job.group, job.tier);
+    const job = idleQueue[0];
+    if (job && job.group.tiers[job.tier - 1]) {
+      measuring ??= measureGroup(job.group, job.tier);
+      const end = performance.now() + Math.min(6, deadline?.timeRemaining() ?? 6);
+      while (!measuring.next().done) {
+        if (performance.now() >= end) { scheduleIdle(pump); return; }
+      }
+      measuring = null;
+    }
+    idleQueue.shift();
     if (idleQueue.length) { scheduleIdle(pump); return; }
     try {
       localStorage.setItem(fitKey, JSON.stringify(Object.fromEntries(Array.from(groups, ([kind, group]) => [kind, group.tiers]))));
@@ -1602,8 +1640,12 @@ function createController(root) {
     root.dataset.rtFits = 'true';
     requestRender();
   }
-  if (idleQueue.length) scheduleIdle(pump);
-  else root.dataset.rtFits = 'true';
+  // A direct lesson link needs no overview text or entrance animation.
+  // First draw (or resume) the root when the reader returns to it.
+  root.dataset.rtReady = 'true';
+  const math = mathRequest(executionSearch(location));
+  if (math && flowHost && document.querySelector('[data-rt]') === root) openMath(math, viewport);
+  else render();
 
   function destroy() {
     if (flowHost && !flowHost.hidden) closeExecution();

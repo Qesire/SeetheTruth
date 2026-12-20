@@ -195,10 +195,27 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     if(n.row) return layer.buttons.get(id).getAttribute('aria-label').split(' · ').slice(0,-2).join(' · ');
     return (n.ref?'#'+n.tick+' ':'')+(n.label || id);
   }
+  function updateTray() {
+    if(overview) return;
+    const {choices,edge,pinned}=current;
+    cycle.hidden=choices.length<2;
+    cycle.textContent='分支 '+(choices.indexOf(edge)+1)+' / '+choices.length+'  ›';
+    tray.dataset.pinned=String(pinned);
+    dismiss.hidden=!pinned;
+  }
   function show(layer,{node,edge,choices=[edge],pinned=false,focus=false}) {
     clearTimeout(delay);
-    if (current && current.layer===layer && current.node===node && current.edge===edge &&
-        current.pinned===pinned && current.focus===focus && current.choices.length===choices.length) return;
+    if (current && current.layer===layer && current.node===node && current.edge===edge) {
+      // A branch can join or leave the same rail under the pointer. Only
+      // the switcher changes. Keep the foreground and both previews alive.
+      const lockChanged=current.pinned!==pinned;
+      const changed=current.choices.length!==choices.length ||
+        choices.some((choice,i)=>choice!==current.choices[i]);
+      Object.assign(current,{choices,pinned,focus});
+      if(edge && (changed||lockChanged)) updateTray();
+      if(lockChanged) refresh();
+      return;
+    }
     clear();
     current={layer,node,edge,choices,pinned,focus};
     const incident=edge?[edge]:layer.adjacent.get(node)||[];
@@ -220,11 +237,8 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
       const first=layer.buttons.values().next().value;
       parent.insertBefore(current.ink,first);
       caption.textContent=describe(layer,edge.from)+'  →  '+describe(layer,edge.to);
-      cycle.hidden=choices.length<2;
-      cycle.textContent='分支 '+(choices.indexOf(edge)+1)+' / '+choices.length+'  ›';
-      tray.dataset.pinned=String(pinned);
       caption.title=caption.textContent;
-      dismiss.hidden=!pinned;
+      updateTray();
     }
     refresh();
   }
@@ -243,7 +257,7 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     const edge=layer.wires.get(keyOf(el));
     if(!edge || (edge.g!==el && edge.note!==el && !el.dataset.via) || edge.g.dataset.shown==='false') return;
     const choices=pos && edge.g===el ? closest(layer,pos,edge) : [edge];
-    return {edge:choices[0],choices};
+    return {edge:choices.includes(current?.edge)?current.edge:choices[0],choices};
   }
   function hover() {
     frame=0;
@@ -276,8 +290,7 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     if (overview) { clear(); reveal(id); return; }
     clearTimeout(delay);
     current.pinned=true;
-    tray.dataset.pinned='true';
-    dismiss.hidden=false;
+    updateTray();
     const r=bodyOf(node).getBoundingClientRect(), b=box();
     viewport.scrollBy({left:(r.left+r.right-b.left-b.right)/2,top:(r.top+r.bottom-b.top-b.bottom)/2,behavior:'instant'});
     viewport.focus({preventScroll:true});

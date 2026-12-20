@@ -890,6 +890,58 @@ class ResearchAtlas(unittest.TestCase):
         expect(chart).to_have_count(0)
         self.assertFalse(self.errors)
 
+    def test_root_measurement_waits_for_workbench_exit(self):
+        page = self.page()
+        root, _ = self.open_atlas(page, ATLAS_PATH + '?model=h3&math=projection&op=q&level=source&timing=cuda')
+        expect(root.locator('[data-time-strip]')).to_be_visible()
+        # A cold deep link should not measure the invisible overview's
+        # summary/body groups under the cursor. Give idle work a turn.
+        page.evaluate("""()=>new Promise(resolve=>{
+            if (window.requestIdleCallback) requestIdleCallback(()=>resolve(),{timeout:600});
+            else setTimeout(resolve,100);
+        })""")
+        self.assertFalse(root.get_attribute('data-rt-fits'))
+        self.assertFalse(root.get_attribute('data-rt-intro'))
+        expect(root.locator('.rt-measure')).to_have_count(0)
+        self.assertFalse(page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('rt-fits-'))"))
+        root.locator('[data-flow-exit]').click()
+        expect(root).to_have_attribute('data-rt-fits', 'true', timeout=15000)
+        expect(root.locator('.rt-measure > *')).to_have_count(0)
+        self.assert_finite_camera(self.camera(root))
+        self.assertTrue(page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('rt-fits-'))"))
+        self.assertFalse(self.errors)
+
+    def test_incomplete_root_tier_pauses_and_resumes(self):
+        page = self.page()
+        # Force an idle turn to expire after its first trial. A workbench
+        # visit must neither commit half a tier nor restart the whole job.
+        page.add_init_script("""{
+          window.idleTurns = [];
+          window.restoreIdle = window.requestIdleCallback;
+          window.requestIdleCallback = fn => idleTurns.push(fn);
+          window.idleStep = () => idleTurns.shift()({timeRemaining: () => 0});
+        }""")
+        root, _ = self.open_atlas(page)
+        page.evaluate("idleStep()")
+        sample = root.locator('.rt-measure [data-layout="2"]').first.element_handle()
+        self.assertFalse(root.get_attribute('data-rt-fits'))
+        self.node(root, 'model-wan').click()
+        expect(root.locator('[data-rt-flow] [data-op="q"]')).to_be_visible()
+        page.evaluate("idleStep()")
+        self.assertEqual(page.evaluate("idleTurns.length"), 0)
+        self.assertTrue(sample.evaluate("e => e.isConnected"))
+        self.assertFalse(root.get_attribute('data-rt-fits'))
+        root.locator('[data-flow-exit]').click()
+        self.assertTrue(sample.evaluate("""e => {
+          window.requestIdleCallback = window.restoreIdle;
+          idleStep();
+          return e.isConnected;
+        }"""))
+        expect(root).to_have_attribute('data-rt-fits', 'true', timeout=15000)
+        self.assertFalse(sample.evaluate("e => e.isConnected"))
+        self.assert_card_text(root)
+        self.assertFalse(self.errors)
+
     def test_trace_long_wire_clipping_and_shared_rail(self):
         page = self.page()
         root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=source&line=i0")
@@ -929,8 +981,17 @@ class ResearchAtlas(unittest.TestCase):
                 r.bottom<=Math.min(innerHeight,d.bottom)) &&
                 (p.bottom<=q.top||q.bottom<=p.top||p.right<=q.left||q.right<=p.left);
         }"""))
+        # One reader leaves this rail just below the midpoint. Keep the
+        # two existing previews as the branch count changes and on pin.
+        cards = previews.element_handles()
+        count = flow.locator('[data-cycle]').text_content()
+        page.mouse.move(x, y + 42, steps=8)
+        expect(flow.locator('[data-cycle]')).not_to_have_text(count)
+        page.mouse.move(x, y, steps=8)
+        expect(flow.locator('[data-cycle]')).to_have_text(count)
         page.mouse.click(x,y)
         expect(flow.locator('[data-dismiss]')).to_be_visible()
+        self.assertTrue(all(card.evaluate('el=>el.isConnected') for card in cards))
         edge = live.locator('[data-wire][data-lit]')
         flow.locator('[data-cycle]').click()
         expect(edge).not_to_have_attribute('data-wire','input1/i22')
