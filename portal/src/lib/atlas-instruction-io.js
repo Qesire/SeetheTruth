@@ -153,7 +153,7 @@ export function boundaryInstructions(ctx) {
     }
     case 'finalText':return p('compute','执行末端 RMSNorm',shape,'qwen:867-872',a,'这一份末层结果不进入生成模型。');
     case 'condition':
-      p('index','取已保存的第 50 份层输出',shape,'hen:91-99',a,'hidden_states[50] 来自块 49。后续层已经执行完毕。');
+      p('index','取已保存的第 50 份层输出',shape,'hen:91-99',a,'hidden_states[50] 来自图文第 50 层（源码索引 49）。此时第 51–64 层已经执行完毕。');
       return p('cast','按端口转换设备与类型',shape,'hen:99');
     case 'textTags':return p('write','保存整型图文标签','long · C','hen:313',a);
     case 'layout':

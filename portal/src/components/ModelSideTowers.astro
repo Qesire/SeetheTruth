@@ -9,7 +9,7 @@ const { model = 'h3' } = Astro.props;
 <section class="model-side-towers" data-model-side-towers={model} data-evidence="pinned-source-structure">
   {model === 'h3' ? <>
     <p class="mst-guide">展开附楼可以从任一层继续追踪。这里的编号分别属于条件编码、生成主干准备和最终解码；每层保留自己的输入、输出及参数位置。</p>
-    <LayerLedger title="条件楼一 · Qwen3-VL 的 27 个视觉 block" subtitle="照片经 patch embedding 进入；8、16、24 号 block 另有 DeepStack 读出。" source={hs.qwenConfig} floors={visionFloors} />
+    <LayerLedger title="条件楼一 · Qwen3-VL 的 27 个视觉 block" subtitle="照片经 patch embedding 进入。第 9、17、25 层（源码索引 8、16、24）另有 DeepStack 读出。" source={hs.qwenConfig} floors={visionFloors} />
     <LayerLedger title="条件楼二 · Qwen3-VL 的 64 个图文 block" subtitle="H3 读取第 50 个 block 后的 hidden_states[50]，源码编号 49。固定端口仍执行完整条件模型。" source={hs.encoders+'#L31-L97'} floors={languageFloors} />
     <LayerLedger title="首帧入口 · 视觉 VAE 六级编码的内部单元" subtitle="逐一展开 12 个 ResNet、4 次降采样及入口、出口。空间累计压缩 16 倍；单帧与视频切块保留各自时间规则。" source={hs.videoVaeConfig} floors={videoEncoderFloors} />
     <LayerLedger title="主干之前 · 两个上下文 refiner" subtitle="从 5120→5376 的投影之后开始；固定 forward 每次联合预测都经过这两层。" source={hs.trunk+'#L260-L324'} floors={refinerFloors} />

@@ -67,18 +67,18 @@ export function qwenInstructions({n,put:p,inputs,shape,variant}) {
   const down=p('compute','投回残差宽度',shape,vision?'qwen:56':'qwen:472');
   const output=p('join','第二次残差相加',shape,ff,[h,down]);
   p.bindOutput(n.id,output);
-  const tap=[8,16,24].indexOf(index);
-  if (vision && tap!==-1) {
+  const tap=n.unit.row.deepstackTarget;
+  if (vision && Number.isInteger(tap)) {
     p('view','合并相邻 2 × 2',p.rows('P/4',4608),'qwen:104',output,'DeepStack 分支先合并再归一化，主视觉栈保留原分辨率。',{lane:1});
     p('compute','合并后 LayerNorm',p.rows('P/4',4608),'qwen:104',null,'',{lane:1});
     p('compute','逐行投影',p.rows('P/4',4608),'qwen:105',null,'',{lane:1});
     p('compute','GELU 激活',p.rows('P/4',4608),'qwen:105',null,'',{lane:1});
     p('compute','投影到语言宽度',p.rows('P/4',5120),'qwen:105',null,'',{lane:1});
-    p('state','保存深层视觉特征',p.rows('P/4',5120),'qwen:745-749',null,'在语言块 '+tap+' 执行之后写回图像位置。',{lane:1});
+    p('state','保存深层视觉特征',p.rows('P/4',5120),'qwen:745-749',null,n.unit.row.note,{lane:1});
     p.branch('tap'+tap);
   } else if (!vision && index===49) {
     p('state','保留第 50 层结果',shape,'hen:91-99',output,
-      '开启 output_hidden_states，块 49 的输出保留到图文前向返回，之后读取 hidden_states[50]。',{lane:1});
+      '开启 output_hidden_states 后，保留图文第 50 层（源码索引 49）的输出。图文模型返回后再读取 hidden_states[50]。',{lane:1});
     p.branch('condition');
   }
 }

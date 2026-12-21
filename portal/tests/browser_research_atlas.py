@@ -1189,7 +1189,12 @@ class ResearchAtlas(unittest.TestCase):
         page.mouse.move(x,y)
         expect(previews).to_have_count(2)
         expect(previews.locator("svg")).to_have_count(2)
-        expect(previews.locator("[data-location]")).to_have_text(["主干入口 · 旋转表","主干 1 层 · 联合注意力"])
+        expect(previews.locator("[data-location]")).to_have_text(["主干入口 · 旋转表","主干第 1 层 · 联合注意力"])
+        # A fresh GPU cache can stall while rasterizing the first gradient
+        # and preview shadow. Check the rendering path without a timing limit.
+        self.assertEqual(previews.evaluate_all("""a=>[
+            getComputedStyle(document.querySelector('.af-wire-tray'),'::before').backgroundImage,
+            ...a.map(el=>getComputedStyle(el).boxShadow)]"""), ['none']*3)
         expect(previews.locator("[id],[tabindex],[data-op],[data-instruction],[data-plug]")).to_have_count(0)
         expect(live.locator('[data-wire="input1/i22"]')).to_have_attribute('data-lit','wire')
         expect(live.locator('[data-lit="from"][data-instruction]')).to_have_count(1)

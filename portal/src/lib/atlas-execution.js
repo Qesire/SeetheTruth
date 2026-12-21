@@ -112,7 +112,7 @@ export function executionTree(model, step = 0, layer = 0, {fused=false}={}) {
         });
         op('finalText', '末端归一化', '未作条件', [prev], '完整图文模型执行末端归一化。H3 读取此前保存的中间层。');
       });
-      text = op('condition', '取图文条件', 'hidden_states[50]', ['lang49'], '固定读取图文 block 49 的输出，保留 5120 维。');
+      text = op('condition', '取图文条件', 'hidden_states[50]', ['lang49'], '读取图文第 50 层（源码索引 49）的输出，保留 5120 维。');
       op('textTags','保存图文标签','C 个标签',['prepareText'],'将预处理时记录的图文标签存入本次请求状态。');
       op('framePixels','关键帧换轴','RGB · 单帧',['image'],'逐张送入设备，将三个颜色通道换到前面，补批次与时间轴。');
       op('vaeStats','两套统计量','RGB · 24 潜通道',['framePixels'],'潜变量统计量在主机上准备，像素统计量对齐图像设备。在编码器两端分别读取。');

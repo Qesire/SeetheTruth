@@ -95,6 +95,27 @@ test('exception bookmarks lead to specific occurrences in the pinned model, even
   }
 });
 
+test('visual bookmarks, source steps and layer names agree on both ends of each injection',()=>{
+  const t=executionTree('h3',2,20);
+  const taps=[];
+  for (const n of t.leaves.filter(n=>n.unit?.stack==='vision')) {
+    const {index,row}=n.unit;
+    const detail=instructions(t,n.id);
+    const save=[...detail.nodes.values()].find(x=>x.label==='保存深层视觉特征');
+    const tap=row.deepstackTarget;
+    assert.equal(Boolean(save),Number.isInteger(tap));
+    if(!save) continue;
+    const receiver=t.records.get('lang'+tap);
+    assert.equal(receiver.unit.row.deepstackInjection,index);
+    for(const s of [save.detail,receiver.detail,t.records.get('tap'+tap).detail]) {
+      assert.ok(s.includes('视觉第 '+(index+1)+' 层'));
+      assert.ok(s.includes('图文第 '+(tap+1)+' 层'));
+    }
+    taps.push([index,tap]);
+  }
+  assert.deepEqual(taps,[[8,0],[16,1],[24,2]]);
+});
+
 test('a run preserves all external reads and can isolate an arbitrary inner layer',()=>{
   for (const model of models) {
     const t=executionTree(model,2,20),all=new Set(t.records.keys()),h=model==='h3';
@@ -147,8 +168,8 @@ test('the source of a preview owns its address across layer, step and encoder bo
       const v=instructions(t,id);
       return moduleAddress(t,v,v.nodes.get(key));
     }
-    assert.deepEqual(address('residual','input0'),{context:'预测 3',area:'主干 20 层 · 前馈与残差'});
-    assert.equal(address('q','input0').area,model==='h3'?'主干 21 层 · 联合注意力':'主干 21 层 · 自注意力');
+    assert.deepEqual(address('residual','input0'),{context:'预测 3',area:'主干第 20 层 · 前馈与残差'});
+    assert.equal(address('q','input0').area,model==='h3'?'主干第 21 层 · 联合注意力':'主干第 21 层 · 自注意力');
     if(model==='h3') {
       assert.equal(address('q','input1').area,'主干入口 · 旋转表');
       assert.deepEqual(address('lang49','input0'),{context:'请求准备',area:'图文编码 · 第 49 层'});

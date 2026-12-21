@@ -3,12 +3,23 @@ import wan from '../data/model-towers/wan.json' with { type: 'json' };
 
 
 const hs = h3.source;
+// Read both ends from the same pinned injection table. The code indexes
+// blocks from zero, while bookmarks and section headings count from one.
+const deepstackTargets = new Map(h3.conditioner.text.floors
+  .filter(f => Number.isInteger(f.deepstackInjection))
+  .map(f => [f.deepstackInjection, f.index]));
+function visualReadout(index) {
+  const target = deepstackTargets.get(index);
+  if (target == null) return '每层使用独立参数。图像行之间的读取由本层内容和权重决定。';
+  return `视觉第 ${index + 1} 层经 deepstack_merger_list.${target} 读出 5120 维特征，在图文第 ${target + 1} 层之后加入图像行。`;
+}
 const visionFloors = h3.conditioner.vision.floors.map((f) => ({
   ...f, label: `视觉 block ${f.index} · 第 ${f.index + 1} 层`,
+  deepstackTarget: deepstackTargets.get(f.index),
   input: f.index === 0 ? '照片经 patch embedding 与位置处理后的视觉行，宽 1152。' : `视觉 block ${f.index - 1} 的输出；每行 1152 维。`,
   operation: 'LayerNorm → 16 头视觉注意力 → 残差相加；LayerNorm → 1152→4304→1152 的 GELU MLP → 残差相加。',
   output: f.index === 26 ? '最终 merger 将相邻 2×2 视觉行合并并投影到 5120 维，填入图文序列的图像位置。' : `保留视觉行地址，交给视觉 block ${f.index + 1}。`,
-  note: [8,16,24].includes(f.index) ? `此处另经 deepstack_merger_list.${[8,16,24].indexOf(f.index)} 读出 5120 维视觉特征，加入语言 block ${[8,16,24].indexOf(f.index)} 之后的图像行。` : '每层使用独立参数；图像行之间的读取仍由本层内容和权重决定。',
+  note: visualReadout(f.index),
   source: hs.qwenModel + '#L251-L275',
 }));
 const languageFloors = h3.conditioner.text.floors.map((f) => ({
@@ -16,7 +27,9 @@ const languageFloors = h3.conditioner.text.floors.map((f) => ({
   input: f.index === 0 ? '宽 5120 的文字嵌入与已填入的图像特征。' : `图文 block ${f.index - 1} 的残差输出，宽 5120。`,
   operation: 'RMSNorm → 因果 GQA 注意力（64 个 Q 头、8 个 K/V 头，每头 128；Q/K 归一化和多模态 RoPE）→ 残差相加；RMSNorm → 25600 维 SwiGLU → 残差相加。',
   output: f.index === 49 ? 'outputs.hidden_states[50] 在这里被选为 H3 的 5120 维图文条件。' : f.index === 63 ? '最终 RMSNorm 产生条件模型的末层输出；当前 H3 端口采用先前保存的 hidden_states[50]。' : `继续交给图文 block ${f.index + 1}。`,
-  note: f.index < 3 ? `本层之后，把视觉 block ${[8,16,24][f.index]} 的 DeepStack 特征加入图像行。` : f.index > 49 ? '固定端口仍执行本层；本层位于选定的中间条件之后，结果不会反向改写 hidden_states[50]。' : f.index === 49 ? '该隐藏态处在原来的中间层位置。将整个模型直接截成 50 层会改变 final norm 的位置。' : '此处属于请求准备阶段的图文编码，生成视频与音频潜状态尚未进入这条栈。',
+  note: Number.isInteger(f.deepstackInjection)
+    ? `图文第 ${f.index + 1} 层之后，把视觉第 ${f.deepstackInjection + 1} 层（源码索引 ${f.deepstackInjection}）的 DeepStack 特征加入图像行。`
+    : f.index > 49 ? '这一层继续计算，结果不会改写先前保存的 hidden_states[50]。' : f.index === 49 ? '该隐藏态处在原来的中间层位置。将整个模型直接截成 50 层会改变 final norm 的位置。' : '此处属于请求准备阶段的图文编码，生成视频与音频潜状态尚未进入这条栈。',
   source: f.index === 49 ? hs.encoders + '#L31-L97' : hs.qwenModel + '#L476-L519',
 }));
 const refinerFloors = h3.contextRefiner.floors.map((f) => ({

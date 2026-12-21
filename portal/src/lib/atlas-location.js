@@ -34,11 +34,11 @@ export function moduleAddress(tree, view, node) {
     const ordinal = index + (stack === 't5' ? 0 : 1);
     return at(label + ' · 第 ' + ordinal + (numbered ? ' 层' : ' 级'), section);
   }
-  if (/^tap\d+$/.test(op.id)) return at('图文层 ' + (Number(op.id.slice(3))+1) + ' 后 · 视觉注入', section);
+  if (/^tap\d+$/.test(op.id)) return at('图文第 ' + (Number(op.id.slice(3))+1) + ' 层后 · 视觉注入', section);
   const name = tree.records.get(op.parents.at(-1))?.label;
   if (op.zone === 'block') {
     const module = name || (op.id === 'residual' ? '残差入口' : op.id === 'params' ? '时间调制' : op.label);
-    return at('主干 ' + layer + ' 层 · ' + module);
+    return at('主干第 ' + layer + ' 层 · ' + module);
   }
   if (op.id === 'condition' || op.id==='finalText') {
     const index=tree.records.get(op.reads[0]).unit.index;
