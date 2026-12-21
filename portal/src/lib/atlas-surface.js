@@ -85,7 +85,6 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     layer.svg.dataset.live='false';
     layer.svg.setAttribute('aria-hidden','true');
     layer.svg.setAttribute('inert','');
-    layer.svg.style.setProperty('--label',0);
     for (const node of layer.buttons.values()) node.setAttribute('tabindex','-1');
   }
   function lifetime(layer,n) {
@@ -202,7 +201,6 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     svg.setAttribute('aria-hidden',String(!enabled));
     for(const node of layer.buttons.values()) node.setAttribute('tabindex',enabled?'0':'-1');
     if(i===STACK) svg.querySelector('[data-stack-depth]').setAttribute('tabindex',enabled?'0':'-1');
-    svg.style.setProperty('--label',enabled?1:0);
   }
   function retire() {
     bloom?.svg.remove();
@@ -247,6 +245,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
       expose(layer,i,enabled);
       if(alphas[i]>0) svg.style.transform=`translate(${tx}px, ${ty}px) scale(${scale})`;
       svg.style.opacity=alphas[i].toFixed(3);
+      // The transient SVG owns the whole crossover. Hide a resting
+      // projection once at its root, without restyling each port or label.
       svg.style.visibility=alphas[i]>0?'visible':'hidden';
       if(enabled && alphas[i]>0) for(const g of layer.groups.values()) {
         if(g.style.display!=='none') g.style.opacity=g.dataset.emphasis==='true'?1:emphasis;

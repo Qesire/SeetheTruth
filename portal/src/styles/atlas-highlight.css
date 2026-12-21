@@ -1,5 +1,4 @@
 /* Keep a path's identity even when its operation is the current selection. */
-.af-paper [data-live="false"] [data-wire] { visibility: hidden; }
 .af-paper [data-live="true"] [data-wire-hit] { pointer-events: stroke; cursor: crosshair; }
 .af-canvas [data-wire] [data-tracing] { stroke: currentColor; stroke-width: 2.85; }
 .af-canvas [data-wire] [data-transfer] { stroke: #ad3926; stroke-width: 3.3; }

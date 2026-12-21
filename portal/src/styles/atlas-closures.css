@@ -21,7 +21,6 @@
   .rt-footprint-keys { right: 8px; top: 10px; gap: 1px; }
   .rt-footprint-keys button { padding: 4px; font-size: 11px; min-width: 28px; min-height: 38px; }
 }
-.af-paper [data-live="false"] [data-fields],
 .af-paper[data-has-fields="true"] [data-halo] { visibility: hidden; }
 .af-paper [data-region] { opacity: var(--region, .75); transition: opacity .15s; }
 .af-paper [data-region][data-emphasis="true"] { opacity: 1; }
@@ -52,7 +51,6 @@
 }
 .af-paper [data-journey][aria-pressed="true"] rect { fill: currentColor; }
 .af-paper [data-journey]:is(:hover,:focus-visible) rect { stroke-width: 3; }
-.af-paper [data-figure="continuity"][data-live="false"] :is(path, circle, [data-band]) { visibility: hidden; }
 .af-clock [data-continuity][aria-pressed="true"] { color: white; background: #29629a; }
 .rt-flow .af-clock :is([data-continuity],[data-inside])[aria-pressed="true"]:hover { color: white; background: #25485e; }
 .af-paper [data-figure="source"] [data-region]:not([data-emphasis="true"]) path { stroke-width: 1.4; fill-opacity: .012; }

@@ -77,12 +77,13 @@
 .af-paper [data-peek][aria-pressed="true"] [data-sprout] > :not(text) { stroke: white; fill-opacity: .88; }
 .af-paper [data-journey][data-peek][aria-pressed="true"] [data-sprout] rect { fill: #fff; }
 .af-paper[data-moving] [data-wire-hit] { pointer-events: none; }
-.af-paper [data-live="false"] [data-read] { visibility: hidden; }
-.af-paper [data-live="false"] > path { visibility: hidden; }
 /* Prepare just the live projection for transforms. Promoting the paper
    instead makes fitting a tall layer rasterize the whole scroll surface. */
 .af-paper [data-live="true"] { z-index: 1; backface-visibility: hidden; }
 .af-paper [data-halo] { opacity: var(--contour, 0); }
+/* Keep glyph metrics in SVG units as a child grows out of its parent.
+   Rounding to screen pixels can reshape every line on every scale step. */
+.af-paper text { text-rendering: geometricPrecision; }
 .af-paper text, .af-paper [data-family] path { opacity: var(--label, 1); pointer-events: none; }
 .af-canvas [data-op] { cursor: pointer; }
 .af-canvas [data-tracing] { stroke: var(--flow); stroke-width: 2.6; opacity: 1; }
@@ -93,10 +94,8 @@
 .af-canvas [data-op]:focus-visible { outline: none; }
 .af-canvas .af-finger { cursor: pointer; stroke: transparent; stroke-width: 7; pointer-events: all; }
 .af-canvas .af-finger:hover { stroke: #a15e12; stroke-width: 2; }
-.af-paper [data-live="false"] :is([data-contact],[data-contact]+path) { visibility: hidden; }
 .af-paper [data-tick-mark] { pointer-events: none; }
 .af-paper > svg { font-variant-numeric: tabular-nums; }
-.af-paper [data-live="false"] [data-lifespan] { visibility: hidden; }
 .af-canvas [data-instruction] { cursor: pointer; outline: none; }
 .af-canvas [data-instruction][aria-pressed="true"] [data-body] { fill: currentColor; }
 .af-canvas [data-instruction]:is(:hover,:focus-visible) [data-body] { stroke-width: 3; }

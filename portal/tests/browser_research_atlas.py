@@ -1132,6 +1132,37 @@ class ResearchAtlas(unittest.TestCase):
         expect(sheet.locator('[data-live=true]')).to_have_count(1)
         expect(sheet.locator('[data-live=false] [tabindex="0"]')).to_have_count(0)
 
+    def test_bloom_label_width_and_inactive_projections(self):
+        page,sheet=self.bloom_sheet('ops')
+        pin=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.41,.61)")
+        page.evaluate("()=>document.fonts.ready")
+        def labels():
+            return sheet.evaluate("""d=>{
+                const g=d.querySelector('[data-live=true]');
+                const texts=[...g.querySelectorAll('[data-op] > text')];
+                return {
+                    scale:g.getScreenCTM().a,
+                    mode:getComputedStyle(texts[0]).textRendering.toLowerCase(),
+                    widths:texts.map(el=>el.getBoundingClientRect().width/el.getScreenCTM().a)
+                };
+            }""")
+        initial=labels()
+        self.assertEqual(initial['mode'],'geometricprecision')
+        self.assertGreater(len(initial['widths']),10)
+        for dy in [42,-84,42]:
+            self.bloom_frames(page,pin,dy)
+            reading=labels()
+            self.assertEqual(len(initial['widths']),len(reading['widths']))
+            for a,b in zip(initial['widths'],reading['widths']):
+                self.assertAlmostEqual(a,b,delta=.02)
+            if dy<0:
+                self.assertGreater(reading['scale'],initial['scale'])
+        for dy in [-170,280,490,-520]:
+            self.bloom_frames(page,pin,dy)
+            self.assertTrue(sheet.evaluate("""d=>[...d.querySelectorAll('[data-live=false]')].every(g=>
+                g.hasAttribute('inert') && g.getAttribute('aria-hidden')==='true' &&
+                getComputedStyle(g).visibility==='hidden' && !g.querySelector('[tabindex="0"]'))"""))
+
     def test_bloom_resize_keeps_the_material_point_and_progress(self):
         page,sheet=self.bloom_sheet('math')
         pin=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.29,.41)")
