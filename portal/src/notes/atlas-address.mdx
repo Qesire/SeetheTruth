@@ -1,0 +1,42 @@
+把红车的车头和路灯各记为一行。出于计算方便，把两行搬到相邻的内存地址。此时它们在画面里相距多远？展平后的行号无法回答这个问题。需要跟着每个键检查它原来的坐标。
+
+## 两种移动对应两种实验
+
+[Wan 的视频网格](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07A_WAN_WHOLE_MODEL.md#L114-L144)在时间、高度、宽度三个方向为每个分块提供坐标。记 $i$ 为当前行号，$p_i$ 为原坐标。在一个旋转平面里，查询和键各乘一个旋转矩阵，点积变成
+
+$$
+(R(\theta_i)q)^\top R(\theta_j)k
+=q^\top R(\theta_j-\theta_i)k.
+$$
+
+若 $q=k=(1,0)^\top$，两处相位相差 $\pi/2$，点积为零。把它们在内存中挪到一起，仍用原相位算，结果保持为零。若误把两个位置都重编号成零相位，点积升到 1。这一次改变发生在归一化之前，后面的 softmax 会让别的键也受影响。
+
+[H3 的同一行](https://github.com/Qesire/FFNDS/blob/d8cd237a5157d7c4b5b74d5e9c43af4b14424271/research/learning_tree/07B_H3_WHOLE_MODEL.md#L33-L49)还带有模态标签和噪声时间索引。左右声道可以共享同一时刻，排在左声道末尾的行和紧随其后的右声道首行却可能相隔整段录音。主干每头 128 维，其中 96 维参与旋转。在[旋转后计算查询与键的相似度](https://github.com/Wan-Video/Wan2.2/blob/1ea34ff48f87168174e12956e200b1d908b1c5ff/wan/modules/model.py#L132-L155)时，搬动行与改变相位是可以分别检验的操作。
+
+## 为什么值也必须跟着走
+
+令 $P$ 重新排列查询，$S$ 重新排列键。将可读范围记作加性掩码 $M$，并假定每个查询至少保留一个有效键。这里的 $Q,K$ 已经按原坐标完成旋转。记 $A=QK^\top/\sqrt d+M$。只要掩码同步变成 $PMS^\top$，就有
+
+$$
+\begin{aligned}
+A'&=PAS^\top,\\
+\operatorname{softmax}_{\rm row}(A')\,SV
+ &=P\operatorname{softmax}_{\rm row}(A)\,V.
+\end{aligned}
+$$
+
+逐行 softmax 对交换列的响应只是交换相应的权重。右端的 $S^\top S$ 于是消掉了。上式在实数算术下成立，浮点并行归约可能带来尾数差异。
+
+取一行权重 $(3/4,1/4)$，两个值为 $2,10$，原读出是 $4$。只交换键，权重变为 $(1/4,3/4)$，值仍按原序排列，读出变成 $8$。把值一起交换，结果回到 $4$。若只检查每行概率和，两次错误与正确的计算都能通过。
+
+## 关键帧怎样取得图文地址
+
+在 H3 图文编码器里选“视觉分块”，进入源码层。每个图块有 $3\times2\times16\times16=1536$ 个数，卷积后得到 1152 维。位置表按四角权重插值，随后[交换块内轴再展平](https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen3_vl/modeling_qwen3_vl.py#L677-L701)。这样每个 $2\times2$ 区域的四行在内存顺序上相邻，便于合并成 $4\times1152=4608$ 维。若只改网格顺序而保留旧位置表，图块数和宽度检查都会通过，实际图像位置已经错了。
+
+图文层还需要自己的位置表。把三个位置轴各自算出的 64 个角排成三行。从时间行开始，[源码按步长 3 替换两组位置](https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/qwen3_vl/modeling_qwen3_vl.py#L309-L334)。从零编号，高度覆盖 $1,4,\ldots,58$，宽度覆盖 $2,5,\ldots,59$。余下 24 个角来自时间行，合起来符合[图文编码器配置](https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/FL2VA/text_encoder/config.json#L24-L31)。将这 64 个角自拼接一次，才得到头内 128 维的旋转表。这里的图文位置与生成主干的三轴位置各有一条读取路径。
+
+## 在图上找分界
+
+在两幅计算图里沿“旋转 Q”回查。Wan 先在 5120 维上归一化，再拆头。H3 先拆头，再在每头 128 维内归一化。旋转接在各自的归一化之后。[H3 的查询与键处理](https://github.com/huggingface/diffusers/blob/7e46c94ca85d119eb3a05764df4a0d5cf12bbbf9/src/diffusers/models/transformers/transformer_minimax_h3.py#L177-L211)同时给出了值分支汇合的位置。
+
+Wan 工作台能取消 Q 与 K 的旋转。运行后比较权重与写回处的差值。这个干预测试相位信息的作用。若要验证上面的置换等式，仍需按相同的键序搬运值和掩码，并把查询输出换回原序。两项检验改变的变量不同。

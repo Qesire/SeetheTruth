@@ -1,0 +1,35 @@
+.af-stage { position: relative; }
+.af-diagram { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0,1fr); min-height: 0; min-width: 0; }
+.af-diagram .af-canvas { grid-column: 2; }
+.af-timing:not([hidden]) {
+  grid-column: 1; grid-row: 1; display: grid; grid-template-rows: auto minmax(0,1fr) auto auto;
+  width: 118px; background:#f3f6f2; border-right:1px solid #c9d2cc; margin:0; min-height:0;
+  color:#2d525b; padding:9px 0; text-align:center; font:12px/1.6 var(--font-ui); font-variant-numeric:tabular-nums;
+}
+.af-timing .af-timing-head :is(b,span) { display:block; }
+.af-timing [data-timing-axis] { min-height:0; overflow:hidden; }
+.af-timing svg { display:block; }
+.af-timing svg [data-time-event]:hover rect { fill:#993d14; opacity:1; }
+.rt-flow .af-timing button { font-size:12px; padding:4px 6px; margin:4px 8px; }
+.af-timing [data-timing-read] { color:#8c420e; }
+.af-panel .af-interval { color:#24546a; margin:0 0 7px; padding:0 0 7px; border-bottom:1px solid #d3dbd9; }
+.af-panel .af-interval summary { cursor:pointer; font-size:13px; font-weight:620; }
+.af-panel .af-interval p { margin:6px 0 0; font-size:13px; }
+.af-timing-menu {
+  position:absolute; top:54px; right:10px; width:min(410px,calc(100% - 20px)); max-height:calc(100% - 62px); overflow:auto;
+  box-sizing:border-box; border:1px solid #b5c5c1; background:#fffdf8; color:#304956; line-height:1.65; box-shadow:0 8px 24px #23383121;
+  border-radius:12px; padding:14px 16px; z-index:7; overscroll-behavior:contain;
+}
+.rt .af-timing-menu :is(h3,p) { margin:0 0 9px; padding:0; }
+.rt .af-timing-menu h3 { font:650 16px/1.4 var(--font-ui); color:#23425a; }
+.rt .af-timing-menu p { font:13px/1.6 var(--font-ui); }
+.rt .af-timing-menu > div { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 9px; }
+.rt .af-timing-menu button { color:#204f61; font-weight:550; padding:6px 8px; }
+.rt-flow button:is([data-timing],[data-lens],[data-sample])[aria-pressed="true"] { background:#224f62; color:white; }
+.rt .af-timing-menu [data-timing-error] { color:#9f3918; margin:0; }
+@media (max-height:560px) and (orientation:landscape) {
+  .af-timing:not([hidden]) { width:92px; padding:3px 0; font-size:11px; line-height:1.4; }
+  .rt-flow .af-timing button { margin:2px 5px; padding:4px; }
+  .af-timing-menu { top:42px; max-height:calc(100% - 48px); width:min(530px,calc(100% - 20px)); padding:10px 13px; }
+  .rt .af-timing-menu > div, .rt .af-timing-menu :is(h3,p) { margin-bottom:6px; }
+}

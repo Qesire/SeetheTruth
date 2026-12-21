@@ -1,194 +1,149 @@
 ---
-import ResearchTreeColumn from './ResearchTreeColumn.astro';
-import ResearchTreeNode from './ResearchTreeNode.astro';
-import { byId, itemPath, catalog } from '../lib/catalog.js';
+import { byId, itemPath, portalPath, catalog } from '../lib/catalog.js';
+import { buildResearchAtlas } from '../lib/research-atlas.js';
+import { essays } from '../lib/atlas-math.js';
 import '../styles/research-tree.css';
+import '../styles/atlas-execution.css';
+import '../styles/atlas-math.css';
+import '../styles/atlas-closures.css';
+import '../styles/atlas-highlight.css';
+import '../styles/atlas-time-scale.css';
+import '../styles/atlas-reading.css';
+import '../styles/atlas-folio.css';
 
 const { tree } = Astro.props;
-const [firstTree, secondTree] = tree.trees;
-
-const modelOfId = (id) => {
-  if (id.includes(':wan-h3-')) return 'both';
-  if (id.includes(':h3-')) return 'h3';
-  if (id.includes(':wan-')) return 'wan';
-  return 'other';
+const atlas = buildResearchAtlas(tree, { byId, itemPath, portalPath, relations: catalog.relations });
+const sourceCommit = tree.source.commit.slice(0, 7);
+const sourceHref = `${tree.source.repo}/tree/${tree.source.commit}/${tree.source.path}`;
+const nodeHref = (node) => node.portalPath ? portalPath(node.portalPath) : byId.has(node.portal) ? itemPath(byId.get(node.portal)) : node.href;
+const nodeById = new Map(atlas.nodes.map((node) => [node.id, node]));
+// A bridge annotation names the mechanism's own side, not the shared theme.
+const sideOf = (edge) => {
+  const source = nodeById.get(edge.source);
+  const target = nodeById.get(edge.target);
+  if (edge.type === 'bridge') return source.model === 'shared' ? target.model : source.model;
+  return source.model === target.model ? source.model : 'shared';
 };
-
-const crosslinks = catalog.relations
-  .filter((edge) => {
-    const from = modelOfId(edge.from);
-    const to = modelOfId(edge.to);
-    return (from === 'wan' && to === 'h3') || (from === 'h3' && to === 'wan');
-  })
-  .map((edge) => ({ ...edge, fromItem: byId.get(edge.from), toItem: byId.get(edge.to) }))
-  .filter((edge) => edge.fromItem && edge.toItem);
-
-const relationsFor = (portalId) => {
-  if (!portalId) return [];
-  return catalog.relations
-    .filter((edge) => edge.from === portalId || edge.to === portalId)
-    .map((edge) => ({
-      type: edge.type,
-      reason: edge.reason,
-      direction: edge.from === portalId ? 'out' : 'in',
-      item: byId.get(edge.from === portalId ? edge.to : edge.from),
-    }))
-    .filter((edge) => edge.item);
-};
-
-const spectrumItem = byId.get(tree.band.spectrum.portal);
-const researchHref = `${tree.source.repo}/blob/${tree.source.branch}/${tree.source.path}/RESEARCH_OPPORTUNITIES.md`;
-
-const ordered = [
-  ...firstTree.stages.flatMap((stage) => stage.nodes),
-  ...firstTree.extra,
-  ...secondTree.stages.flatMap((stage) => stage.nodes),
-  ...secondTree.extra,
-  ...tree.band.shared,
-];
-const primaryFiles = new Set();
-const seenPortal = new Set();
-for (const node of ordered) {
-  if (!node.portal || seenPortal.has(node.portal)) continue;
-  seenPortal.add(node.portal);
-  primaryFiles.add(node.file);
-}
+const linksOf = (node) => atlas.edges.filter((edge) => edge.source === node.id || edge.target === node.id);
+// Keep words such as “参与” intact when balancing the two lines of a question.
+const words = new Intl.Segmenter('zh', { granularity: 'word' });
+const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
 ---
-<div class="rt" data-rt>
-  <div class="rt-frame" data-rt-frame>
-    <div class="rt-hud">
-      <div class="rt-hud-group" role="group" aria-label="缩放">
-        <button class="rt-btn" type="button" data-rt-act="out" aria-label="缩小">－</button>
-        <output class="rt-zoom" data-rt-zoom aria-live="polite">100%</output>
-        <button class="rt-btn" type="button" data-rt-act="in" aria-label="放大">＋</button>
-        <button class="rt-btn" type="button" data-rt-act="all">全图</button>
-        <button class="rt-btn" type="button" data-rt-act="reset">100%</button>
-      </div>
-      <nav class="rt-jump" aria-label="研究树分区">
-        <a href={`#rt-${firstTree.id}`}>{firstTree.title}</a>
-        <a href="#rt-band">对照带</a>
-        <a href={`#rt-${secondTree.id}`}>{secondTree.title}</a>
-      </nav>
-      <p class="rt-crumb" data-rt-crumb>全图</p>
-      <p class="rt-hint">滚轮平移 · Ctrl+滚轮缩放 · 拖拽平移 · 点击根段或气泡聚焦 · 双击放大 · Esc 取消聚焦</p>
-    </div>
-
-    <div
-      class="rt-viewport"
-      data-rt-viewport
-      tabindex="0"
-      role="group"
-      aria-label="研究树根系画布：滚轮平移，Ctrl+滚轮缩放，拖拽平移，点击根段或气泡聚焦，双击放大，方向键平移"
-    >
-      <div class="rt-canvas" data-rt-canvas>
-        <div class="rt-bubble rt-b-root" data-rt-bubble>
-          <div class="rt-b-tag">
-            <strong class="rt-b-name">{tree.root.title}</strong>
-            <span class="rt-b-extra rt-lv-near">{tree.root.summary}</span>
-          </div>
-
-          <div class="rt-b-kids">
-            <ResearchTreeColumn entry={firstTree} researchHref={researchHref} primaryFiles={primaryFiles} />
-
-            <section class="rt-bubble rt-b-group rt-b-band" id="rt-band" data-rt-bubble>
-              <div class="rt-b-tag">
-                <strong class="rt-b-name">对照带</strong>
-                <span class="rt-b-count rt-lv-mid">{tree.band.compare.length} 组对照 · {crosslinks.length} 条跨树关系 · {tree.band.shared.length} 份共用讲义</span>
-              </div>
-
-              <div class="rt-b-kids">
-                <div class="rt-bubble rt-b-leaf rt-b-block rt-b-band" data-rt-bubble>
-                  <div class="rt-b-tag"><strong class="rt-b-name">同场景对照</strong></div>
-                  <div class="rt-b-body">
-                    <ul class="rt-compare rt-lv-near">
-                      {tree.band.compare.map((row) => (
-                        <li>
-                          <p class="rt-compare-q">{row.question}</p>
-                          <div class="rt-sides">
-                            {row.wan.href
-                              ? <a class="rt-side rt-side-wan" href={row.wan.href} target="_blank" rel="noreferrer">{row.wan.text}</a>
-                              : <span class="rt-side rt-side-wan">{row.wan.text}</span>}
-                            <span class="rt-vs" aria-hidden="true">⇄</span>
-                            {row.h3.href
-                              ? <a class="rt-side rt-side-h3" href={row.h3.href} target="_blank" rel="noreferrer">{row.h3.text}</a>
-                              : <span class="rt-side rt-side-h3">{row.h3.text}</span>}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div class="rt-bubble rt-b-leaf rt-b-block rt-b-band" data-rt-bubble>
-                  <div class="rt-b-tag"><strong class="rt-b-name">跨树关系 {crosslinks.length} 条</strong></div>
-                  <div class="rt-b-body">
-                    <ul class="rt-cross rt-lv-near">
-                      {crosslinks.map((edge) => (
-                        <li>
-                          <p class="rt-cross-head">
-                            <a href={itemPath(edge.fromItem)}>{edge.fromItem.title}</a>
-                            <em>{edge.type}</em>
-                            <a href={itemPath(edge.toItem)}>{edge.toItem.title}</a>
-                          </p>
-                          <p>{edge.reason}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div class="rt-bubble rt-b-block rt-b-band" data-rt-bubble>
-                  <div class="rt-b-tag"><strong class="rt-b-name">共用讲义与研究谱</strong></div>
-                  <div class="rt-b-kids">
-                    {tree.band.shared.map((node) => (
-                      <ResearchTreeNode node={node} tone="shared" relations={primaryFiles.has(node.file) ? relationsFor(node.portal) : []} />
-                    ))}
-                  </div>
-                </div>
-
-                <div class="rt-bubble rt-b-block rt-b-band" data-rt-bubble>
-                  <div class="rt-b-tag">
-                    <strong class="rt-b-name">机会谱（按阶段）</strong>
-                    {spectrumItem && <span class="rt-b-extra rt-lv-near"><a href={itemPath(spectrumItem)}>{spectrumItem.title}</a></span>}
-                  </div>
-                  <div class="rt-b-kids">
-                    {tree.band.spectrum.stages.map((stage) => (
-                      <div class="rt-bubble rt-b-leaf rt-b-band" data-rt-bubble>
-                        <div class="rt-b-tag">
-                          <strong class="rt-b-name rt-lv-mid">{stage.name}</strong>
-                          <span class="rt-b-extra rt-lv-near">{stage.question}</span>
-                        </div>
-                        <div class="rt-b-body">
-                          <ul class="rt-spec-list rt-lv-near">
-                            {stage.opportunities.map((item) => (
-                              <li>
-                                <span class="rt-oid">{item.id}</span>
-                                <span>{item.title}</span>
-                                <span class="rt-models">{item.models.join(' + ')}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <ResearchTreeColumn entry={secondTree} researchHref={researchHref} primaryFiles={primaryFiles} />
-          </div>
-        </div>
-      </div>
-
-      <div class="rt-minimap" aria-hidden="true">
-        <canvas data-rt-mini width="352" height="236"></canvas>
-      </div>
-    </div>
-  </div>
-</div>
-
+<!-- Start fetching the deferred module before the large inline atlas. -->
 <script>
   import { initResearchTree } from '../lib/research-tree-zoom.js';
   initResearchTree();
 </script>
+<section class="rt" data-rt data-runtime={portalPath('runtime/micro-graph.js')} data-workbench={portalPath('runtime/atlas-workbench.js')}
+  data-readings={portalPath('runtime/atlas-readings.js')}
+  data-atlas-base={portalPath()} data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
+  <div class="rt-toolbar">
+    <div class="rt-search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <label class="rt-sr-only" for="atlas-search">查找主题或讲义</label>
+      <input id="atlas-search" data-rt-search type="search" placeholder="查找主题、算子或讲义…" autocomplete="off" aria-controls="atlas-search-results" />
+      <div id="atlas-search-results" class="rt-search-results" data-rt-results hidden></div>
+    </div>
+    <nav class="rt-model-nav" aria-label="聚焦模型或共同主题">
+      <button type="button" data-rt-focus="wan"><i class="rt-dot rt-dot-wan" aria-hidden="true"></i>Wan2.2</button>
+      <button type="button" data-rt-focus="shared"><i class="rt-dot rt-dot-shared" aria-hidden="true"></i>共同主题</button>
+      <button type="button" data-rt-focus="h3"><i class="rt-dot rt-dot-h3" aria-hidden="true"></i>MiniMax H3</button>
+    </nav>
+    <button class="rt-overview-button" type="button" data-rt-act="all">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m6 0h4v-4"/></svg>全景
+    </button>
+  </div>
+
+  <div class="rt-frame" data-rt-frame>
+    <div class="rt-footprint-keys" data-footprints role="group" aria-label="阶段闭包。点击模型下方的标签查看具体延续">
+      <button type="button" data-cover="layers" aria-pressed="true">层</button>
+      <button type="button" data-cover="modules" aria-pressed="false">模块</button>
+      <button type="button" data-cover="modalities" aria-pressed="false">模态</button>
+    </div>
+    <div class="rt-location" aria-live="polite">
+      <button type="button" data-rt-act="back" aria-label="返回上一视图" disabled>←</button>
+      <span data-rt-crumb>模型全景</span>
+      <span class="rt-level" data-rt-level>全景</span>
+    </div>
+    <div class="rt-viewport" data-rt-viewport tabindex="0" role="group" aria-label="模型研究图。滚轮或双指缩放，拖动平移；方向键平移，加减号缩放，Home 回全景，Escape 关闭详情。">
+      <div class="rt-canvas" data-rt-canvas>
+        <svg class="rt-edges" data-rt-edges aria-label="结构与主题关系"></svg>
+        {atlas.nodes.map((node) => (
+          <button
+            class="rt-node" type="button" data-node-id={node.id} data-kind={node.kind}
+            data-model={node.model} data-level={node.level} data-stage={node.stageKey}
+            data-parent-id={node.parentId} data-tier="1" hidden={node.level > 0}
+            aria-label={`${node.kind === 'shared' ? '共同主题' : node.model === 'wan' ? 'Wan' : 'H3'}：${node.title}`}
+            aria-expanded="false" aria-controls="atlas-inspector"
+            style={`left:${node.x}px;top:${node.y}px;width:${node.width}px;height:${node.height}px`}
+          >
+            <span class="rt-content">
+              <strong class="rt-node-title" data-block="title" data-short={node.kind === 'stage' && node.title.length <= 5 ? 'true' : undefined}>{node.order && <b class="rt-node-order">{node.order}</b>}{node.kind === 'shared'
+                ? Array.from(words.segment(node.title), ({ segment }) => <span>{segment}</span>)
+                : node.title}</strong>
+              {[2, 3].map(tier => (
+                <span class="rt-body" data-layout={tier} aria-hidden="true">
+                  <span class="rt-node-summary" data-block="summary">{node.summary}</span>
+                  {tier === 3 && <span class="rt-node-links" data-block="links">{linksOf(node).map((edge) => <span class="rt-node-link" data-side={sideOf(edge)}>{edge.reason}</span>)}</span>}
+                </span>
+              ))}
+            </span>
+            <span class="rt-node-port" aria-hidden="true"></span>
+          </button>
+        ))}
+      </div>
+      <div class="rt-empty" data-rt-loading>正在展开研究图…</div>
+    </div>
+
+    <aside class="rt-inspector" id="atlas-inspector" data-rt-inspector aria-label="主题详情" hidden>
+      <div class="rt-inspector-top"><span>主题摘要</span><button type="button" data-rt-act="close" aria-label="关闭主题详情">×</button></div>
+      <h2 data-rt-title></h2>
+      <p class="rt-inspector-summary" data-rt-summary></p>
+      <div class="ar-reading" data-rt-reading hidden></div>
+      <div class="rt-inspector-detail" data-rt-detail></div>
+      <div class="rt-execute">
+        <button type="button" data-execute="wan">展开 Wan 计算树</button>
+        <button type="button" data-execute="h3">展开 H3 计算树</button>
+      </div>
+      <div class="rt-structures" data-rt-math></div>
+      <a class="rt-read-link" data-rt-open href="#">打开讲义<span aria-hidden="true">↗</span></a>
+      <section class="rt-inspector-section"><h3>与它相连</h3><div data-rt-relations></div></section>
+      <details class="rt-inspector-section rt-evidence"><summary>讲义与来源</summary><div data-rt-sources></div></details>
+    </aside>
+
+    <div class="rt-map-tools">
+      <div class="rt-zoom-controls" role="group" aria-label="缩放研究图">
+        <button type="button" data-rt-act="out" aria-label="缩小">−</button>
+        <output data-rt-zoom aria-label="当前缩放">全景</output>
+        <button type="button" data-rt-act="in" aria-label="放大">+</button>
+        <span class="rt-control-divider" aria-hidden="true"></span>
+        <button type="button" data-rt-act="reset" aria-label="恢复原始比例">1:1</button>
+      </div>
+      <details class="rt-help"><summary aria-label="操作帮助">?</summary><div><p>滚轮或双指缩放</p><p>拖动或用方向键平移</p><p>点彩色公式查看数学结构</p><p>Home 回全景，Esc 返回</p></div></details>
+    </div>
+    <div class="rt-minimap" aria-hidden="true"><canvas data-rt-mini width="320" height="176"></canvas></div>
+  </div>
+
+  <footer class="rt-caption">
+    <div class="rt-legend"><span><i class="rt-line-solid" aria-hidden="true"></i>结构归属</span><span><i class="rt-line-dashed" aria-hidden="true"></i>主题对照</span><span><i class="rt-formula-key" aria-hidden="true">ƒ</i>数学结构</span>{atlas.edges.some((edge) => edge.type === 'dependency') && <span><i class="rt-line-arrow" aria-hidden="true"></i>阅读前置</span>}</div>
+    <p><a href={portalPath('knowledge.gexf')} download="knowledge.gexf">导出知识关系（Gephi）</a> <span aria-hidden="true">·</span> <a href={sourceHref} target="_blank" rel="noreferrer">FFNDS · {sourceCommit}</a></p>
+  </footer>
+  <div class="rt-flow" data-rt-flow hidden></div>
+  <script type="application/json" data-rt-data set:html={json}></script>
+</section>
+
+<details class="rt-reading-index">
+  <summary>按目录阅读 <span>{atlas.counts.sources} 份讲义与附录 · {essays.length} 篇结构推导</span></summary>
+  <div class="rt-reading-columns">
+    {tree.trees.map((model) => (
+      <section><h2>{model.title}</h2>{model.stages.map((stage) => (
+        <div><h3>{stage.title}</h3><ul>{stage.nodes.map((node) => <li><a href={nodeHref(node)}>{node.title}</a></li>)}</ul></div>
+      ))}</section>
+    ))}
+    <section><h2>共同主题与研究谱</h2><ul>{tree.band.shared.map((node) => <li><a href={nodeHref(node)}>{node.title}</a></li>)}</ul>
+      <h3>跨模型推导</h3>
+      <ol>{essays.map(s => byId.get('question:' + s.slug)).map(item => <li><a href={itemPath(item)}>{item.title}</a></li>)}</ol>
+    </section>
+  </div>
+</details>
+<noscript><p>研究图需要 JavaScript。展开上方“按目录阅读”，可直接进入全部讲义。</p></noscript>

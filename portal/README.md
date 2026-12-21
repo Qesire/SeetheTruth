@@ -2,6 +2,26 @@
 
 用原生数值实验检验论文中的数学推导。
 
+## 在计算图上读讲义
+
+启动下方的本地服务后，打开[双模型图谱](http://127.0.0.1:8765/portal/dist/research-tree/)。电脑和横屏手机共用一张可缩放画布。点模型进入主干，点“跨层”沿行地址追踪前后写回，点“源码层”检查当前调用的求值次序。橙线标出选中值的保留区间。
+
+在[H3 分开投影](http://127.0.0.1:8765/portal/dist/research-tree/?model=h3&math=projection&level=source&op=q&line=i0&variant=normal&timing=cuda)里，左侧小尺给出一次局部 CUDA 流计时。也可以点「时标」选 CPU、载入本地记录或回到逻辑次序。内置计时采用 16 行教学输入、随机权重和模型规定的通道宽度。[测量范围和导入格式](docs/atlas-execution-design.md#缩微时标)列出了具体条件。
+
+沿线移动指针可以同时高亮两个端点。橙色虚框表示起点，青色实框表示终点。屏外端点有可点击的缩略图。在计算图点线锁定后，用 `[`、`]` 切换分支，按 `Home` 到起点，`End` 到终点，`Esc` 取消。横屏触摸时直接点线。
+
+可以从 [Wan 的有效键值行](http://127.0.0.1:8765/portal/dist/research-tree/?model=wan&math=address&op=kPacked&step=3&layer=21&level=ops) 运行补零对照，或从 [H3 的联合投影](http://127.0.0.1:8765/portal/dist/research-tree/?model=h3&math=projection&op=q&step=3&layer=21&level=source&variant=fused&qkv=fused&line=i1) 看一次拆分产生三个输出。图上时刻按源码求值或数学依赖定义，实际耗时需要另行采样。模型规格与合成教学读数分别标明。
+
+在主题侧栏点「读完整讲义」，或在计算图点「全文跟读」。打开 [H3 第 21 层的联合归一化](http://127.0.0.1:8765/portal/dist/research-tree/?model=h3&math=mass&op=prob&step=3&layer=21&level=ops&book=05B_H3_SINGLE_STREAM&at=56)，向上读一段会看到组内的加权读出，向下读可以追踪删除视频键如何影响音频的份额。点「加权读取 V」会回到相应的推导。点「实验」可运行移除视频键的合成对照。
+
+侧栏可切换文章、按章节跳转或暂停跟随。当前段落以浅色底标记，图中用实心气泡标出当前动作，橙色虚线框标出它读入的值，蓝色实线框标出直接使用结果的操作。点底部的原文行号可以核对来源。
+
+图谱绘制后，网页会在后台准备实验脚本。网络中断时可以继续看图，恢复连接后会继续加载。若多次尝试都失败，点「运行对照」可沿用当时的选项重试。
+
+[计算图设计与复核方法](docs/atlas-execution-design.md)说明时序、闭包、张量刻度、实现版本和离线导出。构建后可在仓库根目录运行 `node portal/scripts/export-atlas.cjs`，把图谱、40 份讲义与分析的全文和 171 段导读、12 篇结构推导及实验引擎写入 `portal/dist/SeetheTruth-Atlas.html`。
+
+根图谱可下载讲义关系 GEXF。需要逐层分析输入和输出时，可将[完整的直接读边导出到 NetworkX](docs/atlas-execution-design.md#用-networkx-检查跨层读取)。每个操作都带有回到源码层的地址。
+
 ## 本地运行
 
 在仓库根目录使用 Node 22.12+ 和 Python 3：

@@ -83,7 +83,7 @@ export function describeFloor(modelId, index, expert = 'high') {
       : '车头行与喇叭行分别带着先前写回来到 block ' + index + '。本层重新决定它们如何共同分配注意力质量；共享算子并不意味着跨层复用同一套权重。',
     operators: [
       op('adaln','1 · 按本行模态和时间调制',r+'、token_tags、timestep_indices','本层已调制的注意力输入 u','先做逐行 RMSNorm，再用本层 2688→96768 的 AdaLN 投影取六组调制。索引为 timestep_indices×3+token_tags。','u_i=(1+s_{t_i,m_i})⊙RMSNorm(r_i)+b_{t_i,m_i}',h3Source),
-      op('qkv','2 · 共享投影并拆成 56 个头','所有模态的 u','每行各 7168 维 Q/K/V','QKV 使用本层共享的 5376→7168 投影。拆头后分别对每头的 128 维 Q、K 做 RMSNorm。','56×128=7168；7168 与残差宽度 5376 不同',h3Source),
+      op('qkv','2 · 跨模态共享投影并拆成 56 个头','所有模态的 u','每行各 7168 维 Q/K/V','Q、K、V 各有一组 5376→7168 的投影参数，各模态共用这三组参数。拆头后分别对每头的 128 维 Q、K 做 RMSNorm。','56 × 128 = 7168，残差宽度为 5376',h3Source),
       op('rope','3 · 带着原三轴坐标进入读取','Q/K 与 position_ids','旋转后的 Q̃/K̃','每头 96 维旋转、32 维保留；时间、高度、宽度各使用 16 个旋转平面。左右声道和视频共用原位置规则。','L_ij=〈R(p_i)q_i,R(p_j)k_j〉/√128',h3Source),
       op('joint','4 · 在同一分母中读取各模态','本层旧条件、视频和音频 K/V','每个 Query 的联合读出','视频 Query 的视频、音频和条件边共同归一化。删去视频边即使留下原音频 logits，也会改变音频的归一化份额。','o_i=(U_text+U_video+U_audio)/(Z_text+Z_video+Z_audio)',h3Source),
       op('res-attn','5 · 按本行 gate 写回','拼接的 7168 维读出和旧残差','r_a：每行 5376 维','共享输出投影 7168→5376 后，按本行模态与时间 gate 写回。各 Query 的新结果在下一层才变成可供其他 Query 读取的新 K/V。','r_a=r+g_attn⊙W_O(o)',h3Source),

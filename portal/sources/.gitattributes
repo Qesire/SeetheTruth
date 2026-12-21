@@ -1,0 +1,3 @@
+# The public lecture snapshot is verified as Git blobs on every build.
+# Six source files include a final blank line. Preserve it with the blob.
+atlas/*.md -text whitespace=-blank-at-eof

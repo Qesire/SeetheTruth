@@ -1,0 +1,2516 @@
+[
+  {
+    "atlas": {
+      "model": "h3",
+      "site": "qkv",
+      "variant": "normal",
+      "qkv": "normal",
+      "step": null,
+      "layer": null,
+      "clock": "host",
+      "device": "AMD Ryzen 9 7945HX with Radeon Graphics",
+      "sources": {
+        "hm": "f9758cc36131bb7425655f4ce6106d1ebd2f75de02877c6748883a56c5afc47b"
+      },
+      "torch": "2.8.0+cu126",
+      "dtype": "float32",
+      "rows": 16,
+      "valid": 16,
+      "seed": 6627,
+      "warmup": 3,
+      "repetitions": 5,
+      "elapsedUs": [
+        135529.8,
+        133323.0,
+        133759.4,
+        134860.9,
+        140083.8
+      ],
+      "chosen": 4
+    },
+    "traceEvents": [
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i0=q@hm.179-179",
+        "pid": 1,
+        "tid": 1,
+        "ts": 0.0,
+        "dur": 44209.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i1=k@hm.180-180",
+        "pid": 1,
+        "tid": 1,
+        "ts": 44231.1,
+        "dur": 44085.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i2=v@hm.181-181",
+        "pid": 1,
+        "tid": 1,
+        "ts": 88337.9,
+        "dur": 44643.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i3=qheads@hm.185-185",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133012.1,
+        "dur": 48.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i4=kheads@hm.186-186",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133065.9,
+        "dur": 10.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i5=vheads@hm.187-187",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133080.8,
+        "dur": 7.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i6=qnorm@hm.189-189",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133092.1,
+        "dur": 460.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i7=knorm@hm.190-190",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133560.0,
+        "dur": 309.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i8=qrope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133877.9,
+        "dur": 21.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i9=qrope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133903.4,
+        "dur": 6.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i10=qrope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133912.7,
+        "dur": 22.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i11=qrope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133937.8,
+        "dur": 12.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i12=qrope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133953.0,
+        "dur": 19.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i13=qrope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 133976.0,
+        "dur": 121.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i14=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134102.3,
+        "dur": 79.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i15=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134185.7,
+        "dur": 73.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i16=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134263.1,
+        "dur": 47.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i17=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134315.1,
+        "dur": 75.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i18=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134395.2,
+        "dur": 2.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i19=krope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134410.6,
+        "dur": 10.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i20=krope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134423.4,
+        "dur": 5.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i21=krope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134431.7,
+        "dur": 15.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i22=krope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134449.5,
+        "dur": 11.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i23=krope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134463.6,
+        "dur": 9.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i24=krope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134476.0,
+        "dur": 115.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i25=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134597.2,
+        "dur": 75.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i26=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134676.0,
+        "dur": 69.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i27=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134749.4,
+        "dur": 33.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i28=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134786.5,
+        "dur": 69.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i29=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 134859.7,
+        "dur": 1.2
+      }
+    ]
+  },
+  {
+    "atlas": {
+      "model": "h3",
+      "site": "qkv",
+      "variant": "fused",
+      "qkv": "fused",
+      "step": null,
+      "layer": null,
+      "clock": "host",
+      "device": "AMD Ryzen 9 7945HX with Radeon Graphics",
+      "sources": {
+        "hm": "f9758cc36131bb7425655f4ce6106d1ebd2f75de02877c6748883a56c5afc47b"
+      },
+      "torch": "2.8.0+cu126",
+      "dtype": "float32",
+      "rows": 16,
+      "valid": 16,
+      "seed": 6627,
+      "warmup": 3,
+      "repetitions": 5,
+      "elapsedUs": [
+        142334.5,
+        142633.1,
+        140638.5,
+        146415.6,
+        145408.6
+      ],
+      "chosen": 2
+    },
+    "traceEvents": [
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i0=q@hm.176-177",
+        "pid": 1,
+        "tid": 1,
+        "ts": 0.0,
+        "dur": 140617.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i1=q@hm.177-177+i2=k@hm.177-177+i3=v@hm.177-177",
+        "pid": 1,
+        "tid": 1,
+        "ts": 140644.6,
+        "dur": 47.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i4=qheads@hm.185-185",
+        "pid": 1,
+        "tid": 1,
+        "ts": 140705.0,
+        "dur": 34.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i5=kheads@hm.186-186",
+        "pid": 1,
+        "tid": 1,
+        "ts": 140744.4,
+        "dur": 9.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i6=vheads@hm.187-187",
+        "pid": 1,
+        "tid": 1,
+        "ts": 140757.2,
+        "dur": 7.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i7=qnorm@hm.189-189",
+        "pid": 1,
+        "tid": 1,
+        "ts": 140769.4,
+        "dur": 448.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i8=knorm@hm.190-190",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141227.5,
+        "dur": 333.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i9=qrope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141575.3,
+        "dur": 24.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i10=qrope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141604.0,
+        "dur": 5.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i11=qrope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141613.0,
+        "dur": 20.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i12=qrope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141636.5,
+        "dur": 9.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i13=qrope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141647.5,
+        "dur": 13.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i14=qrope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141664.5,
+        "dur": 147.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i15=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141818.0,
+        "dur": 50.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i16=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141873.3,
+        "dur": 48.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i17=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141925.8,
+        "dur": 48.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i18=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 141978.3,
+        "dur": 109.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i19=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142093.7,
+        "dur": 2.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i20=krope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142108.7,
+        "dur": 11.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i21=krope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142122.6,
+        "dur": 4.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i22=krope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142128.4,
+        "dur": 13.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i23=krope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142143.5,
+        "dur": 8.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i24=krope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142153.7,
+        "dur": 10.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i25=krope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142167.5,
+        "dur": 134.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i26=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142308.5,
+        "dur": 75.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i27=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142387.8,
+        "dur": 39.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i28=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142429.6,
+        "dur": 42.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i29=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142476.8,
+        "dur": 147.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i30=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 142631.0,
+        "dur": 2.1
+      }
+    ]
+  },
+  {
+    "atlas": {
+      "model": "wan",
+      "site": "qkv",
+      "variant": "normal",
+      "qkv": "normal",
+      "step": null,
+      "layer": null,
+      "clock": "host",
+      "device": "AMD Ryzen 9 7945HX with Radeon Graphics",
+      "sources": {
+        "wm": "8b39115298ca7322806c19b3165b3f435a94fe4a58f0624aec24f8e7f4997432"
+      },
+      "torch": "2.8.0+cu126",
+      "dtype": "float32",
+      "rows": 16,
+      "valid": 12,
+      "seed": 6627,
+      "warmup": 3,
+      "repetitions": 5,
+      "elapsedUs": [
+        103361.4,
+        98719.6,
+        96586.3,
+        111723.8,
+        99030.8
+      ],
+      "chosen": 5
+    },
+    "traceEvents": [
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i0=q@wm.138-138",
+        "pid": 1,
+        "tid": 1,
+        "ts": 0.0,
+        "dur": 31296.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i1=qnorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31345.7,
+        "dur": 7.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i2=qnorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31358.3,
+        "dur": 176.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i3=qnorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31541.8,
+        "dur": 40.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i4=qnorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31586.1,
+        "dur": 30.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i5=qnorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31620.5,
+        "dur": 8.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i6=qnorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31631.8,
+        "dur": 38.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i7=qheads@wm.138-138",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31680.9,
+        "dur": 11.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i8=k@wm.139-139",
+        "pid": 1,
+        "tid": 1,
+        "ts": 31698.0,
+        "dur": 33243.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i9=knorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 64996.0,
+        "dur": 7.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i10=knorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 65009.8,
+        "dur": 190.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i11=knorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 65209.4,
+        "dur": 46.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i12=knorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 65261.4,
+        "dur": 33.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i13=knorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 65299.2,
+        "dur": 8.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i14=knorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 65310.3,
+        "dur": 43.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i15=kheads@wm.139-139",
+        "pid": 1,
+        "tid": 1,
+        "ts": 65365.0,
+        "dur": 13.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i16=v@wm.140-140",
+        "pid": 1,
+        "tid": 1,
+        "ts": 65383.2,
+        "dur": 31567.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i17=vheads@wm.140-140",
+        "pid": 1,
+        "tid": 1,
+        "ts": 96977.6,
+        "dur": 21.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i18=qrope@wm.43-43",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97014.3,
+        "dur": 54.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i19=qrope@wm.47-47",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97073.9,
+        "dur": 8.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i20=qrope@wm.48-48",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97089.0,
+        "dur": 1.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i21=qrope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97093.7,
+        "dur": 31.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i22=qrope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97129.1,
+        "dur": 177.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i23=qrope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97313.9,
+        "dur": 17.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i24=qrope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97334.6,
+        "dur": 10.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i25=qrope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97351.6,
+        "dur": 10.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i26=qrope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97366.9,
+        "dur": 7.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i27=qrope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97378.4,
+        "dur": 10.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i28=qrope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97392.4,
+        "dur": 5.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i29=qrope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97404.5,
+        "dur": 5.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i30=qrope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97414.2,
+        "dur": 5.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i31=qrope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97422.9,
+        "dur": 4.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i32=qrope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97432.1,
+        "dur": 5.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i33=qrope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97442.4,
+        "dur": 5.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i34=qrope@wm.53-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97451.1,
+        "dur": 64.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i35=qrope@wm.58-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97520.4,
+        "dur": 8.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i36=qrope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97531.9,
+        "dur": 63.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i37=qrope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97600.1,
+        "dur": 10.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i38=qrope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97612.9,
+        "dur": 10.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i39=qrope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97626.0,
+        "dur": 18.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i40=qrope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97648.4,
+        "dur": 134.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i41=qrope@wm.65-65",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97790.6,
+        "dur": 1.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i42=qrope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97795.7,
+        "dur": 57.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i43=qrope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 97858.7,
+        "dur": 176.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i44=krope@wm.43-43",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98064.2,
+        "dur": 51.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i45=krope@wm.47-47",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98119.3,
+        "dur": 4.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i46=krope@wm.48-48",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98128.5,
+        "dur": 1.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i47=krope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98131.9,
+        "dur": 16.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i48=krope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98151.7,
+        "dur": 144.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i49=krope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98303.2,
+        "dur": 14.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i50=krope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98321.1,
+        "dur": 7.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i51=krope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98333.5,
+        "dur": 42.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i52=krope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98382.3,
+        "dur": 16.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i53=krope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98404.6,
+        "dur": 8.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i54=krope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98416.3,
+        "dur": 5.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i55=krope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98428.1,
+        "dur": 4.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i56=krope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98437.6,
+        "dur": 5.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i57=krope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98446.0,
+        "dur": 4.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i58=krope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98455.1,
+        "dur": 4.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i59=krope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98463.9,
+        "dur": 4.5
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i60=krope@wm.53-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98471.9,
+        "dur": 47.6
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i61=krope@wm.58-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98525.1,
+        "dur": 8.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i62=krope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98537.5,
+        "dur": 53.4
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i63=krope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98596.1,
+        "dur": 7.9
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i64=krope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98606.8,
+        "dur": 8.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i65=krope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98619.5,
+        "dur": 18.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i66=krope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98640.8,
+        "dur": 127.7
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i67=krope@wm.65-65",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98776.1,
+        "dur": 1.1
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i68=krope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98781.3,
+        "dur": 60.3
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i69=krope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 98854.9,
+        "dur": 175.9
+      }
+    ]
+  },
+  {
+    "atlas": {
+      "model": "h3",
+      "site": "qkv",
+      "variant": "normal",
+      "qkv": "normal",
+      "step": null,
+      "layer": null,
+      "clock": "cuda",
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "sources": {
+        "hm": "f9758cc36131bb7425655f4ce6106d1ebd2f75de02877c6748883a56c5afc47b"
+      },
+      "torch": "2.8.0+cu126",
+      "dtype": "float32",
+      "rows": 16,
+      "valid": 16,
+      "seed": 6627,
+      "warmup": 3,
+      "repetitions": 5,
+      "elapsedUs": [
+        4429.472,
+        3571.712,
+        3676.16,
+        3982.336,
+        4320.192
+      ],
+      "chosen": 4
+    },
+    "traceEvents": [
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i0=q@hm.179-179",
+        "pid": 1,
+        "tid": 1,
+        "ts": 0.0,
+        "dur": 790.528
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i1=k@hm.180-180",
+        "pid": 1,
+        "tid": 1,
+        "ts": 791.552,
+        "dur": 718.848
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i2=v@hm.181-181",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1511.424,
+        "dur": 679.936
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i3=qheads@hm.185-185",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2193.408,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i4=kheads@hm.186-186",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2195.456,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i5=vheads@hm.187-187",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2198.528,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i6=qnorm@hm.189-189",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2201.6,
+        "dur": 130.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i7=knorm@hm.190-190",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2337.792,
+        "dur": 160.864
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i8=qrope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2500.608,
+        "dur": 4.384
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i9=qrope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2603.008,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i10=qrope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2609.152,
+        "dur": 22.528
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i11=qrope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2632.704,
+        "dur": 6.144
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i12=qrope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2660.352,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i13=qrope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2717.696,
+        "dur": 27.648
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i14=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2746.368,
+        "dur": 26.624
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i15=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2774.016,
+        "dur": 51.2
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i16=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2826.24,
+        "dur": 50.528
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i17=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2878.464,
+        "dur": 44.032
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i18=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2923.52,
+        "dur": 5.344
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i19=krope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2951.168,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i20=krope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2957.312,
+        "dur": 20.768
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i21=krope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2979.84,
+        "dur": 5.12
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i22=krope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3064.832,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i23=krope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3078.144,
+        "dur": 81.92
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i24=krope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3203.072,
+        "dur": 283.648
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i25=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3528.832,
+        "dur": 69.504
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i26=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3628.032,
+        "dur": 83.968
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i27=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3743.744,
+        "dur": 86.016
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i28=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3867.648,
+        "dur": 62.816
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i29=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3957.76,
+        "dur": 24.576
+      }
+    ]
+  },
+  {
+    "atlas": {
+      "model": "h3",
+      "site": "qkv",
+      "variant": "fused",
+      "qkv": "fused",
+      "step": null,
+      "layer": null,
+      "clock": "cuda",
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "sources": {
+        "hm": "f9758cc36131bb7425655f4ce6106d1ebd2f75de02877c6748883a56c5afc47b"
+      },
+      "torch": "2.8.0+cu126",
+      "dtype": "float32",
+      "rows": 16,
+      "valid": 16,
+      "seed": 6627,
+      "warmup": 3,
+      "repetitions": 5,
+      "elapsedUs": [
+        4315.36,
+        4109.312,
+        7612.416,
+        4085.76,
+        4498.464
+      ],
+      "chosen": 1
+    },
+    "traceEvents": [
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i0=q@hm.176-177",
+        "pid": 1,
+        "tid": 1,
+        "ts": 0.0,
+        "dur": 2212.864
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i1=q@hm.177-177+i2=k@hm.177-177+i3=v@hm.177-177",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2214.912,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i4=qheads@hm.185-185",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2216.96,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i5=kheads@hm.186-186",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2220.032,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i6=vheads@hm.187-187",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2223.104,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i7=qnorm@hm.189-189",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2225.152,
+        "dur": 150.592
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i8=knorm@hm.190-190",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2410.496,
+        "dur": 156.672
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i9=qrope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2573.312,
+        "dur": 33.792
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i10=qrope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2613.248,
+        "dur": 30.816
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i11=qrope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2646.016,
+        "dur": 34.816
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i12=qrope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2681.856,
+        "dur": 11.264
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i13=qrope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2723.84,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i14=qrope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2787.328,
+        "dur": 41.984
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i15=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2831.36,
+        "dur": 86.016
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i16=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 2945.376,
+        "dur": 81.888
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i17=qrope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3054.592,
+        "dur": 54.272
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i18=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3134.464,
+        "dur": 55.296
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i19=qrope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3215.392,
+        "dur": 23.776
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i20=krope@hm.65-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3289.088,
+        "dur": 40.96
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i21=krope@hm.67-67",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3386.368,
+        "dur": 50.176
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i22=krope@hm.69-69",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3462.144,
+        "dur": 38.912
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i23=krope@hm.70-70",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3526.656,
+        "dur": 32.768
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i24=krope@hm.71-71",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3585.024,
+        "dur": 32.896
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i25=krope@hm.72-72",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3643.392,
+        "dur": 94.208
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i26=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3764.224,
+        "dur": 116.736
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i27=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3887.104,
+        "dur": 111.616
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i28=krope@hm.73-73",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4034.56,
+        "dur": 70.848
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i29=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4143.424,
+        "dur": 80.576
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/fused/i30=krope@hm.74-74",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4280.32,
+        "dur": 35.04
+      }
+    ]
+  },
+  {
+    "atlas": {
+      "model": "wan",
+      "site": "qkv",
+      "variant": "normal",
+      "qkv": "normal",
+      "step": null,
+      "layer": null,
+      "clock": "cuda",
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "sources": {
+        "wm": "8b39115298ca7322806c19b3165b3f435a94fe4a58f0624aec24f8e7f4997432"
+      },
+      "torch": "2.8.0+cu126",
+      "dtype": "float32",
+      "rows": 16,
+      "valid": 12,
+      "seed": 6627,
+      "warmup": 3,
+      "repetitions": 5,
+      "elapsedUs": [
+        11617.28,
+        11681.792,
+        14663.456,
+        10076.16,
+        10071.04
+      ],
+      "chosen": 1
+    },
+    "traceEvents": [
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i0=q@wm.138-138",
+        "pid": 1,
+        "tid": 1,
+        "ts": 0.0,
+        "dur": 544.768
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i1=qnorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 545.792,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i2=qnorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 548.864,
+        "dur": 12.448
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i3=qnorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 563.2,
+        "dur": 5.12
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i4=qnorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 657.408,
+        "dur": 4.096
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i5=qnorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 690.304,
+        "dur": 1.92
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i6=qnorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 724.064,
+        "dur": 37.792
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i7=qheads@wm.138-138",
+        "pid": 1,
+        "tid": 1,
+        "ts": 805.888,
+        "dur": 32.768
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i8=k@wm.139-139",
+        "pid": 1,
+        "tid": 1,
+        "ts": 876.544,
+        "dur": 534.528
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i9=knorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1413.12,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i10=knorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1415.168,
+        "dur": 13.312
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i11=knorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1429.504,
+        "dur": 5.12
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i12=knorm@wm.85-85",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1516.736,
+        "dur": 4.928
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i13=knorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1560.576,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i14=knorm@wm.82-82",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1599.744,
+        "dur": 53.152
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i15=kheads@wm.139-139",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1886.208,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i16=v@wm.140-140",
+        "pid": 1,
+        "tid": 1,
+        "ts": 1889.28,
+        "dur": 1672.192
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i17=vheads@wm.140-140",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3562.496,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i18=qrope@wm.43-43",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3565.568,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i19=qrope@wm.47-47",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3568.64,
+        "dur": 82.944
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i20=qrope@wm.48-48",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3681.472,
+        "dur": 23.36
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i21=qrope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3763.2,
+        "dur": 41.28
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i22=qrope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3829.76,
+        "dur": 67.584
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i23=qrope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3922.944,
+        "dur": 30.784
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i24=qrope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 3977.376,
+        "dur": 28.576
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i25=qrope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4031.488,
+        "dur": 62.464
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i26=qrope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4144.128,
+        "dur": 43.008
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i27=qrope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4236.288,
+        "dur": 42.208
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i28=qrope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4314.112,
+        "dur": 172.16
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i29=qrope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4599.808,
+        "dur": 44.032
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i30=qrope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4704.32,
+        "dur": 65.472
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i31=qrope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4830.208,
+        "dur": 65.696
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i32=qrope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 4959.232,
+        "dur": 59.392
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i33=qrope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 5076.992,
+        "dur": 65.536
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i34=qrope@wm.53-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 5201.024,
+        "dur": 155.52
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i35=qrope@wm.58-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 5406.912,
+        "dur": 54.08
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i36=qrope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 5522.432,
+        "dur": 132.096
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i37=qrope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 5706.88,
+        "dur": 60.288
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i38=qrope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 6133.76,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i39=qrope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 6136.832,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i40=qrope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 6139.904,
+        "dur": 584.704
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i41=qrope@wm.65-65",
+        "pid": 1,
+        "tid": 1,
+        "ts": 6726.656,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i42=qrope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 6728.704,
+        "dur": 46.144
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i43=qrope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 6858.752,
+        "dur": 123.232
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i44=krope@wm.43-43",
+        "pid": 1,
+        "tid": 1,
+        "ts": 7784.448,
+        "dur": 1.024
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i45=krope@wm.47-47",
+        "pid": 1,
+        "tid": 1,
+        "ts": 7787.52,
+        "dur": 121.856
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i46=krope@wm.48-48",
+        "pid": 1,
+        "tid": 1,
+        "ts": 7971.84,
+        "dur": 33.952
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i47=krope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 8043.648,
+        "dur": 109.44
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i48=krope@wm.51-51",
+        "pid": 1,
+        "tid": 1,
+        "ts": 8229.184,
+        "dur": 168.704
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i49=krope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 8467.456,
+        "dur": 76.0
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i50=krope@wm.51-52",
+        "pid": 1,
+        "tid": 1,
+        "ts": 8601.856,
+        "dur": 69.376
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i51=krope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 8736.064,
+        "dur": 77.504
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i52=krope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 8873.984,
+        "dur": 74.752
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i53=krope@wm.54-54",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9009.152,
+        "dur": 69.632
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i54=krope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9144.32,
+        "dur": 78.848
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i55=krope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9280.768,
+        "dur": 56.064
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i56=krope@wm.55-55",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9386.016,
+        "dur": 53.568
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i57=krope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9481.472,
+        "dur": 56.384
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i58=krope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9589.76,
+        "dur": 55.52
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i59=krope@wm.56-56",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9694.208,
+        "dur": 54.592
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i60=krope@wm.53-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 9799.68,
+        "dur": 179.36
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i61=krope@wm.58-58",
+        "pid": 1,
+        "tid": 1,
+        "ts": 10048.512,
+        "dur": 95.232
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i62=krope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 10220.544,
+        "dur": 350.208
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i63=krope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 10571.776,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i64=krope@wm.61-61",
+        "pid": 1,
+        "tid": 1,
+        "ts": 10574.848,
+        "dur": 177.152
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i65=krope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 10753.024,
+        "dur": 283.648
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i66=krope@wm.62-62",
+        "pid": 1,
+        "tid": 1,
+        "ts": 11037.696,
+        "dur": 143.36
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i67=krope@wm.65-65",
+        "pid": 1,
+        "tid": 1,
+        "ts": 11182.08,
+        "dur": 2.048
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i68=krope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 11218.016,
+        "dur": 208.8
+      },
+      {
+        "ph": "X",
+        "cat": "atlas",
+        "name": "atlas/qkv/normal/i69=krope@wm.66-66",
+        "pid": 1,
+        "tid": 1,
+        "ts": 11612.16,
+        "dur": 5.12
+      }
+    ]
+  }
+]

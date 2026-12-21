@@ -1,0 +1,134 @@
+/* Shared analytical ink. Light fields belong to a mathematical family,
+   blue-green/violet to the model, and copper to measured differences. */
+.rt .rt-frame {
+  background-color: #f6f6f0;
+  background-image: radial-gradient(circle at 1px 1px, #78857d22 1px, transparent 1.1px);
+  background-size: 22px 22px;
+  box-shadow: inset 0 1px 0 #fff, inset 0 8px 28px -29px #314541;
+}
+.rt .rt-frame::before { background: linear-gradient(90deg, #cfe4dc37, #faf9f300 40%, #f6f4f000 60%, #e1dbf03b); }
+.rt .rt-frame::after { background: none; }
+.rt .rt-node[data-kind="shared"][data-model] {
+  background: #fffdf6;
+  border-color: #bfaf8d;
+  border-radius: 18px;
+  box-shadow: inset 0 -3px 0 #d4b77948, 0 5px 12px -10px #766447;
+}
+.rt .rt-node[data-kind="stage"][data-model] { background: #fffefb; }
+.rt .rt-node[data-kind="model"][data-model="h3"] { background: #f0edf8; }
+.rt .rt-node[data-kind="model"][data-model="wan"] { background: #e0efec; }
+.rt-math-layer {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  pointer-events: none; font-family: var(--font-ui); user-select: none;
+}
+.rt-math-layer[data-enabled="true"] [data-rt-structure] { pointer-events: all; cursor: pointer; outline: 0; }
+.rt-math-layer [data-rt-structure]:is(:hover,:focus-visible) rect { stroke-width: 2.5; stroke-opacity: 1; }
+.rt-math-layer [data-rt-structure]:is(:hover,:focus-visible) text { font-weight: 750; }
+.rt-formula-key { font: 700 14px/1 Georgia, serif; color: #22596b; }
+.rt-structures { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.rt-structures button {
+  border: 1px solid transparent; border-radius: 14px; padding: 6px 10px; background: var(--tint-math);
+  color: var(--ink-math); font-size: 12px;
+}
+.rt-structures button:hover { border-color: currentColor; }
+.rt .rt-legend { flex-wrap: wrap; }
+.rt-legend span { white-space: nowrap; }
+
+.af-canvas [data-math-node] { cursor: pointer; outline: none; }
+.af-canvas [data-math-node]:is(:hover,:focus-visible) rect { stroke: currentColor; stroke-opacity: 1; stroke-width: 3; }
+.af-canvas [data-math-node][aria-pressed="true"] rect { fill: currentColor; stroke-opacity: 1; stroke-width: 2.8; }
+.af-canvas [data-math-node][aria-pressed="true"] path { stroke: #fff; }
+.af-clock {
+  display: flex; align-items: center; gap: 9px; padding: 6px 12px; border-bottom: 1px solid #e5e0d3;
+  background: #f7f6ee; color: var(--flow); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.af-clock button { padding: 6px 10px; flex: none; }
+.af-clock [data-semantic] { background: var(--pale); font-weight: 600; }
+.af-clock button:disabled { opacity: .45; }
+.af-time { flex: 1; min-width: 0; }
+.af-time > div { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.af-time strong { overflow: hidden; text-overflow: ellipsis; }
+.af-time input { display: block; margin: 0; min-width: 0; width: 100%; height: 16px; accent-color: var(--flow); cursor: ew-resize; }
+.af-live-track { position: relative; display: block; margin: 1px 8px 0; height: 3px; }
+.af-live-track i {
+  display: block; position: absolute; min-width: 3px; background: #008772; height: 100%; border-radius: 3px;
+}
+.af-panel .af-usage { border-left: 3px solid #008772; padding: 3px 0 3px 10px; margin-block: 15px; }
+.af-usage strong { color: #15655e; }
+.af-usage summary { cursor: pointer; color: var(--flow); margin: 3px 0; }
+.af-usage button { display: block; font-size: 12px; padding: 5px 7px; margin-bottom: 5px; text-align: left; }
+.af-panel .af-usage p { font-size: 12px; margin-block: 3px; }
+.af-stage .af-canvas { overscroll-behavior: contain; touch-action: pan-x pan-y; background: #faf9f4; }
+.af-panel [data-handoffs] button { margin: 8px 0; background: var(--pale); }
+.af-math-card {
+  margin: 16px 0; padding: 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--tint-math) 66%, white);
+  border: 1px solid color-mix(in srgb, var(--ink-math) 20%, white);
+}
+.af-panel [data-boundaries][hidden] + [data-structure] .af-math-card, .af-panel .af-guide { margin-top: 0; }
+.af-steps { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 10px; }
+.af-steps [data-guide-at] { width: 30px; height: 30px; border-radius: 50%; }
+.af-guide button:disabled { opacity: .5; }
+.af-guide [data-stop-guide] { padding: 3px 8px; }
+.af-math-name, .af-symbol, .af-series, .af-options, .af-related {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+}
+.af-math-name { justify-content: space-between; color: var(--ink-math); font-weight: 650; margin-bottom: 8px; }
+.af-symbol { gap: 4px; font-size: 14px; }
+.af-formula { font: 600 17px/1.5 Georgia, serif; }
+.af-panel .af-math-card h3 { font-size: 16px; line-height: 1.48; color: #243738; }
+.af-panel .af-math-card p { color: #344242; }
+.af-options a { color: var(--ink-math); margin-left: auto; font-size: 12px; }
+.af-options select { flex: 1; max-width: 100%; }
+.af-math-card :is(button, select) {
+  padding: 6px 8px; color: var(--ink-math); font-size: 12px;
+  border-color: color-mix(in srgb, var(--ink-math) 31%, white);
+}
+.af-related { font-size: 12px; color: #4e5c5c; margin-top: 10px; }
+.af-math-card button[aria-pressed="true"], .af-math-card button:enabled:hover, .af-math-card [data-drill] {
+  background: var(--ink-math); color: #fff; border-color: var(--ink-math);
+}
+.af-math-card .af-caption { color: #415752; font-size: 12px; margin: 11px 0 5px; }
+.af-essay { margin: 12px -8px; padding: 14px; border-radius: 10px; background: #fffefa; font-size: 14px; line-height: 1.85; }
+.af-essay :is(h2, h3) { color: var(--ink-math); margin: 18px 0 10px; font: 650 17px/1.55 var(--font-ui); }
+.af-essay p { margin-block: 0 12px; }
+.af-essay .katex-display, .af-essay table { max-width: 100%; overflow: auto; padding: 5px 0; display: block; }
+.af-essay .katex-display > .katex { text-align: start; }
+.af-essay .katex { font-size: 1.05em; }
+.af-essay a { color: var(--ink-math); text-decoration: underline; }
+.af-essay li { margin-bottom: 5px; }
+.af-essay :is(ul, ol) { padding-left: 19px; }
+@media (max-width: 980px) {
+  .af-clock { padding: 4px 7px; gap: 6px; }
+  .af-clock button { padding: 6px; font-size: 12px; }
+  .af-time { font-size: 11px; }
+  .af-math-card { padding: 10px; }
+  .af-math-card .af-options button { padding: 6px; }
+}
+@media (max-width: 760px) {
+  .af-toolbar [data-locate], .af-toolbar [data-math-index] { max-width: 94px; }
+  .af-time > div { gap: 4px; }
+  .af-time [data-count] { font-size: 10px; }
+  .af-essay { margin-inline: -4px; padding: 12px; }
+}
+@media (max-width: 500px) {
+  .af-toolbar { gap: 5px; padding: 6px; }
+  .af-toolbar :is(button,select) { min-height: 34px; padding-block: 4px; }
+  .af-toolbar [data-svg] { font-size: 0; }
+  .af-toolbar [data-svg]::after { content: "SVG"; font-size: 12px; }
+  .af-toolbar [data-locate], .af-toolbar [data-math-index] { max-width: 73px; }
+}
+@media (max-width: 370px) {
+  .af-toolbar label { font-size: 10px; }
+  .af-toolbar strong { font-size: 11px; }
+  .af-toolbar [data-flow-exit] { font-size: 0; }
+  .af-toolbar [data-flow-exit]::after { content: "← 图谱"; font-size: 12px; }
+  .af-toolbar [data-locate], .af-toolbar [data-math-index] { max-width: 56px; }
+  .af-toolbar { gap: 3px; padding: 5px; }
+  .af-toolbar button, .af-toolbar select { padding-inline: 3px; }
+  .af-toolbar .af-zoom button { min-width: 20px; }
+  .af-toolbar .af-zoom [data-fit] { width: 36px; }
+  .af-toolbar .af-zoom { margin-left: 0; }
+  .af-toolbar [data-svg]::after { font-size: 11px; }
+  .af-panel .af-trail button { font-size: 11px; padding: 5px 6px; }
+}

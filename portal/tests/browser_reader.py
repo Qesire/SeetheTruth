@@ -48,7 +48,7 @@ class Reader(unittest.TestCase):
         try:
             response = page.goto(base + "/portal/dist/")
             self.assertTrue(response.ok)
-            expect(page.get_by_role("heading", name="机理导航台")).to_be_visible()
+            expect(page.get_by_role("heading", name="模型解析", exact=True)).to_be_visible()
             page.get_by_role("link", name="注意力路由", exact=True).click()
             for title in ("Transformer Explainer", "BertViz", "FlashAttention", "PagedAttention"):
                 expect(page.get_by_role("link", name=title, exact=True)).to_be_visible()
@@ -479,9 +479,15 @@ class Reader(unittest.TestCase):
 
     def check_multimodal_topic(self, page, base, width):
         page.goto(base + "/portal/dist/tracks/video/")
-        title = "单流扩散 Transformer 的条件 token 与模态切块"
+        title = "H3 单流多模态 DiT 的执行与稀疏机制"
         page.get_by_role("link", name=title, exact=True).click()
         expect(page.get_by_role("heading", name=title)).to_be_visible()
+        flow = page.locator("h3-execution-flow")
+        expect(flow).to_be_visible()
+        expect(flow.locator("[data-step]")).to_have_count(12)
+        flow.locator('[data-step="rope"]').click()
+        expect(flow.locator("[data-stage-title]")).to_contain_text("原位置")
+        page.get_by_text("查看相邻模型的条件路径与任务定义", exact=True).click()
         comparison = page.get_by_role("region", name="架构对照表")
         expect(comparison.get_by_role("table")).to_be_visible()
         if width < 600:
@@ -492,34 +498,36 @@ class Reader(unittest.TestCase):
         expect(page.locator(".katex-error")).to_have_count(0)
         expect(page.get_by_role("link", name="MoNL", exact=True)).to_be_visible()
         expect(page.get_by_role("link", name="SparkStreamer", exact=True)).to_be_visible()
-        page.get_by_role("link", name="手演一次单流去噪", exact=True).click()
+        page.get_by_role("link", name="逐块加载与在线归约", exact=True).click()
         self.check_attention_bits(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
-        page.get_by_role("link", name="单流模型怎样选择注意力块", exact=True).click()
+        page.get_by_role("link", name="块评分、池化与功能稳定的推导", exact=True).click()
         self.check_block_attention(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
-        page.get_by_role("link", name="沿源码切分运行时间轴", exact=True).click()
+        page.get_by_role("link", name="执行时间轴", exact=True).click()
         self.check_functional_timeline(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
-        page.get_by_role("link", name="文本、音频和视频的原生几何", exact=True).click()
+        page.get_by_role("link", name="原生几何页", exact=True).click()
         self.check_token_geometry(page, width)
         page.get_by_role("link", name="返回单流扩散专题").click()
+        page.get_by_text("查看相邻模型的条件路径与任务定义", exact=True).click()
         comparison.get_by_role("link", name="daVinci-MagiHuman", exact=True).click()
         self.check_outline(page, "序列拼接使异质 token 共享注意力")
         expect(page.get_by_role("heading", name="来源")).to_be_visible()
 
     def check_block_attention(self, page, width):
-        expect(page.get_by_role("heading", name="单流模型怎样选择注意力块")).to_be_visible()
-        sections = page.locator("article h2")
-        expect(sections).to_have_count(4)
+        expect(page.get_by_role("heading", name="H3 稀疏注意力的选择、归约与功能")).to_be_visible()
+        for section in ("块稀疏怎样执行，粗到细又发生在哪里？", "模态纯净块由什么决定？",
+                        "H3、FLUX 和 Wan 的序列怎样交互？", "如何让块评分考虑 RoPE？"):
+            expect(page.get_by_role("heading", name=section, exact=True)).to_be_visible()
         expect(page.get_by_role("table").get_by_role("rowheader", name="FLUX.1")).to_be_visible()
-        expect(page.locator("article")).to_contain_text("[T T T A]")
+        expect(page.get_by_role("region", name="物理块对照")).to_contain_text("3 个文本与 1 个音频 token")
         expect(page.locator("article")).to_contain_text("7.524")
         expect(page.locator(".katex-error")).to_have_count(0)
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 
     def check_token_geometry(self, page, width):
-        expect(page.get_by_role("heading", name="文本、音频和视频的原生几何")).to_be_visible()
+        expect(page.get_by_role("heading", name="H3 原生几何、展平与重排")).to_be_visible()
         exhibit = page.locator("h3-geometry")
         status = exhibit.get_by_role("status")
         expect(status).to_contain_text("32 个视频 token")
