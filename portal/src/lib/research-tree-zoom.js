@@ -564,7 +564,11 @@ function createController(root) {
       const { title, bodies } = blocks.get(id);
       const { titleHeight, offset, air } = entry.layout[id];
       if (tier === 1) title.style.fontSize = `${entry.sizes.title}px`;
-      else setBody(bodies[tier - 2], entry.sizes, titleHeight + offset, air);
+      else {
+        const body = bodies[tier - 2];
+        setBody(body, entry.sizes, titleHeight + offset, air);
+        body.dataset.fitted = '';
+      }
     }
   }
   function applyTier(node, tier) {
@@ -599,8 +603,13 @@ function createController(root) {
     }
   }
 
-  // The first title layout is synchronous. Body measurements can yield
-  // between trials, but only a complete group can change the visible tier.
+  // A topic revealed during idle measurement finishes the same trial
+  // synchronously. Other groups keep their unfinished probes intact.
+  function finishTitles(group) {
+    if (group.tiers[1]) return;
+    const trial = group.titles ??= measureGroup(group, 1);
+    while (!trial.next().done) { /* finish before this group is shown */ }
+  }
   function* measureGroup(group, tier) {
     if (!stage) {
       stage = document.createElement('div');
@@ -610,6 +619,8 @@ function createController(root) {
       root.append(stage);
     }
     const { members, tiers } = group;
+    const batch = document.createElement('div');
+    stage.append(batch);
     const probes = members.map(({ id }) => {
       // The title and both bodies are absolutely positioned in the same
       // frame. Shaping the two unused passages also costs layout time.
@@ -624,7 +635,7 @@ function createController(root) {
       const body = tier > 1 ? source.bodies[tier - 2].cloneNode(true) : null;
       if (title) title.style.transform = 'none';
       probe.append(frame);
-      stage.append(probe);
+      batch.append(probe);
       return { id, title, body, frame, content: title || body };
     });
     for (const p of probes) {
@@ -662,7 +673,7 @@ function createController(root) {
         sizeProbe(limiting, sizesAt(mid));
         if (fits(limiting)) low = mid;
         else high = mid - 1;
-        if (tier > 1) yield;
+        yield;
       }
       sizes = sizesAt(low);
       // The candidates share one size. Write the whole group, then read it
@@ -677,10 +688,10 @@ function createController(root) {
         }
       }
       if (sizes) break;
-      if (tier > 1) yield;
+      yield;
     }
     if (!sizes) {
-      stage.replaceChildren();
+      batch.remove();
       // An exceptionally long passage must not prevent the rest of the atlas
       // from opening. Its full text remains available in the inspector.
       if (tier > 1) return;
@@ -705,7 +716,7 @@ function createController(root) {
         air: fits ? p.air || 0 : 0,
       };
     }
-    stage.replaceChildren();
+    batch.remove();
     prepareTier(group, tier, { sizes, index: low, min: Math.min(...Object.values(sizes)), layout });
   }
 
@@ -718,7 +729,6 @@ function createController(root) {
   }
 
   const noteLayer = svgElement('g', { class: 'rt-notes', 'aria-hidden': 'true' });
-  svg.append(noteLayer);
   const notes = new Map();
   const sideOf = (edge) => {
     const source = byId.get(edge.source);
@@ -741,22 +751,26 @@ function createController(root) {
   });
   const intersects = (a, b, margin) => a.x < b.x + b.width + margin && a.x + a.width + margin > b.x
     && a.y < b.y + b.height + margin && a.y + a.height + margin > b.y;
-  // 同一标签只读一次 SVG 字形边界，全部读完再写底板，避让与绘制共用尺寸。
-  const metrics = new Map();
-  for (const { text } of notes.values()) {
-    if (metrics.has(text.textContent)) continue;
-    const box = text.getBBox();
-    metrics.set(text.textContent, {
-      width: Math.ceil(box.width || text.textContent.length * NOTE_PX) + 10,
-      height: Math.ceil(box.height || NOTE_PX * 1.2) + 6,
-    });
-  }
-  for (const note of notes.values()) {
-    Object.assign(note, metrics.get(note.text.textContent));
-    note.plate.setAttribute('x', -note.width / 2);
-    note.plate.setAttribute('y', -note.height / 2);
-    note.plate.setAttribute('width', note.width);
-    note.plate.setAttribute('height', note.height);
+  // The overview has no labels. Shape each distinct caption just once,
+  // when the first readable set of wires actually comes to rest.
+  function measureNotes() {
+    svg.append(noteLayer);
+    const metrics = new Map();
+    for (const { text } of notes.values()) {
+      if (metrics.has(text.textContent)) continue;
+      const box = text.getBBox();
+      metrics.set(text.textContent, {
+        width: Math.ceil(box.width || text.textContent.length * NOTE_PX) + 10,
+        height: Math.ceil(box.height || NOTE_PX * 1.2) + 6,
+      });
+    }
+    for (const note of notes.values()) {
+      Object.assign(note, metrics.get(note.text.textContent));
+      note.plate.setAttribute('x', -note.width / 2);
+      note.plate.setAttribute('y', -note.height / 2);
+      note.plate.setAttribute('width', note.width);
+      note.plate.setAttribute('height', note.height);
+    }
   }
   const covered = (points, box) => points.reduce((sum, point) => sum
     + (point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height ? 1 : 0), 0) / points.length;
@@ -784,6 +798,7 @@ function createController(root) {
   }
   candidates.sort((a, b) => a.cost - b.cost);
   function placeNotes(open, shown) {
+    if (!noteLayer.isConnected) measureNotes();
     const scale = noteScale();
     const notePaths = new Map(shown.map((id) => [id, samplePath(paths.get(id))]));
     const pathBounds = new Map(Array.from(notePaths, ([id, points]) => [id, pointsBox(points)]));
@@ -1274,8 +1289,10 @@ function createController(root) {
       if (state.dimmed !== dimmed) { state.dimmed = dimmed; element.dataset.dimmed = String(dimmed); }
       if (state.tab !== tab) { state.tab = tab; element.tabIndex = tab; }
       // 藏起来的纸片不升档：它在 display:none 里换档没有过渡，等它摊开时字会直接蹦出来。
-      const tier = shown ? groups.get(node.kind).active : 1;
-      if (state.tier !== tier) { state.tier = tier; applyTier(node, tier); }
+      const group = groups.get(node.kind);
+      if (shown && !group.tiers[1]) finishTitles(group);
+      const tier = shown ? group.active : 1;
+      if (group.tiers[1] && state.tier !== tier) { state.tier = tier; applyTier(node, tier); }
       if (tier === 3) blooming.add(node.id);
       if (shown) visibleNodes.add(node.id);
       if (shown && onScreen) onScreenNodes.add(node.id);
@@ -1619,11 +1636,10 @@ function createController(root) {
   let overviewReady = false;
   const idleQueue = [];
   let idleHandle = 0;
-  let measuring;
   function prepareOverview() {
     overviewReady = true;
     restoreFits();
-    for (const group of groups.values()) if (!group.tiers[1]) measureGroup(group, 1).next();
+    for (const [kind, group] of groups) if (kind !== 'topic') finishTitles(group);
     // 入场按从上到下的顺序错开：同一批纸片依次浮上来。
     nodes.filter(n => n.kind !== 'topic').sort((a, b) => a.y - b.y || a.x - b.x).forEach((node, index) => {
       elements.get(node.id).style.setProperty('--rt-order', String(index));
@@ -1633,6 +1649,7 @@ function createController(root) {
     introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 760);
     // 摘要优先，各层级整组提交，避免同一层在加载过程中出现不同字号。
     for (const tier of [2, 3]) for (const group of groups.values()) {
+      if (tier === 2 && !group.tiers[1]) idleQueue.push({ group, tier: 1 });
       if (!group.tiers[tier]) idleQueue.push({ group, tier });
     }
     if (idleQueue.length) scheduleIdle(pump);
@@ -1647,13 +1664,14 @@ function createController(root) {
     if (destroyed || root.hasAttribute('data-executing')) return;
     if (animation || root.dataset.dragging === 'true') { scheduleIdle(pump); return; }
     const job = idleQueue[0];
-    if (job && job.group.tiers[job.tier - 1]) {
-      measuring ??= measureGroup(job.group, job.tier);
+    if (job && !job.group.tiers[job.tier] && (job.tier === 1 || job.group.tiers[job.tier - 1])) {
+      const measuring = job.tier === 1
+        ? (job.group.titles ??= measureGroup(job.group, 1))
+        : (job.trial ??= measureGroup(job.group, job.tier));
       const end = performance.now() + Math.min(6, deadline?.timeRemaining() ?? 6);
       while (!measuring.next().done) {
         if (performance.now() >= end) { scheduleIdle(pump); return; }
       }
-      measuring = null;
     }
     idleQueue.shift();
     if (idleQueue.length) { scheduleIdle(pump); return; }

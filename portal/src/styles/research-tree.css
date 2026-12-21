@@ -44,6 +44,10 @@
 /* 只给可见的卡片预留变换层，底图的纸纹与移动的内容分开绘制。 */
 .rt-viewport { transform: translateZ(0); }
 .rt-node[data-shown="true"] { will-change: transform; }
+/* Don't lay out the hidden copy at its unmeasured default font size.
+   The probe stage is outside this canvas. Completed tiers keep their
+   geometry while zooming, including when their opacity reaches zero. */
+.rt-canvas .rt-node:not([data-shown]), .rt-canvas .rt-body:not([data-fitted]) { display: none; }
 .rt-viewport[data-dragging="true"] .rt-canvas { will-change: transform; }
 .rt-edges { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .rt-edges path { fill: none; stroke-linecap: round; stroke-linejoin: round; }

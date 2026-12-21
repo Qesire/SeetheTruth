@@ -1142,6 +1142,35 @@ class ResearchAtlas(unittest.TestCase):
         self.assertTrue(page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('rt-fits-'))"))
         self.assertFalse(self.errors)
 
+    def test_overview_defers_hidden_titles_and_keeps_partial_body_measurements(self):
+        page = self.page()
+        page.add_init_script("""{
+          window.idleTrials = [];
+          window.originalIdle = window.requestIdleCallback;
+          window.requestIdleCallback = fn => idleTrials.push(fn);
+          window.advanceIdle = () => idleTrials.shift()({timeRemaining: () => 0});
+        }""")
+        root, _ = self.open_atlas(page)
+        topics = root.locator('[data-rt-canvas] [data-kind=topic] .rt-node-title')
+        self.assertTrue(topics.evaluate_all("els => els.length > 0 && els.every(e => !e.style.fontSize)"))
+        expect(root.locator('[data-rt-canvas] .rt-body[data-fitted]')).to_have_count(0)
+        expect(root.locator('[data-rt-canvas] .rt-edge-note')).to_have_count(0)
+        page.evaluate("advanceIdle()")
+        probe = root.locator('.rt-measure [data-layout="2"]').first.element_handle()
+        self.node(root, "stage-wan-encode").click()
+        expect(root.locator('[data-kind=topic][data-shown=true]').first).to_be_visible()
+        self.assertTrue(topics.evaluate_all("els => els.every(e => parseFloat(e.style.fontSize) > 0)"))
+        self.assertTrue(probe.evaluate("el=>el.isConnected"))
+        page.evaluate("""() => {
+          window.requestIdleCallback = window.originalIdle;
+          idleTrials.splice(0).forEach(fn => fn({timeRemaining: () => 2}));
+        }""")
+        expect(root).to_have_attribute("data-rt-fits", "true", timeout=15000)
+        self.assertFalse(probe.evaluate("el=>el.isConnected"))
+        expect(root.locator('.rt-measure > *')).to_have_count(0)
+        self.assert_card_text(root)
+        self.assertFalse(self.errors)
+
     def test_incomplete_root_tier_pauses_and_resumes(self):
         page = self.page()
         # Force an idle turn to expire after its first trial. A workbench
