@@ -27,7 +27,8 @@ export function renderStructure(tree, projection, operation, abstract, base) {
     <div class="af-math-name">${header}</div>
     <h3>${chapter.prompt}</h3>
     <p>${chapter.rule}</p>
-    <div class="af-options"><button type="button" data-essay="${chapter.id}" aria-expanded="false">展开推导</button>
+    <div class="af-options"><button type="button" data-read-proof="${chapter.id}">全文跟读</button>
+      <button type="button" data-essay="${chapter.id}" aria-expanded="false">展开推导</button>
       <button type="button" data-follow="${chapter.id}">图上跟读</button>
       <button type="button" data-counterpart="${chapter.id}" title="两侧分别记住本结构的上次位置，首次从预测 1、第 1 层进入">对照 ${nextModel} ↗</button>
       ${offline ? '' : `<a href="${escape(articlePath(base, chapter))}" rel="noopener" target="_blank">全文 ↗</a>`}

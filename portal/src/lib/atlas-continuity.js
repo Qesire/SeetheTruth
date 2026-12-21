@@ -51,13 +51,17 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     const stamp = record.zone === 'request' ? '请求条件' : record.zone === 'decode' ? '末步后' :
       '预测 '+(k+1)+(record.zone === 'block' ? ' · 第 '+(l+1)+' 层' : '');
     n.at=n.tick+record.offset;
-    const name = stamp+' · '+(titles[role] || ink.name)+' · '+label+' · '+record.label+' · 序号 '+(n.index+1);
+    // A lane carries a value version. Keep the identifier beside its verb
+    // so the same row can be followed through a write and the next read.
+    const action=label+'。';
+    n.action=action;
+    const name = stamp+' · '+(titles[role] || ink.name)+' · '+action+record.label+' · 序号 '+(n.index+1);
     const attrs = interactive ? `tabindex="0" role="button" aria-pressed="false" aria-label="${escape(name)}"` : '';
     const snapshot = stamps.at(-1);
     if (snapshot?.y === y) n.snapshotTick = snapshot.at;
     labels.push(`<g data-journey="${id}" data-index="${n.index}" data-at="${n.at}" ${n.snapshotTick == null ? '' : `data-tick="${n.snapshotTick}"`} color="${ink.color}" ${attrs}><title>${escape(name)}</title>` +
       `<rect x="${px-pw/2}" y="${n.y}" width="${pw}" height="${h}" rx="${small ? 10 : 14}" fill="#fffefa" stroke="${ink.color}" stroke-width="1.45"/>` +
-      text(px,y+(small?5:6),label,ink.color,small?15:17,630) + '</g>');
+      text(px,y+5,action,ink.color,small?13:15,630).replace('<text ','<text data-action="" ') + '</g>');
   }
   function connect(from,to,role,path,{rail,attrs='',tail=true,...opts}={}) {
     links.push({from,to,role});
@@ -121,7 +125,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
   const storage = ['text','reference'];
   const entryBand=context('entry',[...columns.map(r=>inputOps[r]),'patch']);
   for (const r of storage) {
-    mark('origin',r,r==='text'?(wan?'有效文字':'h[50]'):(wan?'首帧':'潜条件'),saved[r],originY,layer,step,r,fixedX(r),fixedWidth(r));
+    mark('origin',r,r==='text'?(wan?'留存有效文字':'取 h[50]'):(wan?'存首帧':'存参考行'),saved[r],originY,layer,step,r,fixedX(r),fixedWidth(r));
     if (wan && r==='reference') region(r,split(r)-44,originY-21,88,42);
   }
   for (const role of columns) {
@@ -133,21 +137,21 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       const initial = wan ? 'noise' : audio ? 'arows' : 'vrows';
       const op = incoming(role,initial);
       const state = (audio?'xₐ':'xᵥ')+'['+step+']';
-      mark('origin',role,state,op,originY,initialLayer,initialStep,role,splitVideo?split(role):x(role),splitVideo?78:w);
+      mark('origin',role,'取'+state,op,originY,initialLayer,initialStep,role,splitVideo?split(role):x(role),splitVideo?78:w);
     }
     const ry=entryBand.at(inputOps[role]);
     if (splitVideo) {
       join(split('reference'), originY+16, x(role)-17, ry-16, 'reference');
       join(split(role), originY+16, x(role)+17, ry-16, role);
     } else arrow(role,originY+16,ry-16,'origin-'+role,'input-'+role);
-    const entry = role==='text' ? (wan ? '专家映射' : '本步精炼') : splitVideo ? '拼接卷积' : '本步投影';
+    const entry = role==='text' ? (wan ? '映射文字行' : '精炼图文') : splitVideo ? '拼接再卷积' : '投影各行';
     mark('input',role,entry,inputOps[role],ry);
     flow.set(role,ry+16);
     previous.set(role,'input-'+role);
   }
   labels.push(text(50,originY+5,'已备',inks.layer.color,15));
   region('module',98,y-21,width-113,entryBand.bottom-y+42,false,'pack');
-  mark('entry','module','装配','patch',entryBand.at('patch'),layer,step,'pack',51,78);
+  mark('entry','module','装配各行','patch',entryBand.at('patch'),layer,step,'pack',51,78);
   y=entryBand.bottom+60;
   const textRail = x('text')-w/2-11;
   function distributeText(ry,row) {
@@ -168,7 +172,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       const isText=wan && role==='text';
       if (isText) distributeText(y,row);
       else descend(role,y,row);
-      mark(row,role,isText?'原文字':key[role]+'['+(b+1)+']',isText?'crossk':'afterFFN',y,isText?l:b);
+      mark(row,role,isText?'读取原文字':'写'+key[role]+'['+(b+1)+']',isText?'crossk':'afterFFN',y,isText?l:b);
     }
     y += 60;
   }
@@ -182,7 +186,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     y = rowAt(clock.tickOf('afterFFN',step,l));
     region('layer',6,firstY-54,width-12,y-firstY+81,l===layer,l===layer?'main':'neighbor');
     const top=eventY('residual',l);
-    mark(name,'layer','进 '+(l+1)+' 层','residual',top,l,step,'main',-116,81);
+    mark(name,'layer','进'+(l+1)+'层','residual',top,l,step,'main',-116,81);
     line(`M-73 ${top}h5V${y}h-5`,l===layer?inks.layer.color:'#95a9b6',l===layer?2.2:1.3);
     const bands = wan ? ['attention','cross','ffn'] : ['attention','ffn'];
     for (const mod of bands) {
@@ -190,7 +194,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       const event = cross ? 'afterCross' : self ? 'afterSelf' : 'afterFFN';
       const at = clock.tickOf(event,step,l), ry = rowAt(at);
       stamps.push({ at, y:ry });
-      const label = cross?'文字读取':self?(wan?'自注意力':'联合读取'):'前馈写回';
+      const label = cross?'读取文字':self?(wan?'分配权重':'联合读取'):'调节增量';
       const left = wan ? x('video') - pitch/2 + 3 : 98;
       const action=cross?'crosscontext':self?'prob':'ffgate';
       const actionY=eventY(action,l);
@@ -209,7 +213,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
         if (wan && role==='text' && !cross) continue;
         const inputText = wan && role==='text';
         const op = inputText ? 'crossv' : event;
-        const value = inputText ? 'Kₜ, Vₜ' : key[role]+(self?'′':cross?'″':'['+(l+1)+']');
+        const value = inputText ? '取 Kₜ, Vₜ' : '写'+key[role]+(self?'′':cross?'″':'['+(l+1)+']');
         const roleY=eventY(op,l);
         if (inputText) distributeText(roleY,name+'-'+mod);
         else descend(role,ry,name+'-'+mod);
@@ -241,7 +245,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
   compact(end+1,spec.layers-1);
   const headBand=context('head',wan?['final','vout']:['final','vout','aout','targetV']);
   region('module',wan?x('video')-pitch/2+3:98,y-21,wan?pitch-10:width-113,headBand.bottom-y+42,false,'head');
-  mark('head','module','速度头','final',y,spec.layers-1,step,'head',51,78);
+  mark('head','module','读出速度','final',y,spec.layers-1,step,'head',51,78);
   for (const role of columns) {
     const condition = storage.includes(role);
     if (wan && condition) {
@@ -249,7 +253,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       continue;
     }
     const op = role==='text' ? 'final' : role==='reference'?'targetV':role==='audio'?'aout':'vout';
-    const finish = condition ? '不写回' : role==='audio'?'音频速度':'视频速度';
+    const finish = condition ? '停止写回' : '读出速度';
     const ry=headBand.at(op);
     descend(role,ry,'head');
     mark('head',role,finish,op,ry,spec.layers-1);
@@ -259,14 +263,14 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
   const updateBand=context('update',wan?['nextV']:['nextV','nextA']);
   const samplerX = x(wan?'video':'audio')-pitch/2+4;
   region('module',samplerX,y-21,width-15-samplerX,updateBand.bottom-y+42,false,'sampler');
-  mark('update','module','本轮末','nextV',y,spec.layers-1,step,'sampler',51,78);
+  mark('update','module','更新目标','nextV',y,spec.layers-1,step,'sampler',51,78);
   for (const role of columns) {
     const target = !storage.includes(role);
     const op=role==='audio'?'nextA':'nextV';
     const ry=target?updateBand.at(op):y;
     if (target) {
       descend(role,ry,'update');
-      mark('update',role,(role==='audio'?'xₐ':'xᵥ')+'['+(step+1)+']',op,ry,spec.layers-1);
+      mark('update',role,'写'+(role==='audio'?'xₐ':'xᵥ')+'['+(step+1)+']',op,ry,spec.layers-1);
       const rail=x(role)+pitch/2-6;
       const startX=wan?split(role)+39:x(role)+w/2;
       const endX=x(role)+w/2+1;
@@ -289,7 +293,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     const ry=nextBand.at(op);
     if (px===x(role)) descend(role,ry,'continue');
     else join(x(role),flow.get(role),px,ry-16,role,'update-'+role,'continue-'+role);
-    mark('continue',role,last?(role==='audio'?'拆声道':'还原网格'):'更新值',op,ry,
+    mark('continue',role,last?(role==='audio'?'拆声道':'还原网格'):'读新值',op,ry,
       last?spec.layers-1:0,last?step:step+1,role,px,wan&&!last?78:w);
   }
   if (!last) for (const role of storage) {
@@ -302,7 +306,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     // change in every block without overwriting this saved input.
     connect('origin-'+role,'continue-'+role,role,`M${enter} ${originY}H${rail}V${ry}H${enter}m-4-3 4 3-4 3`,
       {rail:{x:rail,start:originY,end:ry},attrs:`data-reuse="${role}"`,dash:'5 4'});
-    mark('continue',role,role==='text'?'重读条件':wan?'首帧':'重读条件',op,ry,0,step+1,role,px,pw);
+    mark('continue',role,role==='text'?'重读条件':wan?'读首帧':'重读条件',op,ry,0,step+1,role,px,pw);
   }
   y=nextBand.bottom;
   const note = last ? '速度与旧值汇合 · 末次更新后直接解码' :

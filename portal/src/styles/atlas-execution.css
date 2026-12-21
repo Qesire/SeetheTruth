@@ -67,7 +67,7 @@
 .af-paper:has(> .af-bloom[data-same-life]) [data-lifespan] { visibility: hidden; }
 .af-bloom [data-chosen] :is([data-body],rect) { fill: currentColor; stroke-opacity: 1; }
 .af-bloom [data-chosen] text { fill: white; }
-.af-bloom [data-chosen] text[y="71"] { fill: #ffda93; }
+.af-bloom [data-chosen] text[data-observation] { fill: #ffda93; }
 .af-bloom [data-icon] path { stroke: white; }
 .af-paper [data-sprout] { opacity: var(--peek, 0); transform: scale(var(--sprout-scale, 1)); pointer-events: none; }
 .af-paper [data-peeking] [data-sprout-step] { pointer-events: visiblePainted; cursor: zoom-in; }
@@ -89,7 +89,7 @@
 .af-canvas [data-tracing] { stroke: var(--flow); stroke-width: 2.6; opacity: 1; }
 .af-canvas [data-op][aria-pressed="true"] [data-body] { fill: var(--flow); }
 .af-canvas [aria-pressed="true"] text { fill: white; }
-.af-canvas [aria-pressed="true"] text[y="71"] { fill: #ffda93; }
+.af-canvas [aria-pressed="true"] text[data-observation] { fill: #ffda93; }
 .af-canvas [data-op]:is(:hover, :focus-visible) [data-body] { stroke: var(--flow); stroke-width: 3; }
 .af-canvas [data-op]:focus-visible { outline: none; }
 .af-canvas .af-finger { cursor: pointer; stroke: transparent; stroke-width: 7; pointer-events: all; }

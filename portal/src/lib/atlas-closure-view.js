@@ -84,6 +84,7 @@ function inspector(tree, definitions, c, operation, other) {
       ${c.output.length ? `<h4>离开 · ${c.output.length}</h4>${links(c.output,true)}` : ''}
     </details>
     <div class="af-options">
+      <button type="button" data-read-proof="${article(c)}">全文跟读</button>
       <button type="button" data-essay="${article(c)}" aria-expanded="false">展开推导</button>
       ${c.experiment ? `<button type="button" data-domain-run="${c.experiment}">运行相关对照</button>` : ''}
       <button type="button" data-only="${c.key}">仅显示此范围</button>

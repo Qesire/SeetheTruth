@@ -1,4 +1,5 @@
-import { escape, shortTitle } from './atlas-figure.js';
+import { escape } from './atlas-figure.js';
+import { instructionAction } from './atlas-actions.js';
 import { drawWire, wireMarkers } from './atlas-wires.js';
 import { projectTiming, timeMeta, timeText } from './atlas-durations.js';
 import { printScale } from './atlas-time-scale.js';
@@ -56,6 +57,7 @@ export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closu
       n.x=mid+lane*(tight?202:238);
       n.width=side ? (tight?182:214) : 302;
       n.height=input?entryH:h;
+      n.action=instructionAction(tree,n);
       n.y=y+timeY;
     });
     y+=input?entryH+24:unit;
@@ -105,16 +107,19 @@ export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closu
   for (const n of nodes.values()) {
     const kind=profile(n.kind),[ink,tint]=inks[kind];
     const ref=n.ref;
-    const label=shortTitle(n.label);
+    const label=n.action;
+    const width=[...label].reduce((sum,c)=>sum+(c===' ' ? .3 : c.codePointAt(0)<128 ? .62 : 1),0)*16;
+    const fit=width>n.width-22?'textLength="'+(n.width-22)+'" lengthAdjust="spacingAndGlyphs" ':'';
     const tag=(n.conditional?'按需 · ':'')+actionKinds[n.kind]+(ref?'   /   L'+ref.a+(ref.b===ref.a?'':'–'+ref.b):'');
-    const title=n.label+' · '+n.value+' · '+(ref?ref.name+' '+tag:'进入前已就绪');
+    const title=n.label+' · '+label+' '+n.value+' · '+(ref?ref.name+' '+tag:'进入前已就绪');
     const props=interactive?`role="button" tabindex="0" aria-label="${escape(title)}" aria-pressed="false"`:'';
     const hit=cursor===n&&!interactive;
     parts.push(`<g transform="translate(${n.x} ${n.y})" data-instruction="${n.id}" data-at="${n.tick}" data-kind="${n.kind}" data-profile="${kind}" color="${ink}" ${props}><title>${escape(title+'。'+n.detail)}</title>`);
     if (ref&&!interactive) parts.push(`<a href="${escape(ref.href)}" target="_blank" rel="noreferrer">`);
     parts.push(`<path data-body="" d="${outline(kind,n.width,n.height)}" stroke="${ink}" stroke-width="${hit?3:1.55}" fill="${hit?ink:tint}" ${n.conditional?'stroke-dasharray="6 3"':''}/>`);
     if(ref) parts.push(text(0,19,tag,13.5,hit?'#fff':ink));
-    parts.push(text(0,ref?(measured?40:43):27,label,17.5,hit?'#fff':ink,true),text(0,ref?(measured?60:65):49,n.value,15,hit?'#fff':'#384d56'));
+    parts.push(text(0,ref?(measured?40:43):27,label,16,hit?'#fff':ink,true)
+      .replace('<text ','<text data-action="" '+fit),text(0,ref?(measured?60:65):49,n.value,15,hit?'#fff':'#384d56'));
     if (ref&&!interactive) parts.push('</a>');
     parts.push('</g>');
   }

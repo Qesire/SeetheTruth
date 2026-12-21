@@ -1,4 +1,5 @@
 import { executionTree, projectExecution, paths } from './atlas-execution.js';
+import { createFolio } from './atlas-folio.js';
 import { readingSlot } from './atlas-resources.js';
 import { drawFigure, escape, format, reading } from './atlas-figure.js';
 import { interventions, runExperiment } from './atlas-experiment.js';
@@ -84,7 +85,7 @@ function renderReadout(tree, n, result) {
     <div class="af-trace">${steps}</div>` + body;
 }
 
-export function mountExecution(host, { model, context, nodes, instance, runtime, readings, base, switchModel }) {
+export function mountExecution(host, { model, context, nodes, instance, runtime, readings, base, switchModel, readOther, readingTrail }) {
   const spec = paths[model];
   const wan = model === 'wan';
   const abort = new AbortController();
@@ -164,6 +165,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
             <summary>此处还要保留哪些值</summary>
             <div data-retained-list></div>
           </details>
+          <button type="button" data-open-volume title="阅读完整讲义并同步计算图">全文跟读</button>
           <button type="button" data-read-jump aria-label="阅读当前操作的讲义">讲义 ↓</button>
           <button type="button" data-lab-jump aria-label="定位到模块实验">实验 ↓</button>
         </div>
@@ -191,6 +193,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
         </section>
         <div data-neighbors></div>
       </aside>
+      <aside data-folio class="ar-folio" aria-label="讲义全文与计算图联动" hidden></aside>
     </div>
     <div class="af-key"><span data-axis-caption>↓ 逻辑次序 τ · 组内按求值先后错开 · // 折叠</span><span class="af-life-key">■ 产生　● 读取　○ 已折叠</span><span title="悬停追踪 · 点线锁定 · [ ] 换线 · Esc 取消 · Ctrl + 滚轮缩放">点线锁定 · [ ] 换线</span><span data-scope></span></div>`;
   const drawing = get('drawing');
@@ -204,6 +207,42 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   const readEssay = createReader(base, abort.signal);
   const readOperation = readingSlot(readings, abort.signal);
   let bookmark = context?.bookmark;
+  let readingPlace;
+  const folio=createFolio(get('folio'),{
+    base,model,signal:abort.signal,readings,swap:readOther,trail:readingTrail,
+    point:()=>tree.records.get(selected),
+    neighbors() {
+      const n=view.nodes.get(selected);
+      const peers=ids=>ids.map(id=>view.nodes.get(id)).filter(Boolean)
+        .sort((a,b)=>Math.abs(n.tick-a.tick)-Math.abs(n.tick-b.tick));
+      return {inputs:peers(n.inputs),outputs:peers(n.outputs)};
+    },
+    address:()=>{
+      const point=view.nodes.get(selected);
+      if(point) updateAddress(point,mathAt(math,point).family);
+    },
+    visit(id) {
+      playback.stop();
+      const old=tree.records.get(selected);
+      if (!['request','decode'].includes(old?.zone)) readingPlace={step:tree.step,layer:tree.layer};
+      if (surface.level!=='ops') surface.setZoom(1,null,false,true);
+      const target=tree.records.get(id);
+      if (!target) return;
+      if (!['request','decode'].includes(target.zone) && readingPlace &&
+          (tree.step!==readingPlace.step || tree.layer!==readingPlace.layer)) {
+        jumpTo({...readingPlace,id});
+      } else showOperation(id);
+    },
+    leave(lab) {
+      const n=view.nodes.get(selected);
+      inspect(n);
+      showTime(n);
+      describeStructure(n);
+      const target=lab?edit:get('open-volume');
+      panel.scrollTop=lab?edit.closest('section').offsetTop:0;
+      target.focus({preventScroll:true});
+    },
+  });
   const surface = createSurface(drawing, {
     uid, signal: abort.signal,
     start: context?.level==='stack' ? .2 : context?.level==='source' ? 1.54 :
@@ -310,6 +349,9 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   function describeStructure(n) {
     const abstract = surface.abstract;
     const node = mathAt(math, n);
+    get('math-index').value = node.family;
+    updateAddress(n,node.family);
+    if (folio.active) return;
     const previous = structure.querySelector('[data-chapter="' + node.family + '"] [data-article][data-loaded]');
     structure.innerHTML = renderStructure(tree, math, n, abstract, base);
     if (previous && !previous.hidden) {
@@ -320,15 +362,21 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     }
     if (abstract) get('explain').before(structure);
     else get('handoffs').after(structure);
-    get('math-index').value = node.family;
     updateGuide();
-    updateAddress(n,node.family);
   }
   function updateAddress(n,family) {
     // A copied address reopens the same occurrence, even when a formula
     // has several applications. Other query parameters belong to the page.
     const q=new URLSearchParams(executionSearch(location));
-    if (!surface.abstract && surface.level!=='source' && !fields.active && !q.has('math') && !timing?.example) return;
+    const reading=folio.location;
+    if (!surface.abstract && surface.level!=='source' && !fields.active && !q.has('math') && !timing?.example && !reading) return;
+    if (reading) {
+      q.set('book',reading.id);
+      q.set('at',String(reading.line));
+    } else if(!folio.active) {
+      q.delete('book');
+      q.delete('at');
+    }
     const params = new URLSearchParams(structureURL('', model, family, tree.step, tree.layer, n.id));
     params.forEach((value, key) => q.set(key, value));
     if (surface.level === 'math') q.delete('level');
@@ -361,6 +409,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       <div class="af-steps">${points.map((p, i) => `<button type="button" data-guide-at="${i}" aria-label="${i+1} · ${escape(p.title)}">${i+1}</button>`).join('')}</div>
       <h3 data-landmark></h3><p data-reason></p>
       <div class="af-options">${button('guide-prev', '', '上一处')}${button('guide-next', '', '下一处')}
+        <button type="button" data-read-proof="${key}">全文跟读</button>
         <button type="button" data-essay="${key}" aria-expanded="false">展开推导</button></div>
       <div class="af-essay" data-article hidden></div></div>`;
     visit(0);
@@ -443,10 +492,10 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     const detail=n.parallel&&n.parallel[0]!=='prompt'?(n.fused?' · 同次输出':
       ' · 组内 '+(n.parallel.indexOf(n.finish)+1)+'/'+n.parallel.length):'';
     const basis='τ '+(n.tick+1)+detail;
-    updateInstruction(tree,micro ? surface.source : null,micro ? surface.instruction : null);
+    if (!folio.active) updateInstruction(tree,micro ? surface.source : null,micro ? surface.instruction : null);
     get('stamp').textContent = basis+'  ·  '+(micro?microStamp(surface.instruction):timeLabel(tree,n)+(n.group || n.jump ? '' : ' · ' + n.label));
     get('stamp').title = get('stamp').textContent;
-    showRetained(n);
+    if (!folio.active) showRetained(n);
     if (!local) showLife(n);
     get('count').textContent = range + ' / ' + clock.total;
     get('count').title = '逐项序号 ' + spans.map(label).join('、') + '。同组内按源码求值次序错开，分数表示图上的相对位置。';
@@ -463,7 +512,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       button.title = point ? (n.group || n.jump ? '进入范围 · ' : '') + tree.records.get(point.id).label +
         ' · 逻辑顺序，与耗时无关' : '已到边界';
     }
-    if (local) return;
+    if (local || folio.active) return;
     const links = handoffs(tree, n.id);
     get('handoffs').innerHTML = links.map((link, i) =>
       `<button type="button" data-handoff="${i}">${link.label} → ${escape(tree.records.get(link.id).label)}</button>`).join('');
@@ -501,6 +550,11 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     return `<div class="af-sources">${note}${external(n.lecture.href, '原文 ' + n.lecture.lines + ' 行')}${external(n.source, '实现来源')}</div>`;
   }
   function inspect(n) {
+    get('scope').textContent = n.zone==='request'?'首次预测之前 · 每个请求一次':
+      n.zone==='decode'?'最后一次更新之后 · 解码输出':tree.expert + ' · ' + tree.time;
+    // The complete reader replaces the inspector. Materialize its guide,
+    // equations and lab controls once for the final selection on return.
+    if (folio.active) return;
     if (wan && !result && !get('run').disabled) {
       const path = [n.id, ...n.parents];
       if (path.includes('write')) edit.value = 'ffn';
@@ -523,6 +577,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     readOperation(get('operation-reading'), n.id, {
       model, point: n, ...(bookmark ? { bookmark } : {}),
       label: id => tree.records.get(id)?.label,
+      open(_model, _id, position) { folio.resume(position); },
       jump(_model, id, position) {
         bookmark = position;
         if (tree.records.get(id).group) expanded.delete(id);
@@ -540,8 +595,6 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       }).join('');
     };
     get('neighbors').innerHTML = peers(n.inputs, '读取自', true) + peers(n.outputs, '交给', false);
-    get('scope').textContent = n.zone==='request'?'首次预测之前 · 每个请求一次':
-      n.zone==='decode'?'最后一次更新之后 · 解码输出':tree.expert + ' · ' + tree.time;
     get('readout').innerHTML = result ? renderReadout(tree, n, result) : '';
     get('clear').hidden = !result;
     const probe = reading(tree, result, n);
@@ -576,6 +629,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       showTime(point);
       fields.update(tree,point);
       describeStructure(point);
+      folio.fromGraph(tree.records.get(point.id),focus);
     });
     panel.scrollTop=0;
   }
@@ -728,6 +782,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
         nextLine=null;
         showTime(n,true);
         updateAddress(n,mathAt(math,n).family);
+        folio.fromGraph(tree.records.get(n.id),focus);
       });
       panel.scrollTop=0;
       return;
@@ -868,6 +923,13 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     if ('handoff' in d) jumpTo(handoffs(tree, selected)[Number(d.handoff)]);
     if (d.occurrence) showOperation(math.nodes.get(d.occurrence).focus);
     if (d.essay) readEssay(b);
+    if (d.readProof) folio.open({id:'atlas-'+d.readProof});
+    if ('openVolume' in d) {
+      const card=get('operation-reading');
+      const id=card?.dataset.reading;
+      const page=Number(card?.dataset.page||0);
+      folio.resume({id,matchPoint:true,range:readings.current?.books[id]?.pages[page]?.lines});
+    }
     if (d.follow) startGuide(d.follow);
     if ('guideAt' in d) visit(Number(d.guideAt));
     if ('guidePrev' in d) visit(guide.index - 1);
@@ -905,6 +967,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       note.focus({ preventScroll: true });
     }
     if ('lab' in d || 'labJump' in d) {
+      if (folio.active) folio.close(true);
       panel.scrollTop = edit.closest('section').offsetTop;
       edit.focus({ preventScroll: true });
     }
@@ -1049,5 +1112,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   render();
   get('flow-exit').focus({ preventScroll: true });
   observer.observe(drawing);
+  if (context?.book) folio.open({id:context.book,line:context.at||1,fragment:context.fragment,
+    restore:!!opening && context.op===selected});
   return { destroy() { abort.abort(); observer.disconnect(); cancelAnimationFrame(refitFrame); } };
 }

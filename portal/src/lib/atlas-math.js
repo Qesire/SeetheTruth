@@ -143,6 +143,7 @@ export function mathRequest(search) {
   };
   return { model, math, step: integer('step'), layer: integer('layer'), op: q.get('op'),
     level: q.get('level'), field: q.get('field'), compare:q.get('compare'),
+    ...(q.has('book')?{book:q.get('book'),at:integer('at')+1}:{}),
     ...(q.get('qkv')==='fused'?{fused:true}:{}),
     ...(['host','cuda'].includes(q.get('timing'))?{timing:q.get('timing')}:{}),
     ...(q.get('level')==='source'?{line:q.get('line'),variant:q.get('variant')}:{}) };

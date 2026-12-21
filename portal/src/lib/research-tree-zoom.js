@@ -916,6 +916,9 @@ function createController(root) {
     const ids = [node, source, target].flatMap(item => item?.sources || []).map(s => s.lecture).filter(Boolean);
     if (reading && ids.length) readTopic(reading, selected, {
       ids, model: node?.model || (source?.model === target?.model ? source?.model : 'shared'),
+      open: (model, op, bookmark, button) =>
+        openExecution(model, { id:'read-'+bookmark.id, readOp:op, bookmark, book:bookmark.id,
+          at:Number(bookmark.range.split('-')[0]) }, button),
       jump: (model, op, bookmark, button) =>
         openExecution(model, { id: 'read-' + bookmark.id, readOp: op, bookmark }, button),
     });
@@ -992,7 +995,9 @@ function createController(root) {
   let flowOrigin;
   let flowRequest = 0;
   const positions = new Map();
+  const readingTrail = [];
   function closeExecution() {
+    readingTrail.length=0;
     flowRequest++;
     flow?.destroy();
     flow = null;
@@ -1004,7 +1009,7 @@ function createController(root) {
     if (idleQueue.length && !idleHandle) scheduleIdle(pump);
     if (mathRequest(executionSearch(location))) {
       const params=new URLSearchParams(executionSearch(location));
-      for (const key of ['model','math','step','layer','op','level','field','compare','line','variant','qkv','timing']) params.delete(key);
+      for (const key of ['model','math','step','layer','op','level','field','compare','line','variant','qkv','timing','book','at']) params.delete(key);
       replaceExecution(params);
     }
     for (const el of root.querySelectorAll(':scope > [data-flow-inactive]')) {
@@ -1045,7 +1050,9 @@ function createController(root) {
       });
       if (ticket !== flowRequest || destroyed) return;
       flow = mountExecution(flowHost, { model, context, nodes, instance, runtime: resources.runtime, readings: resources.readings,
-        base: root.dataset.atlasBase, switchModel });
+        base: root.dataset.atlasBase, switchModel,
+        readingTrail,
+        readOther: (model,book,target)=>openExecution(model,{id:'read-'+book,book,...target}) });
       resources.warm();
     } catch (error) {
       if (ticket !== flowRequest || destroyed) return;

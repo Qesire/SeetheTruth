@@ -58,6 +58,7 @@ export function renderReading(host, books, options) {
   <div aria-live="polite" aria-atomic="true">
     <h3 data-read-heading></h3><p data-read-body></p><div data-read-formula></div>
   </div>
+  <div class="ar-full" data-read-full-links></div>
   <div class="ar-foot">
     <a data-read-source target="_blank" rel="noopener noreferrer"></a>
     <div data-read-links></div>
@@ -77,7 +78,7 @@ export function renderReading(host, books, options) {
     get('name').textContent = select.title = book.title;
     get('heading').textContent = part.heading;
     get('body').textContent = part.body;
-    get('formula').textContent = part.formula || '';
+    get('formula').innerHTML = part.formula || '';
     get('formula').hidden = !part.formula;
     get('count').textContent = (page + 1) + ' / ' + book.pages.length;
     get('prev').disabled = page === 0;
@@ -85,6 +86,17 @@ export function renderReading(host, books, options) {
     get('source').textContent = '原文 ' + part.lines.replace('-', '–') + ' 行 ↗';
     get('source').href = book.href + '#L' + part.lines.replace('-', '-L');
     const target = book.model === 'shared' ? model : book.model;
+    const full = get('full-links');
+    full.replaceChildren();
+    for (const side of target === 'shared' ? ['wan','h3'] : [target]) {
+      const btn = document.createElement('button');
+      btn.type='button';
+      btn.dataset.readFull=side;
+      btn.textContent=(target==='shared' ? (side==='wan'?'Wan · ':'H3 · '):'') + '读完整讲义';
+      btn.title='在侧栏连续阅读，跟随段落展开图谱';
+      btn.onclick=()=>options.open?.(side,part.ops[0],{id:book.id,page,range:part.lines},btn);
+      full.append(btn);
+    }
     const op = part.ops.find(id => id !== point?.id && (!label || label(id)));
     const links = get('links');
     links.replaceChildren();

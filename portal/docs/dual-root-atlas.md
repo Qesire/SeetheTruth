@@ -4,6 +4,8 @@
 
 ## 阅读入口
 
+从主题的「读完整讲义」进入正文后，计算图和阅读栏在同一页并排显示。滚动段落或点选公式会展开对应操作，点击气泡可以反向定位。读者可以在右栏切换本模型的讲义、跨模型分析和结构推导。正文内指向另一模型的讲义链接会在同一页换到对应的计算图。返回根图谱时保留主题与导读进度。具体例子见[随图讲义与加载边界](atlas-execution-design.md#随图讲义与加载边界)。
+
 点模型根节点可在原图框内展开计算树。向外缩放到「总览」，可在一份主干结构上选层，用侧边书签定位视觉特征注入、图文条件读出或专家切换。放大后依次出现相邻三层的状态延续、数学结构、带张量接口的操作和源码步骤。重复层可以按区间选取，屏外连线端点的缩略图会标明模块与层号。阶段和共同问题的详情也能定位到相应操作。闭包轮廓跟随层、模块和模态。沿箭头读取输入，在选中模块上运行教学对照，导出当前范围的 SVG。操作示例、来源边界和验证方法见[计算树与模块实验设计](atlas-execution-design.md)。
 
 门户首页与 `/portal/dist/research-tree/` 展示同一组件。Wan2.2 I2V A14B 位于左侧，MiniMax-H3-Base-FL2VA 位于右侧，共同问题位于中央。两侧依次对齐条件编码、入口与坐标、注意力读取、残差与前馈写回、输出与采样、解码与执行。
@@ -77,8 +79,8 @@
 
 ```bash
 node portal/scripts/build.cjs --check
-node --test portal/tests/research-tree-source.test.js portal/tests/research-atlas.test.js portal/tests/atlas-growth.test.js
 npm ci --prefix portal
+node --test portal/tests/research-tree-source.test.js portal/tests/research-atlas.test.js portal/tests/atlas-growth.test.js portal/tests/atlas-volumes.test.js
 npm run build --prefix portal
 python portal/tests/browser_research_atlas.py
 ```

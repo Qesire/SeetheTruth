@@ -97,6 +97,18 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     const el = buttons.get(n.id);
     if (el === layer.pressed) return;
     layer.pressed?.setAttribute('aria-pressed', 'false');
+    // Reading uses the same edges as tracing. Keep this distinct from
+    // data-lit so a transient hover cannot erase the reader's neighbourhood.
+    for (const thing of layer.reading || []) thing.removeAttribute('data-reading-edge');
+    layer.reading=[];
+    for (const edge of layer.adjacent.get(n.id)||[]) {
+      const incoming=edge.to===n.id;
+      const peer=buttons.get(incoming?edge.from:edge.to);
+      for (const thing of [edge.g,peer]) {
+        thing.dataset.readingEdge=incoming?'input':'output';
+        layer.reading.push(thing);
+      }
+    }
     layer.pressed = el;
     el.setAttribute('aria-pressed', 'true');
     if (layer.view.kind==='source'||layer.view===layers[0].view) {

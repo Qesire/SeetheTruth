@@ -1,5 +1,6 @@
 // All geometry is in SVG units. The browser scales a single viewBox. Labels
 // never reflow on zoom. This same drawing is serialized for publication.
+import { actionBreak, actionText } from './atlas-actions.js';
 import { mathById } from './atlas-math.js';
 import { mathAt } from './atlas-projection.js';
 import { timeSpans } from './atlas-time.js';
@@ -45,7 +46,7 @@ function diagramLayout(view, small, hasResult, legendHeight, timing) {
   const maxCols = Math.max(...view.rows.map(row => row.length));
   const paper = math ? (small ? (maxCols > 2 ? 676 : 514) : 714) : small ? (maxCols > 3 ? 752 : 614) : 804;
   const width = paper + gutter;
-  const height = (math ? 60 : 68) + (hasResult ? 18 : 0);
+  const height = (small ? 96 : 84) + (hasResult ? 18 : 0);
   const unit = height + 24;
   const sections = [], breaks = [], ticks = [];
   let y = (hasResult ? 151 : 109) + legendHeight;
@@ -150,7 +151,7 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
       articles: math ? Object.fromEntries(Array.from(mathById, ([k, s]) => [k, s.slug])) : undefined,
       experiment: experiment && { id: experiment.edit.id, scope: experiment.scope, evidence: experiment.current.evidence, shape: experiment.shape },
       operations: Array.from(view.nodes.values(), n => ({
-        id: n.id, label: n.label, value: n.value, detail: n.detail, source: n.source, path: n.path,
+        id: n.id, label: n.label, value: n.value, action:actionText(tree.model,n), detail: n.detail, source: n.source, path: n.path,
         inputs: n.inputs, lecture: n.lecture.href, probe: reading(tree, experiment, n) || undefined,
         family: n.family, focus: n.focus, members: n.members, run:n.run, first: n.first, last: n.last,
         spans: timeSpans(tree, n.members), startTick:n.startTick, tick:n.tick, offset:n.offset, centreY:n.y+n.height/2,
@@ -205,32 +206,42 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
   for (const row of view.rows) for (const n of row) {
     const { x, y, width: w, height: h } = n;
     const interval=view.intervals.get(n.id);
+    const action=actionText(tree.model,n);
+    const sentence=(color)=>{
+      const size=small?13:13.5;
+      const wrap=small && action.length*size>w-19;
+      const mid=wrap?actionBreak(action):0;
+      const lines=wrap?[action.slice(0,mid),action.slice(mid)]:[action];
+      return lines.map((s,i)=>text(0,wrap?41+16*i:small?49:46,s,size,color)
+        .replace('<text ','<text data-action="" ')).join('');
+    };
     const elapsed=interval?' · 实测 '+timeText(interval.duration):'';
     const result = reading(tree, experiment, n);
     const changed = result && (result.metric || result.max > 1e-12);
     const family = mathById.get(math ? n.family : mathView && mathAt(mathView, n)?.family);
     if (math) {
       const detail = n.members.map(id => tree.records.get(id).label).join('、');
-      const caption = family.name + ' · ' + n.label + '，' + n.value + elapsed;
+      const caption = family.name + ' · ' + n.label + '，' + action + n.value + elapsed;
       const attrs = interactive ? `tabindex="0" role="button" aria-label="${escape(caption)}" aria-pressed="false"` : '';
-      const line = result ? 0 : (h - 60) / 2;
+      const line = 0;
       parts.push(`<g data-math-node="${n.id}" data-tick="${n.tick}" data-offset="${n.offset}" data-family="${n.family}" color="${family.color}" transform="translate(${x} ${y})" ${attrs}><title>${escape(caption + '。' + detail)}</title>`);
       parts.push(`<rect x="${-w / 2}" width="${w}" height="${h}" rx="24" fill="${family.tint}" stroke="${changed ? gold : family.color}" stroke-opacity="${changed ? 1 : .62}" stroke-width="${changed ? 2.6 : 1.55}"/>`);
       parts.push(`<path d="${family.icon}" transform="translate(${-w / 2 + 10} ${line + 9}) scale(.84)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
       parts.push(text(12, line + 25, n.label, 18, family.color, true));
-      parts.push(text(0, line + 47, n.value, 16, '#354549'));
+      parts.push(sentence('#314744'));
+      parts.push(text(0, small?77:67, n.value, small?13.5:15, '#435855'));
       if (result) {
         const value = result.metric ? result.metric + ' ' + format(result.b) : 'Δ ' + format(result.max);
-        parts.push(text(0, 65, value, 14, changed ? gold : '#475e5e', true));
+        parts.push(text(0, h-16, value, 14, changed ? gold : '#475e5e', true).replace('<text ','<text data-observation="" '));
       }
       parts.push('</g>');
       continue;
     }
     const bg = n.group ? tint : '#fffefa';
     const kind=profile(n);
-    const caption = n.label + '，' + n.value + '，'+profiles[kind] + (n.run ? '，选择执行位置' : n.group ? '，展开' : n.jump ? '，定位' : '') + elapsed;
+    const caption = n.label + '，' + action + n.value + '，'+profiles[kind] + (n.run ? '，选择执行位置' : n.group ? '，展开' : n.jump ? '，定位' : '') + elapsed;
     const mark = n.run ? '⌄' : n.group ? '+' : n.jump ? '↳' : '';
-    const line = result ? 0 : (h - 68) / 2;
+    const line = small?-4:-5;
     const label = shortTitle(n.label);
     const attrs = interactive ? `tabindex="0" role="button" aria-label="${escape(caption)}" aria-pressed="false"` : '';
     parts.push(`<g data-op="${n.id}" data-tick="${n.tick}" data-offset="${n.offset}" data-profile="${kind}" transform="translate(${x} ${y})" ${attrs}><title>${escape(caption + '。' + n.detail)}</title>`);
@@ -243,10 +254,11 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
     parts.push(`<path data-body="" d="${outline(kind,w,h)}" fill="${bg}" stroke="${changed ? gold : n.group ? ink : '#70878b'}" stroke-width="${changed ? 2.5 : n.group ? 1.7 : 1.3}" ${kind==='inside'?'stroke-dasharray="5 3"':''}/>`);
     parts.push(text(mark ? -7 : 0, line + 28, label, small ? 16 : 18, ink, true));
     if (mark) parts.push(text(w / 2 - 17, line + 29, mark, 19, ink, true));
-    parts.push(text(0, line + 50, n.value, small ? 13.5 : 15, '#526362'));
+    parts.push(sentence('#324645'));
+    parts.push(text(0, small?77:66, n.value, small ? 13.5 : 14.5, '#526362'));
     if (result) {
       const value = result.metric ? result.metric + ' ' + format(result.b) : 'Δ ' + format(result.max);
-      parts.push(text(0, 71, value, 14, changed ? gold : '#475e5e', true));
+      parts.push(text(0, h-16, value, 14, changed ? gold : '#475e5e', true).replace('<text ','<text data-observation="" '));
     }
     parts.push('</g>');
   }

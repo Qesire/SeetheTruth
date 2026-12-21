@@ -37,24 +37,24 @@ function stages(t) {
     rows.push(n);
   }
   if (wan) {
-    row('input','noise','image','首帧与提示词','画布 · 初始视频噪声','reference');
-    row('encode','conditioning','conditioning','条件编码','UMT5 文字 · 首帧 VAE','text');
+    row('input','noise','image','首帧与提示词','确定画幅并采样视频噪声。','reference');
+    row('encode','conditioning','conditioning','条件编码','分别编码提示词和首帧。','text');
   } else {
-    row('vision','merge','visionPatch','视觉编码 × '+units(t,'vision').length,'图块宽 1152 · 合并到 5120','reference');
-    row('language','condition','tokens','图文编码 × '+units(t,'language').length,'填入视觉行 · 宽 5120','text');
+    row('vision','merge','visionPatch','视觉编码 × '+units(t,'vision').length,'把 1152 维图块合为 5120 维。','reference');
+    row('language','condition','tokens','图文编码 × '+units(t,'language').length,'填入视觉行后更新图文序列。','text');
   }
   row('entry',wan?'mod':'adaIndex','patch','第 '+(step+1)+' 次预测 · 装配',
-    wan?t.expert+' · 宽 5120':'图文 · 参考 · 音频 · 视频','reference');
-  row('read','params','residual','读入 r['+layer+'] 与调制量','N × '+spec.hidden+' · 第 '+(layer+1)+' 层','layer');
-  row('self','afterSelf','prob',wan?'自注意力':'联合注意力',
-    spec.heads+' 头 × '+spec.headDim+' · 门控写回','module');
-  if (wan) row('cross','afterCross','crossprob','交叉注意力','视频查文字 · 直接相加','text');
-  row('write','afterFFN','afterFFN',wan?'GELU 前馈':'SwiGLU 前馈','门控写回 r['+(layer+1)+']','layer');
+    wan?t.expert+'装配 5120 维输入。':'把条件与音画装入同一序列。','reference');
+  row('read','params','residual','第 '+(layer+1)+' 层 · N × '+spec.hidden,'读入 r['+layer+'] 与调制量。','layer');
+  row('self','afterSelf','prob',(wan?'自注意力':'联合注意力')+' · '+spec.heads+' × '+spec.headDim,
+    '合并各头读出后经门控写回。','module');
+  if (wan) row('cross','afterCross','crossprob','交叉注意力','让视频读取文字后直接相加。','text');
+  row('write','afterFFN','afterFFN',wan?'GELU 前馈':'SwiGLU 前馈','把门控增量写入 r['+(layer+1)+']。','layer');
   const end=leaves.findIndex(n=>n.zone==='decode');
   row('update',leaves[end-1].id,'nextV','读出与采样 × '+spec.calls,
-    wan?'视频速度 · 更新潜变量':'视频与音频分别更新','video');
+    wan?'用视频速度更新潜变量。':'分别用各自的速度更新音画。','video');
   row('decode',leaves.at(-1).id,wan?'rgb':'delivery',wan?'视频解码':'音画解码',
-    wan?'VAE · 16 通道 → RGB':'RGB · 立体声 · 采样率','video');
+    wan?'从 16 个潜通道还原 RGB 帧。':'还原 RGB 帧与立体声波形。','video');
   return {rows,owner,nodes};
 }
 
@@ -147,8 +147,8 @@ function renderNode(n,interactive,chosen) {
   return `<g data-stack-node="${n.id}" data-at="${n.index}" ${side?'data-bookmark="'+n.parent+'"':''} transform="translate(${n.x} ${n.y})" color="${color}" ${attrs}>
     <title>${name}</title>
     <path data-body="" d="${shape}" ${side===1?'transform="scale(-1 1)"':''} stroke="${color}" stroke-width="${side?1.25:1.7}" fill="${active?color:side?'#fffefa':tint}"/>
-    ${text(0,22,label,side?16:18,active?'white':color,700)}
-    ${text(0,41,value,n.small?12.5:14,active?'white':'#344d57',500)}
+    ${text(0,22,label,side?16:18,active?'white':color,700).replace('<text ',label.endsWith('。')?'<text data-action="" ':'<text ')}
+    ${text(0,41,value,n.small?12.5:14,active?'white':'#344d57',500).replace('<text ',value.endsWith('。')?'<text data-action="" ':'<text ')}
   </g>`;
 }
 
@@ -195,44 +195,44 @@ export function stackMap(tree,{interactive=true,selected,uid='atlas-stack',closu
   }
   if (wan) {
     const t5=units(tree,'t5');
-    tagAt('t5','encode',-1,52,t5[0].id,'UMT5 × '+t5.length,'宽 4096 · 截取有效行','text',{offset:-13});
-    tagAt('mask','encode',-1,118,'mask','首帧掩码','4 通道 · 标记已知帧','reference',{offset:0});
-    tagAt('vae','encode',-1,184,'vae0','首帧 VAE','16 通道 · 拼接到掩码后','reference',{offset:13});
+    tagAt('t5','encode',-1,52,t5[0].id,'UMT5 × '+t5.length,'截取 4096 维有效文字行。','text',{offset:-13});
+    tagAt('mask','encode',-1,118,'mask','首帧掩码','用 4 个通道标记已知帧。','reference',{offset:0});
+    tagAt('vae','encode',-1,184,'vae0','首帧 VAE','把 16 个潜通道接到掩码后。','reference',{offset:13});
     const split=steps.findIndex(s=>s.expert==='L');
-    tagAt('high','entry',1,52,'clock','预测 1–'+split+' · 高噪声','第一套主干参数','module',
+    tagAt('high','entry',1,52,'clock','预测 1–'+split+' · 高噪声','启用第一套主干参数。','module',
       {step:step<split?step:0,offset:-16});
-    tagAt('low','entry',1,118,'clock','预测 '+(split+1)+'–'+steps.length+' · 低噪声','切换主干与文字映射','layer',
+    tagAt('low','entry',1,118,'clock','预测 '+(split+1)+'–'+steps.length+' · 低噪声','切换主干与文字映射。','layer',
       {step:step>=split?step:split,offset:-2});
-    tagAt('valid','entry',1,184,'validLength','保留有效行数 M','仅有效键值进入读取','video',{offset:13});
+    tagAt('valid','entry',1,184,'validLength','保留有效行数 M','只读取有效行的键和值。','video',{offset:13});
   } else {
     const taps=tree.leaves.filter(n=>n.parents.includes('language') && n.reads.some(r=>records.get(r).unit?.stack==='vision'));
     for (const [i,tap] of taps.entries()) {
       const from=records.get(tap.reads.find(r=>records.get(r).unit?.stack==='vision'));
       const depth=records.get(tap.reads[0]).unit.index+1;
       tagAt(tap.id,'language',-1,52+pitch*i,tap.id,'视觉 '+(from.unit.index+1)+' → 图文 '+depth,
-        '在第 '+depth+' 层后加到视觉行','reference',{offset:(i-1)*16,calls:[tap.id,from.id]});
+        '在第 '+depth+' 层后加到视觉行。','reference',{offset:(i-1)*16,calls:[tap.id,from.id]});
     }
     const take=records.get('condition').reads[0], depth=records.get(take).unit.index+1;
     const textLayers=units(tree,'language'),tail=textLayers.slice(depth);
-    tagAt('take','language',1,52,take,'图文第 '+depth+' 层 · 读出','h['+depth+'] → 条件投影','text',{offset:-13,calls:['condition',take]});
-    if (tail.length) tagAt('tail','language',1,118,tail[0].id,'图文 '+(depth+1)+'–'+textLayers.length+' 层 · 继续','末端归一化后不作条件','module',
+    tagAt('take','language',1,52,take,'图文第 '+depth+' 层 · 读出','把 h['+depth+'] 投影成条件。','text',{offset:-13,calls:['condition',take]});
+    if (tail.length) tagAt('tail','language',1,118,tail[0].id,'图文 '+(depth+1)+'–'+textLayers.length+' 层 · 继续','继续计算，条件仍取第 '+depth+' 层。','module',
       {offset:9,calls:[...tail.map(n=>n.id),'finalText']});
-    tagAt('prefix','entry',1,184,'reference','关键帧 VAE','参考行保留在视频前缀','reference');
+    tagAt('prefix','entry',1,184,'reference','关键帧 VAE','把参考行放在视频序列前。','reference');
   }
-  tagAt('first','read',1,base,'residual','第 1 层 · 接收输入','装配完成 → r[0]','layer',{layer:0,offset:-6});
-  tagAt('parameters','read',1,(base+bottom-height)/2,'params','第 '+(layer+1)+' 层 · 参数',
+  tagAt('first','read',1,base,'residual','第 1 层 · 接收输入','用装配结果初始化 r[0]。','layer',{layer:0,offset:-6});
+  tagAt('parameters','read',1,(base+bottom-height)/2,'params','读取第 '+(layer+1)+' 层参数。',
     tree.floor.parameterScope,'module',{small:wan,offset:13});
   tagAt('last','write',1,bottom-height,'afterFFN','主干第 '+spec.layers+' 层 · 读出',
-    'r['+spec.layers+'] → '+(wan?'LayerNorm':'RMSNorm'),'layer',{layer:spec.layers-1});
+    '对 r['+spec.layers+'] 做 '+(wan?'LayerNorm。':'RMSNorm。'),'layer',{layer:spec.layers-1});
   const update=rows.at(-2).y,decode=rows.at(-1).y;
   tagAt('grid','update',-1,update,'grid',wan?'D4 · 5 个网格点':'音画各 50 个网格点',
-    wan?'4 次更新 · 无 CFG':'视频 shift 12 · 音频 shift 3','module');
+    wan?'执行 4 次无 CFG 更新。':'设视频偏移为 12，音频为 3。','module');
   tagAt('speed','update',1,update,wan?'vhead':'ahead',wan?'视频速度':'音画速度分头投影',
-    wan?'5120 → 64 · 还原分块':'视频 96 · 音频 32','video');
+    wan?'投到 64 维后还原分块。':'读出 96 维视频和 32 维音频。','video');
   tagAt('pixels','decode',-1,decode,wan?'decode0':'decoder0',wan?'视频 VAE':'视频解码 × '+units(tree,'decoder').length,
-    wan?'潜变量反归一化':'宽 2048 · 还原像素','video');
-  if (!wan) tagAt('sound','decode',1,decode,'amp0','音频上采样 × '+units(tree,'amp').length+' 级',records.get('amp').value+' · 还原波形','audio');
-  else tagAt('rgb','decode',1,decode,'decode24','还原画面','交付 RGB 帧','video');
+    wan?'对潜变量做反归一化。':'从 2048 维特征还原像素。','video');
+  if (!wan) tagAt('sound','decode',1,decode,'amp0','音频上采样 × '+units(tree,'amp').length+' 级','以 '+records.get('amp').value+' 还原波形。','audio');
+  else tagAt('rgb','decode',1,decode,'decode24','还原画面','交付解码后的 RGB 帧。','video');
   function locate(n) {
     const id=n.group?n.children[0]:n.id;
     return nodes.get(anchors.get(id) || owner.get(id));

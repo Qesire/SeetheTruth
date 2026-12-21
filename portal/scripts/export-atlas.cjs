@@ -56,6 +56,19 @@ function article(item) {
   return `<template data-math-essay="${item.id}">${section}</template>`;
 }
 
+function books() {
+  const {trees,band}=JSON.parse(fs.readFileSync(path.join(root,'knowledge/research-tree.json'),'utf8'));
+  return trees.flatMap(t=>t.stages.flatMap(s=>s.nodes)).concat(band.shared);
+}
+
+function volume(id) {
+  const json=read('runtime/atlas-books/'+id+'.json');
+  const data=JSON.parse(json);
+  if(data.id!==id || !data.html || !data.steps.length) throw Error('Missing full text for '+id);
+  // Only consume the selected JSON. The remaining books never become DOM nodes.
+  return '<script type="application/json" id="atlas-volume-'+id+'">'+json.replace(/<\\?\/script/gi,'<\\/script')+'</script>';
+}
+
 async function main() {
   const { essays } = await import('../src/lib/atlas-math.js');
   const html = read('research-tree/index.html');
@@ -72,8 +85,9 @@ async function main() {
     ${bundle}`;
   const page = html.slice(0, html.indexOf('<link')) +
     '<style>' + css + '</style></head><body class="atlas-page">' + atlas(html) +
-    `<p style="font:13px/1.6 system-ui;color:#566462">离线版含 ${essays.length} 篇结构推导和合成实验。点原文链接可联网核对讲义与源码。</p></main></div>` +
+    `<p style="font:13px/1.6 system-ui;color:#566462">离线版含 ${books().length} 份完整讲义与分析、${essays.length} 篇结构推导和合成实验。点原文链接可联网核对讲义与源码。</p></main></div>` +
     essays.map(article).join('\n') +
+    [...books().map(b=>b.id),...essays.map(e=>e.slug)].map(volume).join('\n') +
     '<script type="module">' + script.replace(/<\/script/gi, '<\\/script') + '</script></body></html>';
   if (path.extname(target).toLowerCase() !== '.html') throw Error('Expected an .html output file');
   fs.writeFileSync(target, page);
