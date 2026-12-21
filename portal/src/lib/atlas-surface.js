@@ -19,7 +19,7 @@ import { hints } from './atlas-bloom-hints.js';
 export function createSurface(drawing, { uid, signal, start, change, refine, fold }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let zoom = start, target = start, frame, wheelFrame, wheelPoint, wheelLock, pinch, settle;
-  let recentAnchor, openingGroup, automatic, motion;
+  let recentAnchor, foldMotion, automatic, motion;
   let depth, bloom, detail, emphasis;
   let layers, box, selected, small, extent, bridge, tree, wheelTarget, timing;
   const STACK=levels.indexOf('stack'), SOURCE=levels.indexOf('source');
@@ -134,7 +134,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     retire();
     clearDetail();
     if (pinch) pinch.lock=null;
-    recentAnchor=wheelLock=openingGroup=automatic=motion=null;
+    recentAnchor=wheelLock=foldMotion=automatic=motion=null;
     wheelTarget=null;
     fieldItems=[];
     role=null;
@@ -304,16 +304,17 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     // Only undo a group that this same zoom opened. Explicit expansion,
     // moving to a different call, or changing the selected value wins.
     if(!preview && lock?.closing && front===0 && automatic) {
-      const {id}=automatic;
+      const {id,threshold}=automatic;
+      const route={lock,point:lock.closing,value:target,threshold,open:false};
+      target=zoom;
       automatic=null;
       delete lock.closing;
-      delete lock.opened;
-      reflow(id,()=>fold(id),false,null,lock);
+      reflow(id,()=>fold(id),false,null,route);
     }
   }
   function mark(n, focus, align, line, variant, prepare) {
     trace.clear();
-    recentAnchor=wheelLock=openingGroup=automatic=null;
+    recentAnchor=wheelLock=foldMotion=automatic=null;
     clearBridge();
     cancelAnimationFrame(frame);
     clearTimeout(settle);
@@ -343,8 +344,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
        Math.abs(drawing.scrollLeft-r.left)<1 && Math.abs(drawing.scrollTop-r.top)<1) return r;
   }
   function captureView() {
-    const lock=motion||retained()?.lock||anchor(null,true);
-    return {level:front,lock,trace:trace.snapshot()};
+    const lock=foldMotion?.lock||motion||retained()?.lock||anchor(null,true);
+    return {level:front,lock,automatic,trace:trace.snapshot()};
   }
   function rebase(lock,size) {
     if(lock.clientX==null) return;
@@ -358,20 +359,25 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     // Scrollbars and wrapped controls can change the client box between
     // two wheel packets. Do not finish a half-open branch at its target
     // zoom or replace the pointer by the centre of the selection.
-    if(!saved && motion) {
-      const lock=motion;
+    if(!saved && (foldMotion||motion)) {
+      const lock=foldMotion?.lock||motion;
       rebase(lock,size);
       Object.assign(extent,size);
       lock.left=drawing.scrollLeft;
       lock.top=drawing.scrollTop;
+      if(foldMotion) {
+        bloom.lock.left=lock.left;
+        bloom.lock.top=lock.top;
+      }
       bloom?.sizeViewport();
-      paint(zoom,lock,true,null,depth);
+      if(foldMotion) foldMotion.draw();
+      else paint(zoom,lock,true,null,depth);
       return;
     }
     saved??=captureView();
     cancelAnimationFrame(frame);
     clearTimeout(settle);
-    recentAnchor=wheelLock=openingGroup=null;
+    recentAnchor=wheelLock=foldMotion=null;
     extent = size;
     // A resize may cross the compact layout boundary and replace all SVGs.
     // Rebind by id and preserve the local point, including a long empty rail.
@@ -385,6 +391,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
       lock.wireKeys=lock.pinKeys=null;
       lock.points=null;
       lock.registered=null;
+      if(pinch && lock.gesture) pinch.lock=lock;
+      if(saved.automatic?.op===selected[0].id) automatic=saved.automatic;
       projectReads(lock,layers);
     }
     paint(target, lock);
@@ -484,51 +492,88 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
   }
   // Manual opening and folding use exactly the same correspondence as a
   // change in semantic depth. Unchanged rows translate, without respawning.
-  function reflow(id,replace,opening,event,aim) {
+  function reflow(id,replace,opening,event,route) {
     if(front!==0) { replace(); return; }
+    const aim=route?.lock;
     const old=active(),before=viewport(old);
     const source=opening?old.view.nodes.get(id):selected[0];
     if(!source) { replace(); return; }
     const point=clickPoint(event),px=before.x+source.x*before.s,py=before.y+cy(source)*before.s;
     const x=aim?.x??point?.x??px, y=aim?.y??point?.y??py;
-    const fx=clamp((x-px)/(source.width*before.s),-.5,.5);
-    const fy=clamp((y-py)/(source.height*before.s),-.5,.5);
+    const fx=aim?.fx??clamp((x-px)/(source.width*before.s),-.5,.5);
+    const fy=aim?.fy??clamp((y-py)/(source.height*before.s),-.5,.5);
+    if(aim) {
+      // A pinch can move its midpoint on the very first sample. Carry
+      // the original material point with it before opening any child.
+      before.x=x-(source.x+fx*source.width)*before.s;
+      before.y=y-(cy(source)+fy*source.height)*before.s;
+    }
     replace();
     const next=active(),dest=opening?selected[0]:next.view.nodes.get(id);
-    if(!dest || front!==0 || x<0 || y<0 || x>extent.width || y>extent.height) return;
+    if(!dest || front!==0 || (!aim && (x<0 || y<0 || x>extent.width || y>extent.height))) return;
     const lock={nodes:[...selected],x,y,fx,fy,inside:true,precise:true,dx:0,dy:0};
     lock.nodes[0]=dest;
     paint(zoom,lock);
-    if(aim) rebind(aim);
-    if(reduced.matches) return;
+    if(aim) {
+      rebind(aim);
+      if(pinch) pinch.lock=aim;
+      target=route.value;
+    }
+    // The resting SVG was built for the initial direction. Keep using
+    // the very same parent, children and read paths on every reversal.
+    // Only the final endpoint may require a different interactive tree.
+    function finish() {
+      if(!route) return;
+      foldMotion=null;
+      if(route.open!==opening) {
+        target=zoom;
+        if(route.open) refine(parent);
+        else fold(id);
+        rebind(aim);
+      }
+      aim.opened=route.open;
+      automatic=route.open && selected[0].parents.includes(id) ?
+        {id,threshold:route.threshold,op:selected[0].id}:null;
+      setZoom(route.value,{...route.point,x:aim.x,y:aim.y},false,false,aim);
+    }
+    const parent=opening?source:dest,child=opening?dest:source;
+    if(reduced.matches) { finish(); return; }
     const after=viewport(next);
     lock.left=drawing.scrollLeft;
     lock.top=drawing.scrollTop;
     const outer=opening?old:next,inner=opening?next:old;
-    const parent=opening?source:dest,child=opening?dest:source;
     bloom=bloomView(box,outer,inner,extent,lock,{parent,child,fx,fy,opening});
-    const begin=performance.now();
+    let previous=performance.now(),t=opening?0:1;
+    const a=opening?before:after,b=opening?after:before;
+    if(route) {
+      route.draw=draw;
+      foldMotion=route;
+    }
     box.setAttribute('data-moving','');
+    function draw() {
+      const dx=aim?aim.x-x:0,dy=aim?aim.y-y:0;
+      const shifted=p=>({x:p.x+dx,y:p.y+dy,s:p.s});
+      const pair=dx || dy ? bloom.paint(shifted(a),shifted(b),t) : bloom.paint(a,b,t);
+      if(aim) next.svg.style.transform=`translate(${after.x+lock.left+dx}px, ${after.y+lock.top+dy}px) scale(${after.s})`;
+      next.svg.style.opacity=opening?pair.fine:pair.coarse;
+    }
     function tick(now) {
-      const t=clamp((now-begin)/310,0,1);
-      if(t===1) {
+      const forward=route?.open??opening;
+      const dt=clamp(now-previous,0,52)/310;
+      previous=now;
+      t=clamp(t+(forward?dt:-dt),0,1);
+      if(t===(forward?1:0)) {
         retire();
         next.svg.style.opacity=1;
         box.removeAttribute('data-moving');
         trace.schedule();
-        if(aim && openingGroup?.lock===aim) {
-          const {point,value}=openingGroup;
-          openingGroup=null;
-          setZoom(value,point,false,false,aim);
-        }
+        finish();
         return;
       }
-      const pair=opening?bloom.paint(before,after,t):bloom.paint(after,before,1-t);
-      next.svg.style.opacity=opening?pair.fine:pair.coarse;
+      draw();
       frame=requestAnimationFrame(tick);
     }
-    tick(begin);
-    return true;
+    tick(previous);
   }
   function rebind(lock) {
     if(!layers[lock.start]) lock.start=front;
@@ -584,11 +629,11 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     }
     return next;
   }
-  function moveTo(lock,end,ms) {
+  function moveTo(lock,to,end,ms) {
     cancelAnimationFrame(frame);
     motion=lock;
     box.setAttribute('data-moving','');
-    const from=zoom,initial=depth,to=target;
+    const from=zoom,initial=depth;
     let previous=performance.now(),elapsed=0;
     const tick=now=>{
       elapsed+=clamp(now-previous,0,52);
@@ -605,14 +650,24 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     };
     frame=requestAnimationFrame(tick);
   }
+  function steerFold(value,point) {
+    if(!foldMotion || !point) return false;
+    const {lock,threshold}=foldMotion;
+    if(!pinch && Math.hypot(point.x-lock.x,point.y-lock.y)>=4) return false;
+    foldMotion.point=point;
+    foldMotion.open=value>threshold+1e-6;
+    target=foldMotion.value=value;
+    lock.x=point.x;
+    lock.y=point.y;
+    lock.clientX=point.clientX;
+    lock.clientY=point.clientY;
+    if(pinch) pinch.lock=lock;
+    return true;
+  }
   function setZoom(value,point,animate=true,useSelection=false,provided) {
     value=clamp(value,.2,2);
-    if(openingGroup && point && value>zoom && (pinch||Math.hypot(point.x-openingGroup.point.x,point.y-openingGroup.point.y)<4)) {
-      openingGroup.point=point;
-      target=openingGroup.value=value;
-      return;
-    }
-    openingGroup=null;
+    if(steerFold(value,point)) return;
+    foldMotion=null;
     cancelAnimationFrame(frame);
     clearTimeout(settle);
     const near=l=>l && Math.hypot(point.x-l.x,point.y-l.y)<4;
@@ -640,25 +695,20 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     // before entering the source, even if one wheel event spans both.
     const candidate=lock.nodes[0];
     if(point && lock.inside && front===0 && lock.start===0 && candidate.group &&
-        !candidate.run && value>Math.max(zoom,1.08) && !lock.opened) {
-      lock.opened=true;
+        !candidate.run && value>Math.max(zoom,1.08)+1e-6 && !lock.opened) {
       target=zoom;
       const threshold=Math.max(zoom,1.08);
-      const playing=reflow(candidate.id,()=>refine(candidate),true,null,lock);
-      if(selected[0].parents.includes(candidate.id)) automatic={id:candidate.id,threshold,op:selected[0].id};
-      if(playing) {
-        openingGroup={value,point,lock};
-        target=value;
-        if(pinch) pinch.lock=lock;
-        return;
-      }
+      reflow(candidate.id,()=>refine(candidate),true,null,{lock,point,value,threshold,open:true});
+      return;
     }
     const initial=zoom,startDepth=depth;
     const old=!point && useSelection ? viewport(active()):null;
-    const next=prepareZoom(value,lock);
-    lock.closing=point && lock.inside && automatic && lock.nodes[0].id===automatic.op &&
-      next<zoom && next<=automatic.threshold+1e-6 && layerWeights(next).level==='ops';
-    target=next;
+    target=prepareZoom(value,lock);
+    lock.closing=lock.inside && automatic && lock.nodes[0].id===automatic.op &&
+      target<=automatic.threshold+1e-6 ? point : null;
+    // Even a single tick from source to the overview must pass back
+    // through the folded parent. Keep the true target for wheel deltas.
+    const next=lock.closing && layerWeights(target).abstract ? clamp(zoom,.8,1) : target;
     if(point && pinch) pinch.lock=lock;
     const end=depthAt(next);
     if(reduced.matches || (!point&&!animate) || (zoom===next && depth===end)) {
@@ -682,8 +732,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
       if(distance<.09) {
         paint(next,lock,true,null,end);
         settle=setTimeout(()=>paint(next,lock),90);
-      } else moveTo(lock,end,Math.min(900,150+distance*189));
-    } else moveTo(lock,end,Math.min(920,180+distance*189));
+      } else moveTo(lock,next,end,Math.min(900,150+distance*189));
+    } else moveTo(lock,next,end,Math.min(920,180+distance*189));
   }
   function local(x, y) {
     const r = drawing.getBoundingClientRect();
@@ -701,6 +751,10 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     wheelPoint.pin=trace.snapshot();
     if(event.target.closest('[data-wire]')) wheelPoint.key=trace.readKey(event.target,cursor);
     cancelAnimationFrame(wheelFrame);
+    if(steerFold(wheelTarget,wheelPoint)) {
+      wheelTarget=null;
+      return;
+    }
     wheelFrame = requestAnimationFrame(() => {
       const z=wheelTarget;
       wheelTarget=null;
@@ -771,6 +825,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
   signal.addEventListener('abort', () => { endPinch(); retire(); clearDetail(); cancelAnimationFrame(frame); cancelAnimationFrame(wheelFrame); clearTimeout(settle); });
   return { mount, mark, resize, captureView, setZoom, reflow, openAt, openBranch, fields, previewSource, showTransfer, journey: id => layers[2].view.nodes.get(id),
     annotate:svg=>annotateWire(svg,trace.snapshot()),
+    get moving() { return !!(motion||foldMotion); },
     get source() { return layers[SOURCE]?.view; },get instruction() { return selected[SOURCE]; },
     get sheet() {return active().view;},get cursor() {return selected[front];},
     get abstract() { return front===1 || front===2 || front===STACK; }, get level() { return levels[front]; }, get zoom() { return target; } };

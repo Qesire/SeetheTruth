@@ -975,15 +975,27 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   const playback=createPlayback(host,surface,chooseLine,abort.signal);
   on(get('inside'),'pointerenter',e=>{ if (e.pointerType==='mouse') surface.previewSource(); });
   on(get('inside'),'focus',e=>{ if (e.target.matches(':focus-visible')) surface.previewSource(); });
-  const observer = new ResizeObserver(() => {
-    if (!drawing.clientWidth) return;
-    if (compact !== (drawing.clientWidth < 620)) {
-      const saved=surface.captureView();
-      if(surface.level==='source') { nextLine=surface.instruction.id; nextVariant=surface.source.variant; }
-      render();
-      surface.resize(saved);
+  // Switching figure metrics rebuilds the projections. Rebase the
+  // viewport immediately, but keep the moving pair alive until it rests.
+  let refitFrame;
+  function refit() {
+    refitFrame=null;
+    if(surface.moving) {
+      refitFrame=requestAnimationFrame(refit);
+      return;
     }
-    else surface.resize();
+    if(!drawing.clientWidth || compact===(drawing.clientWidth<620)) return;
+    const saved=surface.captureView();
+    if(surface.level==='source') { nextLine=surface.instruction.id; nextVariant=surface.source.variant; }
+    render();
+    surface.resize(saved);
+  }
+  const observer = new ResizeObserver(() => {
+    const width=drawing.clientWidth;
+    if(!width) return;
+    const crossing=compact!==(width<620);
+    if(!crossing || surface.moving) surface.resize();
+    if(crossing && refitFrame==null) refit();
   });
   if (opening) {
     const op = tree.records.get(context.op);
@@ -1006,5 +1018,5 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   render();
   get('flow-exit').focus({ preventScroll: true });
   observer.observe(drawing);
-  return { destroy() { abort.abort(); observer.disconnect(); } };
+  return { destroy() { abort.abort(); observer.disconnect(); cancelAnimationFrame(refitFrame); } };
 }

@@ -1185,6 +1185,32 @@ class ResearchAtlas(unittest.TestCase):
         self.assertLess(end['error'],.65,end)
         self.assertFalse(self.errors)
 
+    def test_bloom_refits_only_after_the_fold_and_preserves_the_return(self):
+        page,sheet=self.bloom_sheet('ops')
+        sheet.locator('[data-op=write]').evaluate("el=>el.scrollIntoView({block:'center'})")
+        pin=page.evaluate("()=>bloomProbe.point('[data-op=write]',.29,.41)")
+        first=self.bloom_frames(page,pin,-163,7)[-1]
+        self.assertEqual(first['pair'],'ops/ops')
+        self.assertGreater(sheet.evaluate('el=>el.clientWidth'),620)
+        page.set_viewport_size({'width':976,'height':850})
+        width=sheet.evaluate('el=>el.clientWidth')
+        self.assertLess(width,620)
+        expect(sheet.locator('.af-bloom')).to_have_attribute('width',str(width))
+        page.clock.run_for(32)
+        live=page.evaluate('p=>bloomProbe.frame(p)',pin)
+        self.assertEqual(live.get('pair'),'ops/ops',live)
+        self.assertGreater(live['phase'],first['phase'])
+        self.assertLess(live['phase'],.80)
+        self.assertLess(live['error'],.65,live)
+        page.clock.run_for(1200)
+        end=page.evaluate('p=>bloomProbe.frame(p)',pin)
+        self.assertEqual(end['level'],'source')
+        self.assertLess(end['error'],.65,end)
+        back=self.bloom_frames(page,pin,163)
+        self.assertIn('ops/ops',[f.get('pair') for f in back])
+        self.assertLess(max(f['error'] for f in back),.65)
+        expect(sheet.locator('[data-op=write]')).to_have_attribute('aria-pressed','true')
+
     def test_bloom_pinned_rail_and_mid_gesture_reversal(self):
         page,sheet=self.bloom_sheet('math')
         pin=page.evaluate("()=>bloomProbe.rail('m-phase/m-rotate',.39)")
@@ -1246,7 +1272,7 @@ class ResearchAtlas(unittest.TestCase):
         }""",point)
         self.assertLess(error,.65)
 
-    def test_bloom_pinch_moves_with_both_fingers(self):
+    def touch_bloom(self,level):
         context=self.browser.new_context(viewport={'width':932,'height':430},
                                          has_touch=True,is_mobile=True,reduced_motion='no-preference')
         self.contexts.append(context)
@@ -1254,10 +1280,14 @@ class ResearchAtlas(unittest.TestCase):
         self.pages.append(page)
         page.on('pageerror',lambda e:self.errors.append(str(e)))
         touch=context.new_cdp_session(page)
-        root,_=self.open_atlas(page,ATLAS_PATH+'?model=wan&math=projection&op=q&level=math&step=3&layer=21')
+        root,_=self.open_atlas(page,ATLAS_PATH+f'?model=wan&math=projection&op=q&level={level}&step=3&layer=21')
         sheet=root.locator('[data-drawing]')
         sheet.evaluate("d=>d.scrollIntoView({block:'center'})")
         sheet.evaluate(Path(__file__).with_name('atlas-bloom-probe.js').read_text(encoding='utf-8'))
+        return page,sheet,touch
+
+    def test_bloom_pinch_moves_with_both_fingers(self):
+        page,sheet,touch=self.touch_bloom('math')
         pin=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.62,.55)")
         for i,(radius,dx,dy) in enumerate([(54,0,0),(62,9,-3),(71,19,0),(85,24,7),(85,36,13)]):
             x,y=pin['x']+dx,pin['y']+dy
@@ -1269,6 +1299,30 @@ class ResearchAtlas(unittest.TestCase):
         end=page.evaluate('p=>bloomProbe.frame(p)',dict(pin,x=x,y=y))
         self.assertLess(end['error'],.75,end)
         self.assertEqual(page.evaluate('visualViewport.scale'),1)
+        self.assertFalse(self.errors)
+
+    def test_bloom_pinch_moves_the_fold_on_the_first_packet(self):
+        page,sheet,touch=self.touch_bloom('ops')
+        page.clock.install(time=1710601000)
+        page.clock.pause_at(1710601005)
+        sheet.locator('[data-op=write]').evaluate("el=>el.scrollIntoView({block:'center'})")
+        pin=page.evaluate("()=>bloomProbe.point('[data-op=write]',.623,.46)")
+        moves=[(58,0,0),(77,17,6),(83,21,8),(99,30,12),(85,39,12),(58,45,13)]
+        for i,(r,dx,dy) in enumerate(moves):
+            x,y=pin['x']+dx,pin['y']+dy
+            touch.send('Input.dispatchTouchEvent',{'type':'touchStart' if not i else 'touchMove',
+                'touchPoints':[{'id':1,'x':x-r,'y':y},{'id':2,'x':x+r,'y':y}]})
+            page.clock.run_for(48)
+            if i:
+                current=page.evaluate('p=>bloomProbe.frame(p)',dict(pin,x=x,y=y))
+                self.assertEqual(current.get('pair'),'ops/ops',current)
+                self.assertLess(current['error'],.75,current)
+        touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        page.clock.run_for(900)
+        end=page.evaluate('p=>bloomProbe.frame(p)',dict(pin,x=x,y=y))
+        self.assertFalse(end['moving'])
+        self.assertLess(end['error'],.75,end)
+        expect(sheet.locator('[data-op=write]')).to_have_attribute('aria-pressed','true')
         self.assertFalse(self.errors)
 
     def test_bloom_opens_folded_module_before_source(self):
@@ -1290,6 +1344,61 @@ class ResearchAtlas(unittest.TestCase):
             self.assertLess(f['error'],.65,f)
         expect(sheet.locator('[data-op=write]')).to_have_attribute('aria-pressed','true')
         expect(sheet.locator('[data-op=norm2]')).to_have_count(0)
+
+    def test_bloom_reverses_a_fold_without_restarting_the_branch(self):
+        page,sheet=self.bloom_sheet('ops')
+        sheet.locator('[data-op=write]').evaluate("el=>el.scrollIntoView({block:'center'})")
+        pin=page.evaluate("()=>bloomProbe.point('[data-op=write]',.693,.36)")
+        first=self.bloom_frames(page,pin,-159,8)
+        self.assertEqual(first[-1]['pair'],'ops/ops')
+        path=sheet.locator('.af-bloom [data-bloom-wire]').first.element_handle()
+        inward=self.bloom_frames(page,pin,159,2)
+        outward=self.bloom_frames(page,pin,-159,2)
+        self.assertLess(inward[-1]['phase'],first[-1]['phase'])
+        self.assertGreater(outward[-1]['phase'],inward[-1]['phase'])
+        self.assertTrue(path.evaluate('e=>e.isConnected'))
+        back=self.bloom_frames(page,pin,159)
+        for f in first+inward+outward+back:
+            self.assertLess(f['error'],.65,f)
+        expect(sheet.locator('[data-op=write]')).to_have_attribute('aria-pressed','true')
+        expect(sheet.locator('[data-op=norm2]')).to_have_count(0)
+        expect(sheet.locator('.af-bloom')).to_have_count(0)
+        self.assertIn('op=write',page.url)
+        page.emulate_media(reduced_motion='reduce')
+        for dy,level in [(-159,'source'),(320,'math')]:
+            frames=self.bloom_frames(page,pin,dy)
+            self.assertEqual(frames[-1]['level'],level)
+            self.assertTrue(all(not f.get('pair') and f['error']<.65 for f in frames),frames)
+        expect(sheet.locator('[data-op=write]')).to_have_count(1)
+
+    def test_bloom_reopens_on_the_way_back_and_folds_before_math(self):
+        page,sheet=self.bloom_sheet('ops')
+        sheet.locator('[data-op=write]').evaluate("el=>el.scrollIntoView({block:'center'})")
+        pin=page.evaluate("()=>bloomProbe.point('[data-op=write]',.693,.36)")
+        self.assertEqual(self.bloom_frames(page,pin,-159)[-1]['level'],'source')
+        page.evaluate('p=>bloomProbe.wheel(p,159)',pin)
+        for _ in range(60):
+            page.clock.run_for(16)
+            f=page.evaluate('p=>bloomProbe.frame(p)',pin)
+            self.assertLess(f['error'],.65,f)
+            if f.get('pair')=='ops/ops' and f['phase']<.62:
+                break
+        else:
+            self.fail('no intermediate fold frame')
+        reopened=self.bloom_frames(page,pin,-159)
+        self.assertEqual(reopened[0]['pair'],'ops/ops')
+        self.assertGreater(reopened[0]['phase'],f['phase'])
+        self.assertEqual(reopened[-1]['level'],'source')
+        self.assertIn('op=norm2',page.url)
+        across=self.bloom_frames(page,pin,320,105)
+        pairs=list(dict.fromkeys(f['pair'] for f in across if f.get('pair')))
+        self.assertEqual(pairs,['ops/source','ops/ops','math/ops'])
+        self.assertEqual(across[-1]['level'],'math')
+        self.assertFalse(across[-1]['moving'])
+        expect(sheet.locator('[data-op=write]')).to_have_count(1)
+        expect(sheet.locator('[data-op=norm2]')).to_have_count(0)
+        for f in reopened+across:
+            self.assertLess(f['error'],.65,f)
 
     def test_bloom_respects_manual_expansion_and_keyboard_focus(self):
         page,sheet=self.bloom_sheet('math')
