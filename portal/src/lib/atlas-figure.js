@@ -36,54 +36,61 @@ const gutter = 92;
 const axisX = 66;
 const tickInk = '#465d68';
 
-// A result is centred on its logical completion. Section titles occupy the
-// existing inter-row space. A hidden interval gets an explicit axis break,
-// never a new duration for an otherwise identical read.
+// Keep one narrow channel between adjacent bands. Only a staggered sibling
+// or a measured completion can widen the band. Hidden time lives on the
+// broken ruler, not in an expanse of blank paper.
 function diagramLayout(view, small, hasResult, legendHeight, timing) {
   const clock=view.intervals=projectTiming(timing,view);
   const math = view.kind === 'math';
   const maxCols = Math.max(...view.rows.map(row => row.length));
-  const paper = math ? (small ? (maxCols > 2 ? 616 : 454) : 714) : small ? (maxCols > 3 ? 652 : 562) : 804;
+  const paper = math ? (small ? (maxCols > 2 ? 676 : 514) : 714) : small ? (maxCols > 3 ? 752 : 614) : 804;
   const width = paper + gutter;
   const height = (math ? 60 : 68) + (hasResult ? 18 : 0);
-  const unit = height + 56;
+  const unit = height + 24;
   const sections = [], breaks = [], ticks = [];
   let y = (hasResult ? 151 : 109) + legendHeight;
-  let prev;
+  let prev, tail=0;
   for (const row of view.rows) {
     const { section, tick } = row[0];
+    const measured=row.every(n=>clock.has(n.id));
+    const shifts=row.map(n=>measured?(clock.get(n.id).end/timing.total-.5)*unit/4:n.offset*unit);
+    const head=Math.min(...shifts);
     if (prev != null) {
       const delta = tick - prev;
       if (delta < 1) throw Error('时间轴逆行');
-      const dy = delta <= 2 ? delta * unit : Math.round(unit * (2 + .16*Math.log2(delta/2)));
-      if (delta > 2) breaks.push({ from:prev, to:tick, y:y + (height+dy)/2 });
-      else if (delta === 2) ticks.push({ at:prev+1, y:y + height/2 + unit, minor:true });
-      y += dy;
+      if (delta > 1) breaks.push({ from:prev, to:tick, y:y + height + tail + 12 });
+      y += unit+tail-head;
     }
-    if (sections.at(-1)?.label !== section) sections.push({ label:section, y:y - 16 });
+    if (sections.at(-1)?.label !== section) sections.push({ label:section, y:y+head-8 });
     const slots=[...new Set(row.map(n=>n.offset))].sort((a,b)=>a-b);
     // Keep the logical tick, contact clearance and order of unobserved
     // operations. The observed completion fits inside a quarter-tick band.
     const positions={};
-    const measured=row.every(n=>clock.has(n.id));
     ticks.push({ at:tick, y:y + height/2, slots, ...(measured?{positions}:{}) });
-    const pitch = math ? (small && maxCols > 2 ? 186 : 204) : small ? 165 : 226;
+    // Align the two sides of a residual join with Q and V. Through the
+    // narrower centre column this leaves a continuous channel on either
+    // side of K for long-lived state and modulation, including at splits.
+    const pitch = math ? (small && maxCols > 2 ? 186 : 204) : small ? 174 : 230;
+    const fork = !math && row.length===2 && row.some(n=>n.id==='residual'||n.id==='up');
     row.forEach((n,i) => {
-      const branch = math ? null : lane(n.id);
+      const branch = math ? null : fork ? i*2-1 : lane(n.id);
       n.x = gutter + paper/2 + pitch*(branch ?? i-(row.length-1)/2);
-      const dy=measured?(clock.get(n.id).end/timing.total-.5)*unit/4:n.offset*unit;
+      const dy=shifts[i];
       if (measured) positions[n.offset]=dy;
       n.y = y + dy;
-      n.width = (math ? 176 : small ? (row.length===3 || branch!==null ? 144 : 154) : 200) +
+      const compact = !math && n.zone==='block';
+      n.width = compact ? (branch===null && row.length===1 ? (small?156:206) : (small?132:174)) :
+        (math ? 176 : small ? (row.length===3 || branch!==null ? 144 : 154) : 200) +
         (row.length === 1 && branch===null ? (small && !math ? 92 : 60) : 0);
       n.height = height;
     });
     row.sort((a,b)=>a.x-b.x);
+    tail=Math.max(...shifts);
     prev = tick;
   }
   const scale = { unit, ticks, breaks };
   view.scale = scale;
-  return { sections, width, height:y + height + 35, scale };
+  return { sections, width, height:Math.ceil(y+height+tail+24), scale };
 }
 
 function ruler(scale, text) {
@@ -128,11 +135,11 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
     `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${align}" font-weight="${strong ? 650 : 400}">${escape(s)}</text>`;
   const parts = [
     `<svg xmlns="http://www.w3.org/2000/svg" data-figure="${math ? 'math' : 'ops'}" data-tick-unit="${scale.unit}" role="group" aria-label="${escape(title)}" viewBox="${-inset} 0 ${width+inset} ${height}" width="${width+inset}" height="${height}" font-family="system-ui, 'Microsoft YaHei', sans-serif">`,
-    `<title>${escape(title)}</title><desc>纵距按逻辑时刻 τ 等分。${measured?'实测小尺等时，整行有记录时组内位置按完成时刻偏移。':'独立分支按源码求值次序上下错开，协同输出同高。刻度与实际耗时无关。'}双斜线标出折叠间隔。箭头表示读取。虚线气泡表示调用内的数学分解。</desc>`,
+    `<title>${escape(title)}</title><desc>从上到下按逻辑时刻 τ 排列。${measured?'实测小尺等时，整行有记录时组内位置按完成时刻偏移。':'独立分支按源码求值次序上下错开，协同输出同高。刻度与实际耗时无关。'}双斜线标出折叠间隔。箭头表示读取。虚线气泡表示调用内的数学分解。</desc>`,
     interactive ? '' : `<rect x="${-inset}" width="100%" height="100%" fill="#faf9f3"/>`,
     '<defs>' + wireMarkers(uid) + '</defs>',
     text(width / 2, 31, title, small ? 17 : 20, ink, true),
-    text(width / 2, 56, (measured?timing.label+' · 小尺等时':math ? '同符号同结构' : tree.spec.schedule) + '   ·   ↓ 纵距按逻辑时刻   ·   // 折叠间隔', 14, '#495859'),
+    text(width / 2, 56, (measured?timing.label+' · 小尺等时':math ? '同符号同结构' : tree.spec.schedule) + '   ·   ↓ 求值次序   ·   // 折叠间隔', 14, '#495859'),
   ];
   if (!interactive) {
     const metadata = {
@@ -145,7 +152,7 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
       operations: Array.from(view.nodes.values(), n => ({
         id: n.id, label: n.label, value: n.value, detail: n.detail, source: n.source, path: n.path,
         inputs: n.inputs, lecture: n.lecture.href, probe: reading(tree, experiment, n) || undefined,
-        family: n.family, focus: n.focus, members: n.members, first: n.first, last: n.last,
+        family: n.family, focus: n.focus, members: n.members, run:n.run, first: n.first, last: n.last,
         spans: timeSpans(tree, n.members), startTick:n.startTick, tick:n.tick, offset:n.offset, centreY:n.y+n.height/2,
         profile:math ? 'math' : profile(n),
       })),
@@ -193,7 +200,7 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
       !interactive && (link.from===selected || link.to===selected)));
   }
   for (const sec of sections) {
-    parts.push(text(gutter+44, sec.y, sec.label, 14, ink, true, 'start').replace('<text ', '<text paint-order="stroke" stroke="#faf9f3" stroke-width="5" '));
+    parts.push(text(gutter+12, sec.y, sec.label, 12.5, ink, true, 'start').replace('<text ', '<text pointer-events="none" paint-order="stroke" stroke="#faf9f3" stroke-width="3" '));
   }
   for (const row of view.rows) for (const n of row) {
     const { x, y, width: w, height: h } = n;
@@ -210,7 +217,7 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
       parts.push(`<g data-math-node="${n.id}" data-tick="${n.tick}" data-offset="${n.offset}" data-family="${n.family}" color="${family.color}" transform="translate(${x} ${y})" ${attrs}><title>${escape(caption + '。' + detail)}</title>`);
       parts.push(`<rect x="${-w / 2}" width="${w}" height="${h}" rx="24" fill="${family.tint}" stroke="${changed ? gold : family.color}" stroke-opacity="${changed ? 1 : .62}" stroke-width="${changed ? 2.6 : 1.55}"/>`);
       parts.push(`<path d="${family.icon}" transform="translate(${-w / 2 + 10} ${line + 9}) scale(.84)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
-      parts.push(text(6, line + 25, n.label, 18, family.color, true));
+      parts.push(text(12, line + 25, n.label, 18, family.color, true));
       parts.push(text(0, line + 47, n.value, 16, '#354549'));
       if (result) {
         const value = result.metric ? result.metric + ' ' + format(result.b) : 'Δ ' + format(result.max);
@@ -221,12 +228,15 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
     }
     const bg = n.group ? tint : '#fffefa';
     const kind=profile(n);
-    const caption = n.label + '，' + n.value + '，'+profiles[kind] + (n.group ? '，展开' : n.jump ? '，定位' : '') + elapsed;
-    const mark = n.group ? '+' : n.jump ? '↳' : '';
+    const caption = n.label + '，' + n.value + '，'+profiles[kind] + (n.run ? '，选择执行位置' : n.group ? '，展开' : n.jump ? '，定位' : '') + elapsed;
+    const mark = n.run ? '⌄' : n.group ? '+' : n.jump ? '↳' : '';
     const line = result ? 0 : (h - 68) / 2;
     const label = shortTitle(n.label);
     const attrs = interactive ? `tabindex="0" role="button" aria-label="${escape(caption)}" aria-pressed="false"` : '';
     parts.push(`<g data-op="${n.id}" data-tick="${n.tick}" data-offset="${n.offset}" data-profile="${kind}" transform="translate(${x} ${y})" ${attrs}><title>${escape(caption + '。' + n.detail)}</title>`);
+    if (n.run) {
+      parts.push(`<path data-run-count="${n.children.length}" d="M${-w/2+22} 6v-9h${w-44}v9 M${-w/2+32} -3v-3h${w-64}v3" fill="none" stroke="${ink}" stroke-width="1.4"/>`);
+    }
     if (interactive && family && !n.group) {
       parts.push(`<path data-halo="${family.id}" d="${outline(kind,w+8,h+8)}" transform="translate(0 -4)" fill="${family.tint}" stroke="${family.color}" stroke-opacity=".48" stroke-width="1.6"/>`);
     }

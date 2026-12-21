@@ -30,6 +30,21 @@
 .af-toolbar label { white-space: nowrap; }
 .af-toolbar select, .af-run select { cursor: pointer; }
 .af-zoom { gap: 0; }
+.af-toolbar [data-wheel-mode][aria-pressed="true"] { color: #214d5e; background: #e2eef1; }
+.af-canvas[data-wheel-zoom="true"] .af-paper { cursor: grab; }
+.af-canvas[data-panning], .af-canvas[data-panning] .af-paper * { cursor: grabbing; }
+@media (pointer: coarse), (max-width: 1020px) {
+  .rt .af-toolbar [data-wheel-mode] { display: none; }
+}
+.af-repeat {
+  border: 1px solid #c0cec9; border-radius: 14px; color: #1c3947; padding: 19px 21px;
+  max-width: min(385px, 88vw); background: #fffef9; box-shadow: 0 12px 42px #1c394732;
+}
+.af-repeat::backdrop { background: #122e3b4a; }
+.af-repeat strong { font-size: 18px; }
+.af-repeat p { color: #475e61; margin-block: 7px 15px; line-height: 1.6; }
+.af-repeat select { margin-inline: 6px 12px; max-width: 47%; }
+.af-repeat button[value="open"] { background: #254e60; color: white; }
 .af-zoom button { border-radius: 0; }
 .af-zoom button:first-child { border-radius: 8px 0 0 8px; }
 .af-zoom button:last-child { border-radius: 0 8px 8px 0; }

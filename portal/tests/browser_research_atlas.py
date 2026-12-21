@@ -556,7 +556,7 @@ class ResearchAtlas(unittest.TestCase):
         flow.locator("[data-math-index]").select_option("mass")
         canvas = flow.locator("[data-drawing]")
         svgs = canvas.locator("svg[data-figure]").element_handles()
-        self.assertEqual(len(svgs), 3)
+        self.assertEqual(len(svgs), 4)
         expect(canvas).to_have_attribute("data-level", "math")
         expect(flow.locator("[data-member]")).to_have_value("prob")
         flow.locator("[data-structure] [data-essay]").click()
@@ -576,7 +576,7 @@ class ResearchAtlas(unittest.TestCase):
         for svg in svgs:
             self.assertTrue(svg.evaluate("s=>s.isConnected"))
         expect(canvas.locator('svg[data-live=true]')).to_have_count(1)
-        expect(canvas.locator('svg[data-live=false][aria-hidden=true][inert]')).to_have_count(2)
+        expect(canvas.locator('svg[data-live=false][aria-hidden=true][inert]')).to_have_count(3)
         expect(canvas.locator('svg[data-live=false] [tabindex="0"]')).to_have_count(0)
         flow.locator("[data-math-index]").select_option("relay")
         flow.locator("[data-follow=relay]").click()
@@ -942,6 +942,223 @@ class ResearchAtlas(unittest.TestCase):
         self.assert_card_text(root)
         self.assertFalse(self.errors)
 
+    def test_overview_bookmarks_depth_and_zoom_round_trip(self):
+        page = self.page()
+        page.set_default_timeout(6400)
+        root,_ = self.open_atlas(page, ATLAS_PATH+'?model=h3&level=stack&step=3&layer=21&math=projection&op=q')
+        flow=root.locator('[data-rt-flow]')
+        sheet=flow.locator('[data-drawing]')
+        live=sheet.locator('[data-live=true]')
+        sheet.evaluate('d=>d.scrollIntoView({block:"center"})')
+        expect(sheet).to_have_attribute('data-level','stack')
+        expect(flow.locator('[data-overview]')).to_have_attribute('aria-pressed','true')
+        expect(live.locator('[data-stack-node=stack-self]')).to_have_attribute('aria-pressed','true')
+        expect(live.locator('[data-stack-node=stack-parameters]')).to_contain_text('transformer_blocks.20')
+        expect(live.locator('[data-bookmark]')).to_have_count(13)
+        expect(live.locator('[data-stack-read]')).to_have_count(7)
+        expect(live.locator('[data-leader][marker-end]')).to_have_count(0)
+        self.screenshot(page, 'h3-stack-overview')
+        ruler=sheet.locator('[data-stack-depth]')
+        ruler.press('ArrowRight')
+        expect(flow.locator('[data-layer]')).to_have_value('21')
+        expect(ruler).to_be_focused()
+        ruler.press('End')
+        expect(live.locator('[data-stack-node=stack-parameters]')).to_contain_text('transformer_blocks.49')
+        expect(live.locator('[data-stack-node=stack-write]')).to_contain_text('r[50]')
+        self.assertIn('layer=50',page.url)
+        # The dial remains one focusable control even with fifty addresses.
+        point=ruler.evaluate("""e=>{
+            const p=new DOMPoint(58+4*18,22).matrixTransform(e.getScreenCTM());
+            return [p.x,p.y]}""")
+        page.mouse.move(*point)
+        expect(live.locator('[data-depth-caption]')).to_have_text('第 15 层')
+        page.mouse.click(*point)
+        expect(flow.locator('[data-layer]')).to_have_value('14')
+        expect(flow.locator('[data-step]')).to_have_value('2')
+        expect(ruler).to_have_attribute('aria-valuenow','15')
+        expect(sheet).to_have_attribute('data-level','stack')
+        self.assertIn('level=stack',page.url)
+        with page.expect_download() as download:
+            flow.locator('[data-svg]').click()
+        svg=ElementTree.parse(download.value.path())
+        meta=json.loads(svg.find('{*}metadata').text)
+        self.assertEqual((meta['projection'],meta['parameterScope']),('stack','transformer_blocks.14'))
+        self.assertEqual(len(meta['bookmarks']),13)
+        self.assertIsNone(svg.find('.//*[@tabindex]'))
+        self.assertIsNone(svg.find('.//*[@data-wire-hit]'))
+        # Enter a genuine tap; the next fifty-layer label belongs to a
+        # different stack and must not accidentally change the backbone.
+        live.locator('[data-stack-node=stack-tap1]').click()
+        expect(sheet).to_have_attribute('data-level','ops')
+        expect(live.locator('[data-op=tap1]')).to_have_attribute('aria-pressed','true')
+        expect(live.locator('[data-read="vision16/tap1"]')).to_have_count(1)
+        expect(live.locator('[data-op=tap1]')).to_contain_text('视觉 17 → 图文 2')
+        flow.locator('[data-overview]').click()
+        expect(live.locator('[data-stack-node=stack-tap1]')).to_have_attribute('aria-pressed','true')
+        live.locator('[data-stack-node=stack-take]').press('Enter')
+        expect(live.locator('[data-op=lang49]')).to_have_attribute('aria-pressed','true')
+        expect(live.locator('[data-read="lang49/condition"]')).to_have_count(1)
+        expect(live.locator('[data-read="lang49/lang50"]')).to_have_count(1)
+        expect(live.locator('[data-read="lang50/condition"]')).to_have_count(0)
+        expect(live.locator('[data-op=lang3] [data-run-count]')).to_have_attribute('data-run-count','46')
+        self.assertLess(live.locator('[data-op^=lang]').count(),11)
+        self.screenshot(page,'h3-stack-readout')
+        flow.locator('[data-light-wire="lang48/lang49"]').click()
+        expect(live.locator('[data-op=lang48]')).to_have_attribute('data-sender','')
+        expect(live.locator('[data-read="lang48/lang49"]')).to_have_attribute('data-transfer','')
+        expect(live.locator('[data-op=lang3] [data-run-count]')).to_have_attribute('data-run-count','45')
+        live.locator('[data-op=lang3]').click()
+        picker=flow.locator('[data-repeat-dialog]')
+        expect(picker).to_be_visible()
+        picker.locator('[data-repeat-choice]').select_option('lang32')
+        picker.locator('button[value=open]').click()
+        expect(live.locator('[data-op=lang32]')).to_have_attribute('aria-pressed','true')
+        self.assertIn('op=lang32',page.url)
+        expect(live.locator('[data-op=lang3] [data-run-count]')).to_have_attribute('data-run-count','29')
+        expect(live.locator('[data-op=lang33] [data-run-count]')).to_have_attribute('data-run-count','16')
+        flow.locator('[data-overview]').click()
+        live.locator('[data-stack-node=stack-last]').click()
+        expect(flow.locator('[data-layer]')).to_have_value('49')
+        expect(live.locator('[data-op=afterFFN]')).to_have_attribute('aria-pressed','true')
+        self.assertFalse(self.errors)
+
+    def test_wheel_zoom_panel_drag_and_retained_source_line(self):
+        page=self.page()
+        page.set_default_timeout(6500)
+        root,_=self.open_atlas(page,ATLAS_PATH+'?model=h3&math=address&op=qrope&level=source&line=i10&step=3&layer=21')
+        flow=root.locator('[data-rt-flow]')
+        sheet=flow.locator('[data-drawing]')
+        sheet.evaluate('d=>d.scrollIntoView({block:"center"})')
+        live=sheet.locator('[data-live=true]')
+        expect(live.locator('[data-instruction=i10]')).to_have_attribute('aria-pressed','true')
+        for button,level in [('overview','stack'),('continuity','continuity'),('semantic','math'),
+                             ('op-level','ops'),('inside','source')]:
+            flow.locator('[data-'+button+']').click()
+            expect(sheet).to_have_attribute('data-level',level)
+            expect(live).to_have_count(1)
+            expect(sheet.locator('[data-live=false] [tabindex="0"]')).to_have_count(0)
+            expect(flow.locator('[data-layer]')).to_have_value('20')
+            self.assertIn('op=qrope',page.url)
+        expect(live.locator('[data-instruction=i10]')).to_have_attribute('aria-pressed','true')
+        self.assertIn('line=i10',page.url)
+        rect=sheet.bounding_box()
+        x,y=rect['x']+rect['width']*.24, rect['y']+rect['height']*.6
+        previous=sheet.evaluate('s=>s.scrollTop')
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x,y-120,steps=8)
+        page.mouse.up()
+        self.assertGreater(sheet.evaluate('s=>s.scrollTop'),previous+90)
+        expect(live.locator('[data-instruction=i10]')).to_have_attribute('aria-pressed','true')
+        page.mouse.wheel(0,850)
+        expect(sheet).to_have_attribute('data-level','stack')
+        expect(flow.locator('[data-fit]')).to_have_text('20%')
+        # The pointer over the readout addresses the encoder, not the
+        # selected joint-attention block. It can cross several levels.
+        live.locator('[data-stack-node=stack-take]').hover()
+        page.mouse.wheel(0,-540)
+        expect(sheet).to_have_attribute('data-level','ops')
+        expect(live.locator('[data-op=lang49]')).to_have_attribute('aria-pressed','true')
+        flow.locator('[data-wheel-mode]').click()
+        expect(flow.locator('[data-wheel-mode]')).to_have_attribute('aria-pressed','false')
+        page.mouse.move(x,y)
+        previous=sheet.evaluate('s=>s.scrollTop')
+        page.mouse.wheel(0,200)
+        page.wait_for_function("p=>document.querySelector('[data-drawing]').scrollTop>p",arg=previous)
+        expect(sheet).to_have_attribute('data-level','ops')
+        self.assertFalse(self.errors)
+
+    def test_wheel_anchor_survives_lazy_source_and_returns_to_same_block(self):
+        page=self.page()
+        root,_=self.open_atlas(page,ATLAS_PATH+'?model=h3&math=projection&op=q&level=ops&step=3&layer=21')
+        sheet=root.locator('[data-drawing]')
+        sheet.evaluate("d=>d.scrollIntoView({block:'center'})")
+        op=sheet.locator('[data-op=q]')
+        r=op.bounding_box()
+        page.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2)
+        page.mouse.wheel(0,-54)
+        expect(root.locator('[data-fit]')).to_have_text('118%')
+        expect(sheet.locator('[data-figure=source]')).to_have_count(1)
+        page.mouse.wheel(0,-6)
+        expect(root.locator('[data-fit]')).to_have_text('120%')
+        page.mouse.wheel(0,-83)
+        expect(sheet).to_have_attribute('data-level','source')
+        expect(sheet.locator('[data-live=true] [data-instruction=i0]')).to_have_attribute('aria-pressed','true')
+        page.mouse.wheel(0,400)
+        expect(sheet).to_have_attribute('data-level','continuity')
+        expect(root.locator('[data-layer]')).to_have_value('20')
+        self.assertIn('op=q&',page.url)
+        self.assertFalse(self.errors)
+
+    def test_stack_expert_and_landscape_bookmarks(self):
+        page=self.page(844,390)
+        page.set_default_timeout(6500)
+        root,_=self.open_atlas(page,ATLAS_PATH+'?model=wan&math=mass&op=prob&level=stack&step=1&layer=9')
+        flow=root.locator('[data-rt-flow]')
+        sheet=flow.locator('[data-drawing]')
+        live=sheet.locator('[data-live=true]')
+        expect(live.locator('[data-stack-node=stack-cross]')).to_be_visible()
+        expect(live.locator('[data-stack-node=stack-parameters]')).to_contain_text('blocks.8')
+        self.assertEqual(sheet.evaluate("e=>e.scrollWidth-e.clientWidth"),0)
+        self.screenshot(page,'wan-stack-landscape',viewport=True)
+        live.locator('[data-stack-node=stack-low]').click()
+        expect(flow.locator('[data-step]')).to_have_value('2')
+        expect(live.locator('[data-op=clock]')).to_have_attribute('aria-pressed','true')
+        flow.locator('[data-overview]').click()
+        expect(live.locator('[data-stack-node=stack-parameters]')).to_contain_text('low_noise_model.blocks.0')
+        live.locator('[data-stack-node=stack-last]').click()
+        expect(flow.locator('[data-layer]')).to_have_value('39')
+        flow.locator('[data-overview]').click()
+        page.reload()
+        expect(sheet).to_have_attribute('data-level','stack')
+        expect(live.locator('[data-stack-node=stack-last]')).to_have_attribute('aria-pressed','true')
+        self.assertFalse(self.errors)
+
+    def test_pinch_preserves_the_bookmark_through_svg_replacement(self):
+        context=self.browser.new_context(viewport={'width':844,'height':390},
+                                         has_touch=True,is_mobile=True,reduced_motion='no-preference')
+        self.contexts.append(context)
+        page=context.new_page()
+        self.pages.append(page)
+        page.on('pageerror',lambda e:self.errors.append(str(e)))
+        touch=context.new_cdp_session(page)
+        root,_=self.open_atlas(page,ATLAS_PATH+'?model=h3&math=projection&op=q&level=stack&step=3&layer=21')
+        sheet=root.locator('[data-drawing]')
+        sheet.evaluate("d=>d.scrollIntoView({block:'center'})")
+        live=sheet.locator('[data-live=true]')
+        dial=live.locator('[data-stack-depth]')
+        point=dial.evaluate("""e=>{
+            const p=new DOMPoint(58+5*18,22).matrixTransform(e.getScreenCTM());
+            return [p.x,p.y]}""")
+        page.touchscreen.tap(*point)
+        expect(root.locator('[data-layer]')).to_have_value('15')
+        bookmark=live.locator('[data-stack-node=stack-take]')
+        bookmark.scroll_into_view_if_needed()
+        before=bookmark.element_handle()
+        box=bookmark.bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        for span in [13,17,22,29,39,50,65]:
+            touch.send('Input.dispatchTouchEvent',{'type':'touchStart' if span==13 else 'touchMove',
+                'touchPoints':[{'id':1,'x':x-span,'y':y},{'id':2,'x':x+span,'y':y}]})
+        touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        expect(sheet).to_have_attribute('data-level','ops')
+        expect(root.locator('[data-fit]')).to_have_text('100%')
+        self.assertFalse(before.evaluate('n=>n.isConnected'))
+        expect(live.locator('[data-op=lang49]')).to_have_attribute('aria-pressed','true')
+        self.assertEqual(page.evaluate('visualViewport.scale'),1)
+        # The second finger also had a detached target. No stale pinch
+        # should prevent the reader from locking the new branch.
+        wire=live.locator('[data-read="lang49/condition"]')
+        point=wire.evaluate("""e=>{
+            const [x,a,b]=e.dataset.rail.split(' ').map(Number);
+            const pt=new DOMPoint(x,(a+b)/2), d=e.closest('[data-drawing]'), r=d.getBoundingClientRect();
+            d.scrollBy(0,pt.matrixTransform(e.getScreenCTM()).y-r.top-r.height/2);
+            const p=pt.matrixTransform(e.getScreenCTM());return [p.x,p.y]
+        }""")
+        page.touchscreen.tap(*point)
+        expect(live.locator('[data-wire="lang49/condition"]')).to_have_attribute('data-lit','wire')
+        self.assertFalse(self.errors)
+
     def test_trace_long_wire_clipping_and_shared_rail(self):
         page = self.page()
         root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=source&line=i0")
@@ -959,12 +1176,20 @@ class ResearchAtlas(unittest.TestCase):
             const q=pt.matrixTransform(e.getScreenCTM());
             return [q.x,q.y];
         }"""
-        x,y = wire.evaluate(where, .5)
+        # Sample either side of an actual split, at a fixed screen offset.
+        # Its fraction along the shared path changes with source spacing.
+        before_split = wire.evaluate("""e=>{
+            const [,a,b]=e.dataset.rail.split(' ').map(Number);
+            const fork=e.ownerSVGElement.querySelector('[data-read="input1/i11"]');
+            return (Number(fork.dataset.rail.split(' ')[2])-a-21/e.getScreenCTM().d)/(b-a);
+        }""")
+        x,y = wire.evaluate(where, before_split)
         original = page.url
         scroll = sheet.evaluate("e=>[e.scrollLeft,e.scrollTop,e.scrollWidth,e.scrollHeight]")
         page.mouse.move(x,y)
         expect(previews).to_have_count(2)
         expect(previews.locator("svg")).to_have_count(2)
+        expect(previews.locator("[data-location]")).to_have_text(["主干入口 · 旋转表","主干 1 层 · 联合注意力"])
         expect(previews.locator("[id],[tabindex],[data-op],[data-instruction],[data-plug]")).to_have_count(0)
         expect(live.locator('[data-wire="input1/i22"]')).to_have_attribute('data-lit','wire')
         expect(live.locator('[data-lit="from"][data-instruction]')).to_have_count(1)
@@ -981,7 +1206,7 @@ class ResearchAtlas(unittest.TestCase):
                 r.bottom<=Math.min(innerHeight,d.bottom)) &&
                 (p.bottom<=q.top||q.bottom<=p.top||p.right<=q.left||q.right<=p.left);
         }"""))
-        # One reader leaves this rail just below the midpoint. Keep the
+        # One reader leaves this rail at the i11 branch. Keep the
         # two existing previews as the branch count changes and on pin.
         cards = previews.element_handles()
         count = flow.locator('[data-cycle]').text_content()
@@ -1333,7 +1558,7 @@ class ResearchAtlas(unittest.TestCase):
         expect(sheet.locator('[data-journey][data-lit]')).to_have_count(2)
         expect(page.locator('[data-preview]')).to_have_count(0)
         page.set_viewport_size({'width':844,'height':390})
-        expect(sheet.locator('[data-figure=ops]')).to_have_attribute("width","654")
+        expect(sheet.locator('[data-figure=ops]')).to_have_attribute("width","706")
         page.mouse.move(*carry.evaluate(midpoint))
         expect(sheet.locator('[data-wire="origin-video/update-video"]')).to_have_attribute("data-lit","wire")
         expect(page.locator('[data-preview]')).to_have_count(2)

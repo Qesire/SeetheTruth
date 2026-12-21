@@ -98,10 +98,15 @@ test('one real median repetition per device and branch, with exact source corres
     assert.ok(Number(/height="(\d+)"/.exec(timed)[1])<Number(/height="(\d+)"/.exec(basic)[1]));
     assert.doesNotMatch(timed,/NaN|undefined/);
     assert.match(timed,/data-time-strip=/);
-    let prev;
+    let prev, latest=0;
     for(const row of v.rows.filter(row=>!row[0].origin)) {
       const n=row[0], t=record.byStep.get(n.id);
-      if(prev) same(center(n)-center(prev),111+68*(t.end-record.byStep.get(prev.id).end)/record.total);
+      const end=Math.max(latest,t.end);
+      if(prev) {
+        same(center(n)-center(prev),98+24*(end-latest)/record.total);
+        assert.ok(n.y>=prev.y+prev.height+24-1e-7);
+      }
+      latest=end;
       prev=n;
     }
     const full=drawTimeScale(record);

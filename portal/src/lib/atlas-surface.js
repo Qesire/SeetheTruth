@@ -3,6 +3,7 @@ import { layerWeights } from './atlas-math.js';
 import { mathAt } from './atlas-projection.js';
 import { contourSVG } from './atlas-contours.js';
 import { continuityWindow } from './atlas-continuity.js';
+import { stackField, stackMap } from './atlas-stack-map.js';
 import { instructions, siteOf } from './atlas-instructions.js';
 import { drawMicro } from './atlas-micro-figure.js';
 import { lifeBand } from './atlas-lifespan.js';
@@ -16,10 +17,12 @@ const cy = n => n.y + n.height / 2;
 // pointer. No text measurement, SVG rebuild or graph layout in an animation.
 export function createSurface(drawing, { uid, signal, start, change, refine }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let zoom = start, target = start, frame, wheelFrame, wheelPoint, pinch, settle;
+  let zoom = start, target = start, frame, wheelFrame, wheelPoint, wheelLock, pinch, settle;
+  let recentAnchor;
   let dxView = 0, dyView = 0, emphasis;
   let layers, box, selected, small, extent, bridge, tree, wheelTarget, timing;
-  const levels = ['ops','math','continuity','source'];
+  const levels = ['ops','math','continuity','stack','source'];
+  const STACK=levels.indexOf('stack'), SOURCE=levels.indexOf('source');
   const variants=new Map();
   let front = levels.indexOf(layerWeights(start).level);
   let role, fieldItems=[];
@@ -30,10 +33,10 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     const resolve=op=>view.owner?.get(op)||op;
     if(d.timeEvent!=null) {
       const event=timing?.events[Number(d.timeEvent)];
-      return {id:front===3?event?.ids[0]:resolve(event?.ops[0])};
+      return {id:front===SOURCE?event?.ids[0]:resolve(event?.ops[0])};
     }
-    if(d.lightWire && front!==3) return {key:d.lightWire.split('/').map(resolve).join('/')};
-    const item=front===3?d.localStep:resolve(d.goto);
+    if(d.lightWire && front!==SOURCE) return {key:d.lightWire.split('/').map(resolve).join('/')};
+    const item=front===SOURCE?d.localStep:resolve(d.goto);
     if (!buttons.has(item)) return {};
     const key=[id+'/'+item,item+'/'+id].find(k=>wires.has(k));
     return {key,id:item};
@@ -41,22 +44,22 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   const trace = createHighlight(drawing,{signal,active,related,scope:drawing.closest('.rt-flow'),
     enabled:()=>box && !box.hasAttribute('data-moving') && !pinch});
   function aligned(op) {
-    const nodes=[op, mathAt(layers[1].view,op), layers[2].view.locate(op,role)];
-    if (layers[3]) nodes.push(layers[3].view.locate(op));
+    const nodes=[op, mathAt(layers[1].view,op), layers[2].view.locate(op,role), layers[STACK].view.locate(op)];
+    if (layers[SOURCE]) nodes.push(layers[SOURCE].view.locate(op));
     return nodes;
   }
 
   function indexLayer(view,svg,prefix) {
     const {width,height}=svg.viewBox.baseVal;
-    const items=svg.querySelectorAll('[data-op],[data-math-node],[data-journey],[data-instruction]');
-    return indexWires({view,svg,width,height,prefix,groups:new Map(),
-      buttons:new Map(Array.from(items,el=>[el.dataset.op||el.dataset.mathNode||el.dataset.journey||el.dataset.instruction,el])),
+    const items=svg.querySelectorAll('[data-op],[data-math-node],[data-journey],[data-stack-node],[data-instruction]');
+    return indexWires({tree,view,svg,width,height,prefix,groups:new Map(),
+      buttons:new Map(Array.from(items,el=>[el.dataset.op||el.dataset.mathNode||el.dataset.journey||el.dataset.stackNode||el.dataset.instruction,el])),
       paths:new Map(Array.from(svg.querySelectorAll('[data-read]'),el=>[el.dataset.read,el]))});
   }
   function sourceLayer(n,variant) {
     const site=siteOf(tree,n.id);
     if (!site) return false;
-    const old=layers[3];
+    const old=layers[SOURCE];
     if (old?.view.site.key===site.key && (!variant||variant===old.view.variant)) return true;
     const stack=n.unit?.stack;
     const preference=stack==='vision'?'vision':tree.model==='wan'&&['vae','decode'].includes(stack)?stack:
@@ -66,8 +69,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     const prefix=uid+'-source';
     old?.svg.remove();
     box.insertAdjacentHTML('beforeend',drawMicro(tree,view,{uid:prefix,small,timing}));
-    layers[3]=indexLayer(view,box.lastElementChild,prefix);
-    renderFields(layers[3],fieldItems,role);
+    layers[SOURCE]=indexLayer(view,box.lastElementChild,prefix);
+    renderFields(layers[SOURCE],fieldItems,role);
     return true;
   }
   // Only after explicit intent. Give the browser a layout pass for the
@@ -76,9 +79,9 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   function previewSource() {
     if (signal.aborted || front!==0 || !selected || zoom!==target || pinch ||
         box.hasAttribute('data-moving') || !sourceLayer(selected[0])) return;
-    const layer=layers[3];
+    const layer=layers[SOURCE];
     if (layer.svg.dataset.live!==undefined) return;
-    selected[3]=layer.view.locate(selected[0]);
+    selected[SOURCE]=layer.view.locate(selected[0]);
     layer.svg.style.visibility='hidden';
     layer.svg.dataset.live='false';
     layer.svg.setAttribute('aria-hidden','true');
@@ -104,6 +107,11 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
       layer.together=peers.filter(id=>id!==n.id).map(id=>buttons.get(id)).filter(Boolean);
       for(const other of layer.together) other.setAttribute('data-together','');
     }
+    if (n.row==='stack') {
+      for (const path of svg.querySelectorAll('[data-tracing]')) path.removeAttribute('data-tracing');
+      for (const edge of layer.adjacent.get(n.id)||[]) edge.shaft.dataset.tracing='';
+      return;
+    }
     if (n.row) return;
     for (const path of svg.querySelectorAll('[data-tracing]')) {
       path.removeAttribute('data-tracing');
@@ -126,7 +134,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     cancelAnimationFrame(wheelFrame);
     clearTimeout(settle);
     dxView = dyView = 0;
-    pinch = null;
+    if (pinch) pinch.lock=null;
+    recentAnchor=wheelLock=null;
     wheelTarget=null;
     fieldItems=[];
     role=null;
@@ -136,11 +145,12 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     small = narrow;
     const params = { experiment: result, small, timing };
     const continuity = continuityWindow(tree);
+    const stack = stackMap(tree,{uid:uid+'-stack'});
     drawing.innerHTML = '<div class="af-paper">' +
       drawFigure(tree, ops, { ...params, uid, mathView: math }) +
-      drawFigure(tree, math, { ...params, uid: uid + '-math' }) + continuity.svg + '</div>';
+      drawFigure(tree, math, { ...params, uid: uid + '-math' }) + continuity.svg + stack.svg + '</div>';
     box = drawing.firstElementChild;
-    layers = [ops, math, continuity].map((view,i)=>indexLayer(view,box.children[i],uid+(i?'-math':'')));
+    layers = [ops, math, continuity, stack].map((view,i)=>indexLayer(view,box.children[i],uid+(i?'-'+levels[i]:'')));
   }
   function measure() {
     return { width: drawing.clientWidth, height: drawing.clientHeight };
@@ -186,8 +196,9 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     front = levels.indexOf(w.level);
     if (previous!==front) trace.clear();
     for (const [i, layer] of layers.entries()) {
-      const ratio = i===3 ? 1 + (z-1.54)*.87 : i === 0 ? z : small ? .89 + (z - .54) * .5 : z + .14;
-      layer.scale = i === 2 ? Math.min(width / layer.width, Math.max(.66, extent.height / layer.height)) * (.98 + (z-.38)*1.35)
+      const ratio = i===SOURCE ? Math.max(.5,1+(z-1.54)*.87) : i === 0 ? z : small ? .89 + (z - .54) * .5 : z + .14;
+      layer.scale = i===STACK ? Math.min(width/layer.width, Math.max(.73,extent.height/layer.height)) * (1+(z-.2)*1.3)
+        : i === 2 ? Math.min(width / layer.width, Math.max(.66, extent.height / layer.height)) * (.98 + (z-.38)*1.35)
         : Math.min(890, width) * ratio / layer.width;
       layer.left = Math.max(0, (width - layer.width * layer.scale) / 2);
     }
@@ -227,6 +238,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
         svg.setAttribute('aria-hidden', String(!enabled));
         // SVGElement does not implement HTMLElement.inert in every browser.
         for (const node of layer.buttons.values()) node.setAttribute('tabindex', enabled ? '0' : '-1');
+        if (i===STACK) svg.querySelector('[data-stack-depth]').setAttribute('tabindex',enabled?'0':'-1');
         svg.style.setProperty('--label', enabled ? 1 : 0);
       }
       svg.style.visibility = mix > 0 ? 'visible' : 'hidden';
@@ -241,13 +253,15 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
       if (lock) {
         drawing.scrollLeft = leftScroll;
         drawing.scrollTop = topScroll;
+        if (lock.gesture) recentAnchor={lock,left:leftScroll,top:topScroll,at:performance.now()};
       }
     }
     if (previous !== front && restoreFocus) stage.pressed.focus({ preventScroll: true });
-    if (!preview && z>=1.16 && z<=1.23 && !layers[3]) previewSource();
+    if (!preview && z>=1.16 && z<=1.23 && !layers[SOURCE]) previewSource();
   }
   function mark(n, focus, align, line, variant, prepare) {
     trace.clear();
+    recentAnchor=wheelLock=null;
     clearBridge();
     cancelAnimationFrame(frame);
     clearTimeout(settle);
@@ -257,16 +271,16 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
       front=0;
     }
     selected = aligned(n);
-    if (layers[3]) {
-      const view=layers[3].view;
-      if (line==='first') selected[3]=view.nodes.get('i0');
-      else if (line==='last') selected[3]=view.rows.at(-1).at(-1);
-      else if (view.nodes.has(line)) selected[3]=view.nodes.get(line);
+    if (layers[SOURCE]) {
+      const view=layers[SOURCE].view;
+      if (line==='first') selected[SOURCE]=view.nodes.get('i0');
+      else if (line==='last') selected[SOURCE]=view.rows.at(-1).at(-1);
+      else if (view.nodes.has(line)) selected[SOURCE]=view.nodes.get(line);
     }
     layers.forEach((layer, i) => select(layer, selected[i]));
     lifetime(layers[0],n);
     lifetime(layers[1],n);
-    if (layers[3]) lifetime(layers[3],selected[3]);
+    if (layers[SOURCE]) lifetime(layers[SOURCE],selected[SOURCE]);
     const lock=align?{nodes:selected,dx:0,dy:0,x:extent.width/2,y:extent.height*.45}:null;
     paint(zoom,lock,false,prepare);
     if (focus) active().pressed.focus({ preventScroll: true });
@@ -278,6 +292,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   function resize(saved=captureView()) {
     cancelAnimationFrame(frame);
     clearTimeout(settle);
+    recentAnchor=wheelLock=null;
     extent = measure();
     // A resize may cross the compact layout boundary and replace all SVGs.
     // Rebind by id and preserve the local point, including a long empty rail.
@@ -321,7 +336,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
         if (layer.groups.has(cacheKey(c))) continue;
         const group = document.createElementNS('http://www.w3.org/2000/svg','g');
         group.dataset.region = c.key;
-        group.innerHTML = contourSVG(layer.view, c);
+        group.innerHTML = layer.view.kind==='stack'?stackField(layer.view,c):contourSVG(layer.view, c);
         host.append(group);
         layer.groups.set(cacheKey(c),group);
       }
@@ -362,9 +377,35 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   function setZoom(value, point, animate = true, useSelection = false) {
     cancelAnimationFrame(frame);
     clearTimeout(settle);
-    const next=clamp(value,.36,2);
-    let lock = anchor(point, !useSelection);
-    if (next>1.23 && front!==3) {
+    const next=clamp(value,.20,2);
+    // On a short screen a reader may need to lift and spread their
+    // fingers again. A fit constraint can put a neighbouring node under
+    // that point. Keep the original call if there was no intervening pan.
+    const near=l=>l && Math.hypot(point.x-l.x,point.y-l.y)<10;
+    let lock=point && (pinch?.lock || (near(wheelLock) && wheelLock));
+    const recent=recentAnchor;
+    if (point && !lock && recent && performance.now()-recent.at<750 && near(recent.lock) &&
+        Math.abs(drawing.scrollLeft-recent.left)<1 && Math.abs(drawing.scrollTop-recent.top)<1) {
+      lock={...recent.lock,left:recent.left,top:recent.top};
+    }
+    if (!lock) lock=anchor(point,!useSelection);
+    recentAnchor=wheelLock=null;
+    // The next source site can be prepared after a gesture has settled
+    // at 116–123%. The saved anchor then predates this lazy layer.
+    if (layers[SOURCE] && !lock.nodes[SOURCE]) lock.nodes[SOURCE]=layers[SOURCE].view.locate(lock.nodes[0]);
+    // A wheel gesture aimed at a bookmark may refer to a different call,
+    // including the other noise expert. Resolve its absolute clock position
+    // just once, at the crossover. Zooming back out keeps the current call.
+    if (point && next>zoom && layerWeights(next).level!==levels[front] &&
+        (front===STACK || front===2 || front===1)) {
+      const hit=lock.nodes[front];
+      if (hit!==selected[front] && Math.abs(lock.dx)<=hit.width/2 && Math.abs(lock.dy)<=hit.height/2) {
+        const position=tree.clock.at(hit.index ?? tree.records.get(hit.focus).first);
+        refine(null,position);
+        lock={...lock,nodes:[...selected],left:drawing.scrollLeft,top:drawing.scrollTop};
+      }
+    }
+    if (next>1.23 && front!==SOURCE) {
       // Before the animation, instantiate only the site under the pointer.
       // A folded range must first be resolved to its actual call and layer.
       const candidate=lock.nodes[0];
@@ -375,17 +416,21 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
         if (point&&!fold) lock=anchor(point,true);
       }
       const n=selected[0];
+      const previous=layers[SOURCE];
       if (sourceLayer(n)) {
-        selected[3]=layers[3].view.locate(n);
-        select(layers[3],selected[3]);
-        lifetime(layers[3],selected[3]);
-        lock.nodes[3]=selected[3];
+        if (!selected[SOURCE] || previous!==layers[SOURCE]) selected[SOURCE]=layers[SOURCE].view.locate(n);
+        select(layers[SOURCE],selected[SOURCE]);
+        lifetime(layers[SOURCE],selected[SOURCE]);
+        lock.nodes[SOURCE]=selected[SOURCE];
       }
     }
     target=next;
+    if (point) lock.gesture=true;
+    if (point && pinch) pinch.lock=lock;
     if (point && !animate && !reduced.matches) {
+      if (!pinch) wheelLock=lock;
       paint(target, lock, true);
-      settle = setTimeout(() => paint(target, lock), 95);
+      settle = setTimeout(() => { wheelLock=null; paint(target,lock); }, 95);
       return;
     }
     if (!animate || reduced.matches || target === zoom) {
@@ -405,10 +450,11 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     return { x: x - r.left - drawing.clientLeft, y: y - r.top - drawing.clientTop };
   }
   drawing.addEventListener('wheel', event => {
-    if (!event.ctrlKey && !event.metaKey) return;
+    if (!event.ctrlKey && !event.metaKey && (drawing.dataset.wheelZoom!=='true' || event.shiftKey)) return;
+    if (!event.deltaY) return;
     event.preventDefault();
     const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? extent.height : 1);
-    wheelTarget = clamp((wheelTarget??target) * Math.exp(-dy * .003), .36, 2);
+    wheelTarget = clamp((wheelTarget??target) * Math.exp(-dy * .003), .20, 2);
     wheelPoint = local(event.clientX, event.clientY);
     cancelAnimationFrame(wheelFrame);
     wheelFrame = requestAnimationFrame(() => {
@@ -417,23 +463,64 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
       setZoom(z,wheelPoint,false);
     });
   }, { signal, passive: false });
+  let pan,blockClick=false;
+  drawing.addEventListener('pointerdown',e=>{
+    blockClick=false;
+    if (e.pointerType!=='mouse' || e.button!==0 || e.target===drawing || e.target.closest('[data-stack-depth]')) return;
+    pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:drawing.scrollLeft,top:drawing.scrollTop};
+  },{signal});
+  drawing.addEventListener('pointermove',e=>{
+    if (!pan || e.pointerId!==pan.id) return;
+    if (!(e.buttons&1)) { pan=null; return; }
+    const dx=pan.x-e.clientX,dy=pan.y-e.clientY;
+    if (!blockClick) {
+      if (Math.hypot(dx,dy)<5) return;
+      drawing.setPointerCapture(pan.id);
+      drawing.dataset.panning='';
+      blockClick=true;
+    }
+    drawing.scrollTo(pan.left+dx,pan.top+dy);
+  },{signal});
+  for (const key of ['pointerup','pointercancel','lostpointercapture']) drawing.addEventListener(key,e=>{
+    if (pan?.id===e.pointerId) { pan=null; delete drawing.dataset.panning; }
+  },{signal});
+  drawing.addEventListener('click',e=>{
+    if (blockClick && e.detail) { blockClick=false; e.stopImmediatePropagation(); e.preventDefault(); }
+  },{signal,capture:true});
   const distance = (a, b) => Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
-  drawing.addEventListener('touchstart', event => {
-    if (event.touches.length !== 2) return;
-    const [a, b] = event.touches;
-    pinch = { start: distance(a, b), zoom, centre: local((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) };
-  }, { signal, passive: true });
-  drawing.addEventListener('touchmove', event => {
-    if (!pinch || event.touches.length !== 2) return;
+  function endPinch() {
+    pinch?.events.abort();
+    pinch=null;
+  }
+  function movePinch(event) {
+    if (!pinch || event.target!==event.currentTarget || event.touches.length!==2) return;
     if (event.cancelable) event.preventDefault();
     const [a, b] = event.touches;
-    setZoom(pinch.zoom * distance(a, b) / pinch.start, pinch.centre, false);
-  }, { signal, passive: false });
-  for (const key of ['touchend', 'touchcancel']) drawing.addEventListener(key, () => { pinch = null; }, { signal });
-  signal.addEventListener('abort', () => { cancelAnimationFrame(frame); cancelAnimationFrame(wheelFrame); clearTimeout(settle); });
+    const span=distance(a,b);
+    if (pinch.last===span) return;
+    pinch.last=span;
+    setZoom(pinch.zoom * span / pinch.start, pinch.centre, false);
+  }
+  drawing.addEventListener('touchstart', event => {
+    endPinch();
+    if (event.touches.length !== 2) return;
+    const [a,b]=event.touches;
+    if (!drawing.contains(a.target) || !drawing.contains(b.target)) return;
+    const events=new AbortController();
+    pinch = { events, start:distance(a,b), zoom, centre:local((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2) };
+    // Browsers deliver the entire touch sequence to the original targets.
+    // A bookmark can replace both SVGs mid-pinch. In that case touchmove
+    // and touchend no longer bubble to the drawing or the document.
+    for (const el of new Set([a.target,b.target])) {
+      el.addEventListener('touchmove',movePinch,{signal:events.signal,passive:false});
+      el.addEventListener('touchend',endPinch,{signal:events.signal});
+      el.addEventListener('touchcancel',endPinch,{signal:events.signal});
+    }
+  }, { signal, passive:true });
+  signal.addEventListener('abort', () => { endPinch(); cancelAnimationFrame(frame); cancelAnimationFrame(wheelFrame); clearTimeout(settle); });
   return { mount, mark, resize, captureView, setZoom, fields, previewSource, showTransfer, journey: id => layers[2].view.nodes.get(id),
     annotate:svg=>annotateWire(svg,trace.snapshot()),
-    get source() { return layers[3]?.view; },get instruction() { return selected[3]; },
+    get source() { return layers[SOURCE]?.view; },get instruction() { return selected[SOURCE]; },
     get sheet() {return active().view;},get cursor() {return selected[front];},
-    get abstract() { return front===1 || front===2; }, get level() { return levels[front]; }, get zoom() { return target; } };
+    get abstract() { return front===1 || front===2 || front===STACK; }, get level() { return levels[front]; }, get zoom() { return target; } };
 }

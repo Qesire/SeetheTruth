@@ -1,3 +1,5 @@
+import { moduleAddress } from './atlas-location.js';
+
 const ns = 'http://www.w3.org/2000/svg';
 
 // Coordinates are CSS pixels in the visual viewport. Scrollbar gutters, the
@@ -80,7 +82,7 @@ function place(b,r,w,h,obstacles,point,rail,placed,split) {
     const wrongEdge = (r.top>=b.bottom && y!==y2)||(r.bottom<=b.top && y!==y1) ||
       (r.left>=b.right && x!==x2)||(r.right<=b.left && x!==x1);
     candidates.push({left:x,top:y,right:x+w,bottom:y+h,cost:dist+area*50+(nearPointer?1e6:0)+
-      (overRail?3000:0)+(wrongEdge?1200:0)});
+      (overRail?4e6:0)+(wrongEdge?1200:0)});
   }
   return candidates.sort((a,b)=>a.cost-b.cost)[0];
 }
@@ -113,10 +115,11 @@ export function previews(container,layer,edge,box,point) {
     }
   }
   const small=height<360||width<580;
-  const w=Math.min(small?152:204, Math.floor((width-22)/2)), h=Math.min(small?78:103, Math.floor(height-14));
+  const w=Math.min(small?172:222, Math.floor((width-22)/2)), h=Math.min(small?96:125, Math.floor(height-14));
   // Endpoints on opposite sides of the time window must keep their order.
   const split=height>=2*h+18 && entries.some(e=>e.rect.bottom<=box.top) && entries.some(e=>e.rect.top>=box.bottom);
   for(const {side,id,node,rect,visible} of entries) {
+    const n=layer.view?.nodes.get(id);
     let button=container.querySelector('[data-preview="'+side+'"]');
     if (visible) { button?.remove(); continue; }
     if (!button) {
@@ -126,18 +129,32 @@ export function previews(container,layer,edge,box,point) {
       button.dataset.preview=side;
       button.dataset.endpoint=id;
       const label=node.getAttribute('aria-label') || id;
-      button.title='定位到'+label;
+      const parent=!n && layer.buttons.get(node.dataset.parentId);
+      const location=n ? moduleAddress(layer.tree,layer.view,n) : {
+        area:node.dataset.kind==='shared'?'跨模型共同问题':node.dataset.kind==='model'?'模型入口':
+          (node.dataset.model==='h3'?'H3':'Wan')+' · '+(node.dataset.kind==='topic'?
+            parent?.getAttribute('aria-label')?.split('：').at(-1)||'讲义':'计算阶段'),
+        context:'根图谱',
+      };
+      button.title='定位到'+location.context+' · '+location.area+' · '+label;
       button.setAttribute('aria-label',button.title);
-      button.append(document.createElement('span'),miniNode(layer,id));
+      const head=document.createElement('span'), context=document.createElement('span');
+      const address=document.createElement('span');
+      head.className='af-mini-head';
+      context.textContent=location.context;
+      head.append(document.createElement('span'),context);
+      address.dataset.location='';
+      address.textContent=location.area;
+      button.append(head,address,miniNode(layer,id));
       container.append(button);
     }
     const p=place(box,rect,w,h,obstacles,point,rail,placed,split);
     placed.push(p);
-    const n=layer.view?.nodes.get(id);
     const badge=!n?'定位':n.row?'序号 '+(n.index+1):layer.view.kind==='source'?
       (n.origin?'已备':'#'+n.tick):'τ '+(n.tick+1);
     const caption=directions(rect,box)+'  '+(side==='from'?'起点':'终点')+' · '+badge;
-    if(button.firstChild.textContent!==caption) button.firstChild.textContent=caption;
+    const tag=button.firstChild.firstChild;
+    if(tag.textContent!==caption) tag.textContent=caption;
     Object.assign(button.style,{left:p.left+'px',top:p.top+'px',width:w+'px',height:h+'px'});
   }
 }

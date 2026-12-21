@@ -27,6 +27,29 @@
 .af-paper [data-region][data-emphasis="true"] { opacity: 1; }
 .af-paper [data-band][data-emphasis="true"] { stroke-width: 2.7; stroke-opacity: 1; }
 .af-paper [data-journey] { cursor: pointer; outline: none; }
+.af-paper :is([data-stack-node],[data-stack-depth]) { cursor: pointer; outline: none; }
+.af-paper [data-stack-node][aria-pressed="true"] [data-body] { fill: currentColor; }
+.af-paper [data-stack-node]:is(:hover,:focus-visible) [data-body] { stroke-width: 3; }
+.af-paper [data-stack-depth]:focus-visible rect { stroke: #174f78; stroke-width: 2; }
+.af-paper [data-stack-depth] > * { pointer-events: none; }
+.af-paper [data-live="true"] [data-stack-depth] > rect { pointer-events: all; }
+.af-clock .af-levels {
+  display: flex; flex: none; gap: 1px; background: #e3e6e1; border: 1px solid #c5cec8; border-radius: 9px;
+}
+.rt .af-clock .af-levels button {
+  background: #fffefa; color: #365266; font-weight: 550; min-width: auto; border: 0; border-radius: 0; padding-inline: clamp(6px, .7vw, 11px);
+}
+.rt .af-clock .af-levels button:first-child { border-radius: 8px 0 0 8px; }
+.rt .af-clock .af-levels button:last-child { border-radius: 0 8px 8px 0; }
+.rt .af-clock .af-levels button:hover { background: #e2edf4; color: #173b51; }
+.rt .af-clock .af-levels button[aria-pressed="true"] { background: #234b63; color: #fff; }
+.rt .af-clock .af-levels button:focus-visible { outline-offset: -3px; }
+@container diagram (max-width: 560px) {
+  .rt .af-clock .af-levels button { padding-inline: 4px; }
+}
+@container diagram (max-width: 445px) {
+  .rt .af-clock .af-levels button { padding-inline: 2px; }
+}
 .af-paper [data-journey][aria-pressed="true"] rect { fill: currentColor; }
 .af-paper [data-journey]:is(:hover,:focus-visible) rect { stroke-width: 3; }
 .af-paper [data-figure="continuity"][data-live="false"] :is(path, circle, [data-band]) { visibility: hidden; }

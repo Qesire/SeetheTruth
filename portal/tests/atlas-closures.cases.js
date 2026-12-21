@@ -119,24 +119,26 @@ test('vertical distance encodes logical time, including parallel branches, unfol
     const tree=executionTree(model,k,l), {clock}=tree;
     for (const small of [true,false]) {
       const raw=projectExecution(tree,new Set(tree.records.keys()));
-      for (const view of [raw,projectExecution(tree),projectMathematics(tree)]) {
+      for (const view of [raw,projectExecution(tree),projectExecution(tree,new Set(tree.records.keys()),'q'),projectMathematics(tree)]) {
         const svg=drawFigure(tree,view,{small});
         const {unit,breaks}=view.scale;
-        let last;
+        let last,bottom;
         for (const row of view.rows) {
           const n=row[0];
           const baseline=o=>centre(o)-unit*o.offset;
           assert.ok(row.every(o=>o.tick===n.tick && baseline(o)===baseline(n) && o.tick===clock.tickAt(o.last)));
+          assert.equal(unit,n.height+24);
           if (last) {
             const dt=n.tick-last.tick;
-            const d=baseline(n)-baseline(last);
-            assert.ok(d>=unit);
-            if (dt<=2) assert.equal(d,dt*unit);
-            else {
-              assert.ok(d>2*unit && d<dt*unit);
-              assert.ok(breaks.some(g=>g.from===last.tick && g.to===n.tick));
-            }
+            assert.ok(dt>=1);
+            // The last sibling and first successor bound a single clear
+            // channel. A hidden interval must have an explicit scale break.
+            assert.equal(Math.min(...row.map(o=>o.y))-bottom,24);
+            const cut=breaks.find(g=>g.from===last.tick && g.to===n.tick);
+            assert.equal(!!cut,dt>1);
+            if (cut) assert.equal(cut.y,bottom+12);
           }
+          bottom=Math.max(...row.map(o=>o.y+o.height));
           last=n;
         }
         assert.equal((svg.match(/data-time-break=/g)||[]).length,breaks.length);
@@ -152,7 +154,13 @@ test('vertical distance encodes logical time, including parallel branches, unfol
         assert.equal(delta('up','glu'),0);
         assert.ok(delta('unpack','mono')>0 && delta('mono','videoIn')>0 && delta('rgb','audioIn')>0);
       }
-      const dy=(a,b)=>(clock.tickOf(b)-clock.tickOf(a)+tree.records.get(b).offset-tree.records.get(a).offset)*raw.scale.unit;
+      const dy=(a,b)=>{
+        const rows=raw.rows.slice(raw.nodes.get(a).rank,raw.nodes.get(b).rank+1);
+        let steps=0;
+        for(let i=1;i<rows.length;i++)
+          steps+=1+Math.max(...rows[i-1].map(n=>n.offset))-Math.min(...rows[i].map(n=>n.offset));
+        return (steps+tree.records.get(b).offset-tree.records.get(a).offset)*raw.scale.unit;
+      };
       assert.equal(delta('vheads','context'),dy('vheads','context'));
       assert.equal(delta('residual','afterFFN'),dy('residual','afterFFN'));
     }

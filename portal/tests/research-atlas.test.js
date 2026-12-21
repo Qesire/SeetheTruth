@@ -1,5 +1,6 @@
 import test from 'node:test';
 import './atlas-closures.cases.js';
+import './atlas-stack-map.cases.js';
 import './atlas-source.cases.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

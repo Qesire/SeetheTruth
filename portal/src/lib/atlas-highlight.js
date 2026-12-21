@@ -1,8 +1,8 @@
 import { clipBox, bodyOf, previews } from './atlas-thumbnails.js';
 import { spineMarks } from './atlas-wires.js';
 
-const nodeSelector='[data-op],[data-math-node],[data-instruction],[data-journey],[data-node-id]';
-const nodeId=el=>el?.dataset.op||el?.dataset.mathNode||el?.dataset.journey||el?.dataset.instruction||el?.dataset.nodeId;
+const nodeSelector='[data-op],[data-math-node],[data-instruction],[data-journey],[data-stack-node],[data-node-id]';
+const nodeId=el=>el?.dataset.op||el?.dataset.mathNode||el?.dataset.journey||el?.dataset.stackNode||el?.dataset.instruction||el?.dataset.nodeId;
 const edgeSelector='[data-wire],[data-edge-id],[data-ribbon-wire]';
 const keyOf=el=>el?.dataset.wire||el?.dataset.edgeId||el?.dataset.ribbonWire||el?.dataset.via;
 const ns='http://www.w3.org/2000/svg';
@@ -192,6 +192,7 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
   }
   function describe(layer,id) {
     const n=layer.view.nodes.get(id);
+    if(n.row==='stack') return n.label;
     if(n.row) return layer.buttons.get(id).getAttribute('aria-label').split(' · ').slice(0,-2).join(' · ');
     return (n.ref?'#'+n.tick+' ':'')+(n.label || id);
   }
@@ -236,7 +237,8 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
       const parent=edge.g.parentNode;
       const first=layer.buttons.values().next().value;
       parent.insertBefore(current.ink,first);
-      caption.textContent=describe(layer,edge.from)+'  →  '+describe(layer,edge.to);
+      const join=edge.shaft.hasAttribute('data-leader')?' · 书签 · ':'  →  ';
+      caption.textContent=describe(layer,edge.from)+join+describe(layer,edge.to);
       caption.title=caption.textContent;
       updateTray();
     }
@@ -315,7 +317,7 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
   let touch,consumed=false;
   listen(viewport,'pointerdown',e=>{
     if(!overview && e.pointerType==='touch') return;
-    if(overview || !e.target.closest('[data-wire]')) clear();
+    if(overview || (!current?.pinned && !e.target.closest('[data-wire]'))) clear();
   });
   if(!overview) {
     listen(document,'pointerdown',e=>{

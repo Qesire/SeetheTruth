@@ -38,27 +38,27 @@ export function drawMicro(tree,view,{uid='micro',interactive=true,selected,closu
   const measured=clock.size>0, inset=!interactive&&measured?144:0;
   // Leave room for both the clock and all three branches on a short
   // landscape screen. Keep the same type and the same vertical tick pitch.
-  const gutter=small?84:92, width=small?760:896, mid=(gutter+width)/2, unit=measured?111:124, h=measured?74:80, entryH=66;
+  const gutter=small?84:92, width=small?780:896, mid=(gutter+width)/2, h=measured?74:80, entryH=66, unit=h+24;
   let y=102, timeY=0;
   const text=(x,y,t,size,ink,bold,anchor='middle')=>
     `<text x="${x}" y="${y}" fill="${ink}" text-anchor="${anchor}" font-size="${size}" font-weight="${bold?650:400}">${escape(t)}</text>`;
   for (const row of rows) {
     const input=!!row[0].origin;
     // Leave a legible footprint for each source expression. The whole
-    // measured interval adds at most 68 units, even after a long pause.
+    // measured interval adds at most one extra gap, even after a long pause.
     // Concurrent work can finish out of order. Preserve source order and
     // carry the exact (possibly overlapping) intervals on the linear strip.
-    if (measured && !input) timeY=Math.max(timeY,68*clock.get(row[0].id).end/timing.total);
+    if (measured && !input) timeY=Math.max(timeY,24*clock.get(row[0].id).end/timing.total);
     row.forEach((n,i)=>{
       const lane=input?i-(row.length-1)/2:n.lane;
       const tight=small && !(input && row.length===2);
       const side=row.length>1 || lane!==0 || (!input && (site.key==='qkv'||site.key==='crossQkv') && !n.label.includes('联合'));
       n.x=mid+lane*(tight?202:238);
-      n.width=side ? (tight?188:224) : 302;
+      n.width=side ? (tight?182:214) : 302;
       n.height=input?entryH:h;
       n.y=y+timeY;
     });
-    y+=input?entryH+48:unit;
+    y+=input?entryH+24:unit;
   }
   y+=timeY;
   const height=Math.max(y+4,inset?454:0), cursor=selected&&nodes.get(selected);

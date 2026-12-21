@@ -11,6 +11,7 @@ import { renderStructure, createReader } from './atlas-reader.js';
 import { trailFor } from './atlas-trails.js';
 import { createClosureView } from './atlas-closure-view.js';
 import { continuityWindow } from './atlas-continuity.js';
+import { bindDepth, stackMap } from './atlas-stack-map.js';
 import { valueLife } from './atlas-values.js';
 import { drawObservation } from './atlas-observation.js';
 import { renderDock } from './atlas-dock.js';
@@ -113,6 +114,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       <select data-math-index aria-label="定位数学结构"><option value="">数学结构</option>${structures.map(n => `<option value="${n.id}">${n.name}</option>`).join('')}</select>
       <button type="button" data-collapse>收拢</button>
       <button type="button" data-lab>实验</button>
+      <button type="button" data-wheel-mode aria-pressed="true" title="滚轮缩放，拖动平移。点此切到滚动浏览">滚轮缩放</button>
       <div class="af-zoom"><button type="button" data-less aria-label="缩小计算图">−</button><button type="button" data-fit aria-label="图宽适配">100%</button><button type="button" data-more aria-label="放大计算图">+</button></div>
       <button type="button" data-svg>导出 SVG</button>
     </div>
@@ -128,15 +130,28 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
           <button type="button" data-next-op aria-label="下一个操作">→</button>
           <button type="button" data-play-source hidden>▶ 本段</button>
           <button type="button" data-timing aria-pressed="false" aria-expanded="false" title="打开实测缩微标尺">时标</button>
-          <button type="button" data-continuity title="缩到三层，追踪每种模态的延续">跨层</button>
-          <button type="button" data-semantic title="缩小显示数学结构，放大还原操作">数学层</button>
-          <button type="button" data-inside title="展开此处实际求值、视图、搬运与读写">源码层</button>
+          <div class="af-levels" role="group" aria-label="缩放层级">
+            <button type="button" data-overview title="查看共享主干和层间差异书签">总览</button>
+            <button type="button" data-continuity title="相邻三层中各模态的延续">跨层</button>
+            <button type="button" data-semantic title="查看数学结构，再点返回操作">数学</button>
+            <button type="button" data-op-level title="放到当前操作">操作</button>
+            <button type="button" data-inside title="展开源码求值、搬运与读写，再点返回操作">源码</button>
+          </div>
         </div>
         <div class="af-fields" data-outlines aria-label="闭包图层"></div>
         <div class="af-diagram">${timingStrip}
-          <div class="af-canvas" data-drawing tabindex="0" aria-label="计算图。滚动浏览，按住 Ctrl 加滚轮或双指缩放，左右方向键逐项移动。点线锁定，左右方括号切换连线，Home 到起点，End 到终点，Esc 取消。"></div>
+          <div class="af-canvas" data-drawing data-wheel-zoom="true" tabindex="0" aria-label="计算图。滚轮或双指缩放，拖动平移。按住 Ctrl 加滚轮始终可缩放，左右方向键逐项移动。点线锁定，左右方括号切换连线，Home 到起点，End 到终点，Esc 取消。"></div>
         </div>
         ${timingMenu}
+        <dialog class="af-repeat" data-repeat-dialog aria-label="选择归并区间中的执行位置">
+          <form method="dialog">
+            <strong data-repeat-title></strong>
+            <p data-repeat-caption></p>
+            <label>定位到<select data-repeat-choice></select></label>
+            <button type="submit" value="open">查看</button>
+            <button type="submit" value="cancel">取消</button>
+          </form>
+        </dialog>
       </div>
       <aside class="af-panel" data-panel aria-label="当前操作和干预">
         <details class="af-interval" data-interval hidden>
@@ -183,27 +198,31 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   const structure = get('structure');
   const readEssay = createReader(base, abort.signal);
   const surface = createSurface(drawing, {
-    uid, signal: abort.signal, start: context?.level==='source'?1.54:context?.level === 'continuity' ? .38 : opening && context?.level !== 'ops' ? .62 : 1,
-    refine(n) {
-      if (n.jump || n.group) jumpTo(tree.clock.at(n.first));
+    uid, signal: abort.signal,
+    start: context?.level==='stack' ? .2 : context?.level==='source' ? 1.54 :
+      context?.level==='continuity' ? .38 : opening && context?.level!=='ops' ? .62 : 1,
+    refine(n,position) {
+      if (position) jumpTo(position);
+      else if (n.jump || n.group) jumpTo(tree.clock.at(n.first));
       else { selected=n.id; highlight(false,false); }
     },
     change(z, level) {
       const percent = Math.round(z * 100) + '%';
       if (get('fit').textContent !== percent) get('fit').textContent = percent;
-      get('less').disabled = z <= .36;
+      get('less').disabled = z <= .2;
       get('more').disabled = z >= 2;
       if (drawing.dataset.level !== level) {
         const previous = drawing.dataset.level;
         drawing.dataset.level = level;
-        get('semantic').textContent = level === 'math' ? '看操作' : '数学层';
+        get('overview').setAttribute('aria-pressed', String(level === 'stack'));
+        get('op-level').setAttribute('aria-pressed', String(level === 'ops'));
         get('semantic').setAttribute('aria-pressed', String(level === 'math'));
         get('continuity').setAttribute('aria-pressed', String(level === 'continuity'));
         const inside=level==='source';
         get('play-source').hidden=!inside;
         get('inside').setAttribute('aria-pressed',String(inside));
-        get('inside').textContent=inside?'回操作':'源码层';
         get('axis-caption').textContent=inside?'↓ 源码求值次序 · 同高来自一次拆分 · 虚线按需执行':
+          level==='stack'?'↓ 主路径 · 虚线引出位置书签':
           level==='continuity'?'↓ 跨层延续 · // 折叠':'↓ 逻辑次序 τ · 组内按求值先后错开 · // 折叠';
         if (previous) {
           const n=view.nodes.get(selected);
@@ -226,7 +245,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     surface,signal:abort.signal,state:()=>({tree,timing}),
     apply(record) {
       const local=surface.level==='source';
-      const jump=record?.example && (!record.byOp.has(selected) || surface.level==='continuity');
+      const jump=record?.example && (!record.byOp.has(selected) || ['continuity','stack'].includes(surface.level));
       // A sparse import may only cover a leaf hidden in a folded module.
       // Open that leaf instead of attributing its time to the entire group.
       const folded=record?.site==='ops' && !projectTiming(record,surface.sheet).size;
@@ -258,6 +277,11 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     const n = tree.records.get(id);
     if (!n) return;
     n.parents.forEach(p => expanded.add(p));
+    // A DeepStack bookmark should land on the actual tapped result, not
+    // a wire which appears to have come from the final visual layer.
+    if (n.reads?.some(r=>tree.records.get(r).unit?.stack==='vision') && n.parents.includes('language')) {
+      expanded.add('vision');
+    }
     if (n.group && expanded.has(id)) {
       locate(n.children[0]);
       return;
@@ -515,7 +539,10 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     return true;
   }
   function highlight(focus, align) {
-    if (atBoundary()) return render({focus,align:true});
+    if (atBoundary() || view.nodes.get(selected)?.run || (view.pivot && view.pivot!==selected) ||
+        [...expanded].some(id=>view.nodes.has(id))) {
+      return render({focus,align:true});
+    }
     const point = view.nodes.get(selected);
     // Both columns are ready before either one commits scroll or focus.
     surface.mark(point,focus,align,nextLine,nextVariant,()=>{
@@ -528,10 +555,10 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     });
     panel.scrollTop=0;
   }
-  function render({ focus = false, align = true } = {}) {
+  function render({ focus = false, align = true, peer } = {}) {
     playback.stop();
     atBoundary();
-    view = projectExecution(tree, expanded);
+    view = projectExecution(tree, expanded, selected, peer);
     math = projectMathematics(tree);
     selected = view.owner.get(selected) || selected;
     compact = drawing.clientWidth < 620;
@@ -553,7 +580,26 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     if (!op || op.jump || op.zone==='request' || op.zone==='decode') locate(unit === 'step' ? 'clock' : 'residual');
     render();
   }
+  const repeatDialog=get('repeat-dialog');
+  on(repeatDialog,'close',()=>{
+    if (repeatDialog.returnValue!=='open') return;
+    const target=tree.records.get(get('repeat-choice').value);
+    if (!target) return;
+    if (target.jump) { selected=target.id; move(target.jump.unit,target.jump.index); }
+    else showOperation(target.id,true);
+    drawing.querySelector('[data-live=true] [aria-pressed=true]')?.focus({preventScroll:true});
+  });
   function activate(id) {
+    const run=view.nodes.get(id);
+    if (run?.run) {
+      get('repeat-title').textContent=run.label;
+      get('repeat-caption').textContent=run.run.stack==='step' ?
+        '每次预测重新装配输入，读入上一步更新的潜变量。' : '结构相同的相邻层共用一个图形。每层保留自己的参数和读写位置。';
+      get('repeat-choice').replaceChildren(...run.members.map(key=>new Option(tree.records.get(key).label,key)));
+      repeatDialog.returnValue='';
+      repeatDialog.showModal();
+      return;
+    }
     const n = tree.records.get(id);
     if (n.jump) {
       selected = n.id;
@@ -562,7 +608,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       return;
     }
     if (n.group) { expand(id); render({ focus: true }); }
-    else { selected = id; highlight(true, false); }
+    else { locate(id); highlight(true, false); }
   }
   function activateMath(id) {
     const node = math.nodes.get(id);
@@ -576,6 +622,15 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     if (!target) return;
     fields.select(target.field);
     jumpTo({ ...target, id: target.op });
+  }
+  bindDepth(drawing,abort.signal,index=>move('layer',index));
+  function activateStack(id) {
+    const target=surface.sheet.nodes.get(id);
+    if (!target) return;
+    if (!target.members?.includes(selected)) jumpTo(tree.clock.at(target.index));
+    else if (tree.records.get(selected)?.jump) jumpTo(tree.clock.at(tree.records.get(selected).first));
+    drawing.focus({preventScroll:true});
+    surface.setZoom(1,null,true,true);
   }
   async function experiment() {
     const ticket = ++generation;
@@ -611,10 +666,11 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     el.querySelectorAll('[id]').forEach(item => { item.id = uid + '-' + item.id; });
   });
   function download() {
-    const projection = surface.abstract ? projectMathematics(tree) : projectExecution(tree, expanded);
+    const projection = surface.abstract ? projectMathematics(tree) : projectExecution(tree, expanded, selected,view.peer);
     const options = { experiment: result, uid, interactive: false, closures: fields.enabled, selected, timing };
     const micro=surface.level==='source';
-    const svg = micro ? drawMicro(tree,surface.source,{...options,small:compact,selected:surface.instruction.id}):
+    const svg = surface.level==='stack' ? stackMap(tree,options).svg :
+      micro ? drawMicro(tree,surface.source,{...options,small:compact,selected:surface.instruction.id}):
       surface.level === 'continuity' ? continuityWindow(tree,options).svg : drawFigure(tree, projection, options);
     const url = URL.createObjectURL(new Blob([surface.annotate(svg)], { type: 'image/svg+xml;charset=utf-8' }));
     const a = document.createElement('a');
@@ -661,11 +717,12 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     return point && {point,label:tree.records.get(point.id).label};
   }
   function tracePair([a,b],sender=false) {
-    if (!view.nodes.has(a) || !view.nodes.has(b) || selected!==b) {
+    const visible=id=>view.nodes.has(id) && !view.nodes.get(id).run;
+    if (!visible(a) || !visible(b) || selected!==b) {
       locate(a);
       locate(b);
-      if (view.nodes.has(a) && view.nodes.has(b)) highlight(false,true);
-      else render();
+      if (visible(a) && visible(b) && !view.pivot) highlight(false,true);
+      else render({peer:a});
     }
     const fits=surface.showTransfer(a,b,sender);
     updateDock([a,b]);
@@ -703,6 +760,8 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     if (mathElement) { activateMath(mathElement.dataset.mathNode); return; }
     const journey = e.target.closest('[data-journey]');
     if (journey) { activateJourney(journey.dataset.journey); return; }
+    const bookmark = e.target.closest('[data-stack-node]');
+    if (bookmark) { activateStack(bookmark.dataset.stackNode); return; }
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
@@ -755,7 +814,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       if (!remote) {
         locate(d.fromOp);
         locate(d.toOp);
-        render();
+        render({peer:d.fromOp});
       }
       const fits = surface.showTransfer(d.fromOp,d.toOp,d.sender==='true');
       updateDock([d.fromOp,d.toOp]);
@@ -790,8 +849,17 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     if (d.counterpart) switchModel({ model: wan ? 'h3' : 'wan', math: d.counterpart },
       { model, step: tree.step, layer: tree.layer, math: d.counterpart, op: selected });
     if ('drill' in d) { showOperation(get('member').value, true); surface.setZoom(1); }
-    if ('semantic' in d) surface.setZoom(surface.level === 'math' ? 1 : .62);
-    if ('continuity' in d) surface.setZoom(surface.level === 'continuity' ? .62 : .38);
+    if ('wheelMode' in d) {
+      const zoom=drawing.dataset.wheelZoom!=='true';
+      drawing.dataset.wheelZoom=String(zoom);
+      b.setAttribute('aria-pressed',String(zoom));
+      b.textContent=zoom?'滚轮缩放':'滚轮滚动';
+      b.title=zoom?'滚轮缩放，拖动平移。点此切到滚动浏览':'滚轮浏览，Ctrl + 滚轮缩放。点此切到滚轮缩放';
+    }
+    if ('semantic' in d) surface.setZoom(surface.level === 'math' ? 1 : .62,null,true,true);
+    if ('overview' in d) surface.setZoom(.2,null,true,true);
+    if ('opLevel' in d) surface.setZoom(1,null,true,true);
+    if ('continuity' in d) surface.setZoom(.38,null,true,true);
     if (d.expand) activate(d.expand);
     if (d.fold) { expanded.delete(d.fold); selected = d.fold; render({ focus: true }); }
     if ('collapse' in d) { expanded.clear(); selected = 'encode'; render(); surface.setZoom(1, null, false); drawing.scrollTop = 0; }
@@ -852,7 +920,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     }
   });
   on(drawing, 'keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       walk(e.key === 'ArrowRight');
@@ -862,11 +930,12 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       e.preventDefault();
       surface.setZoom(e.key === '0' ? 1 : surface.zoom + (e.key === '-' ? -.2 : .2));
     }
-    if ((e.target.dataset.op || e.target.dataset.mathNode || e.target.dataset.journey || e.target.dataset.instruction) && (e.key === 'Enter' || e.key === ' ')) {
+    if ((e.target.dataset.op || e.target.dataset.mathNode || e.target.dataset.journey || e.target.dataset.stackNode || e.target.dataset.instruction) && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       if (e.target.dataset.op) activate(e.target.dataset.op);
       else if (e.target.dataset.instruction) chooseLine(e.target.dataset.instruction,true,false);
       else if (e.target.dataset.journey) activateJourney(e.target.dataset.journey);
+      else if (e.target.dataset.stackNode) activateStack(e.target.dataset.stackNode);
       else activateMath(e.target.dataset.mathNode);
     }
   });

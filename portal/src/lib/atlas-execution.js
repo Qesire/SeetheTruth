@@ -8,6 +8,7 @@ import * as ledger from './model-side-floors.js';
 import { passage } from './atlas-lectures.js';
 import { executionClock } from './atlas-time.js';
 import { programRows } from './atlas-program.js';
+import { repeatedRuns } from './atlas-repeats.js';
 
 export const paths = {
   wan: { ...MODELS.wan, calls: steps.length, schedule: 'D4 · 无 CFG' },
@@ -103,7 +104,11 @@ export function executionTree(model, step = 0, layer = 0, {fused=false}={}) {
         ledger.languageFloors.forEach((row, i) => {
           prev = op('lang' + i, '图文层 ' + (i+1), '宽 5120', [prev,'languageMap'], [row.operation, row.output, row.note].join(' '),
             { source: row.source, path: row.path, unit: { stack:'language', index:i, row } });
-          if (i < 3) prev = op('tap' + i, '加视觉特征', 'DeepStack ' + i, [prev, 'vision' + [8, 16, 24][i],'tokens'], row.note);
+          if (Number.isInteger(row.deepstackInjection)) {
+            const from=row.deepstackInjection;
+            prev=op('tap'+i,'加视觉特征','视觉 '+(from+1)+' → 图文 '+(i+1),
+              [prev,'vision'+from,'tokens'],row.note,{source:ledger.hs.qwenModel+'#L855-L882'});
+          }
         });
         op('finalText', '末端归一化', '未作条件', [prev], '完整图文模型执行末端归一化。H3 读取此前保存的中间层。');
       });
@@ -308,8 +313,14 @@ export function executionTree(model, step = 0, layer = 0, {fused=false}={}) {
 
 // Project every read through the nearest visible ancestor. Retain the leaf
 // pairs so a folded edge always has concrete producers and consumers.
-export function projectExecution(tree, expanded = new Set()) {
-  return projectReadings(tree, leaf => tree.records.get(leaf.parents.find(parent => !expanded.has(parent)) || leaf.id));
+export function projectExecution(tree, expanded = new Set(), selected, peer) {
+  // The focused view contracts repeated code. The uncontracted projection
+  // remains available to source checks and to callers inspecting every read.
+  const folded = selected ? repeatedRuns(tree,expanded,selected,peer) : null;
+  const view = projectReadings(tree, leaf => folded?.runs.get(leaf.id) ||
+    tree.records.get(leaf.parents.find(parent => !expanded.has(parent)) || leaf.id));
+  if (folded?.pivot) Object.assign(view,{pivot:folded.pivot,peer});
+  return view;
 }
 
 export function projectReadings(tree, representative) {

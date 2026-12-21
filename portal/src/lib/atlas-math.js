@@ -96,9 +96,10 @@ export function layerWeights(z) {
   // Fade silhouettes continuously but never superimpose the two text sets.
   const abstract = z < .79;
   const continuity = 1 - smooth(.40, .60, z);
+  const stack = 1 - smooth(.22,.36,z);
   return {
-    math: math - continuity, continuity, ops: 1 - math - source, source,
-    level: z < .5 ? 'continuity' : abstract ? 'math' : z>=1.36 ? 'source' : 'ops',
+    math: math - continuity, continuity: continuity - stack, stack, ops: 1 - math - source, source,
+    level: z < .29 ? 'stack' : z < .5 ? 'continuity' : abstract ? 'math' : z>=1.36 ? 'source' : 'ops',
     figures: abstract && z >= .5 ? 1 : 0,
     labels: abstract || z>=1.36 ? 0 : 1,
     contours: 1 - smooth(.89, 1.13, z),

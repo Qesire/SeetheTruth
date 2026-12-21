@@ -54,8 +54,80 @@ function place(n, ports, output) {
   }
 }
 
+// Allocate a trunk only over the lifetime of one physical output. A lane
+// between branches is usable iff it clears every intervening silhouette.
+// Start with the most constrained spans, so a short hop never displaces
+// a request-wide condition to the rim of the page.
+function occupy(trunks,rows,width,gutter) {
+  const mid=(width+gutter)/2;
+  const used=[];
+  const inset=20;
+  for (const t of trunks) {
+    const blocks=rows.slice(t.first+1,t.last).flat()
+      .map(n=>[n.x-n.width/2,n.x+n.width/2]).sort((a,b)=>a[0]-b[0]);
+    const merged=[];
+    for (const [a,b] of blocks) {
+      const p=merged.at(-1);
+      if (p && a<=p[1]) p[1]=Math.max(b,p[1]);
+      else merged.push([a,b]);
+    }
+    t.blocks=merged;
+    t.cover=merged.reduce((s,[a,b])=>s+b-a,0);
+  }
+  // Among equally constrained spans, route the off-centre sources first.
+  // Keeping the left and right inputs on their own sides avoids a crossing
+  // at both ends of the body.
+  trunks.sort((a,b)=>b.cover-a.cover || Math.abs(b.node.x-mid)-Math.abs(a.node.x-mid) ||
+    (b.last-b.first)-(a.last-a.first) || a.first-b.first);
+  function tryLayout(clear,pitch) {
+    used.length=0;
+    for(const t of trunks) {
+      const live=used.filter(r=>r.first<t.last && t.first<r.last);
+      const xs=live.map(r=>r.port.bus.rail);
+      const target=t.targets.reduce((s,n)=>s+n.x,0)/t.targets.length;
+      const ideal=t.node.x*.55+target*.45;
+      const side=ideal===mid ? Number(xs.filter(x=>x<mid).length>xs.length/2) : Number(ideal>mid);
+      const forbidden=t.blocks.map(([a,b])=>[a-clear,b+clear]);
+      for(const x of xs) forbidden.push([x-pitch,x+pitch]);
+      forbidden.sort((a,b)=>a[0]-b[0]);
+      let left=gutter+inset, right=width-inset, best=Infinity, rail;
+      const consider=limit=>{
+        if (limit<left) return;
+        const room=limit-left;
+        // Occupying the middle of a two-track gap would waste both slots.
+        const x=room>=pitch && room<2*pitch ?
+          (ideal<(left+limit)/2?left:limit) : Math.max(left,Math.min(limit,ideal));
+        const rim=Math.min(x-gutter,width-x);
+        const cost=Math.abs(x-ideal)+Math.max(0,46-rim)*1.7+
+          (Number(x>mid)!==side?6:0);
+        if(cost<best) { rail=x; best=cost; }
+      };
+      for(const [a,b] of forbidden) {
+        if (a>right) break;
+        consider(a);
+        left=Math.max(left,b);
+      }
+      consider(right);
+      if (rail==null) return false;
+      const occupied=new Set(live.map(r=>r.port.bus.lane));
+      let lane=0;
+      while(occupied.has(lane)) lane++;
+      t.port.bus={side:Number(rail>mid),lane,rail};
+      used.push(t);
+    }
+    return true;
+  }
+  // Repack the whole set rather than squeezing a late arrival between two
+  // established rails. The central channels can hold two trunks at 12 / 8
+  // units of pitch. Leave at least eight units around every silhouette.
+  for(const [clear,pitch] of [[12,14],[10,12],[10,10],[9,9],[8,8],[8,7],[8,6],[8,5]]) {
+    if(tryLayout(clear,pitch)) return;
+  }
+  throw Error('没有可用的走线空隙 '+trunks[used.length].node.id);
+}
+
 export function route(tree,view,width,gutter,resolve=wirePort) {
-  const rails=[[],[]], mid=(width+gutter)/2;
+  const trunks=[], mid=(width+gutter)/2;
   const ports=new Map([...view.nodes.keys()].map(id=>[id,{inputs:[],outputs:new Map()}]));
   const wires=view.links.map(link=>{
     const {id,spec}=resolve(tree,link);
@@ -72,10 +144,10 @@ export function route(tree,view,width,gutter,resolve=wirePort) {
   });
 
   for (const row of view.rows) for (const n of row) {
-    // A collapsed entry can export many independent states. Reserve its
-    // actual contact span before generating contours and paths. Keep the
-    // shared pitch and the centre of the time band unchanged.
-    if (n.group && row.length===1 && n.x===mid) {
+    // A collapsed entry may export several independent states. A join
+    // such as SwiGLU also needs room for both wide inputs. Reserve the
+    // contact span before routing, without changing the tensor pitch.
+    if (row.length===1 && n.x===mid) {
       const {inputs,outputs}=ports.get(n.id);
       const needed=list=>list.reduce((w,p)=>w+p.size.width+gap,42-gap);
       const minimum=Math.ceil(Math.max(needed(inputs),needed([...outputs.values()])));
@@ -85,22 +157,17 @@ export function route(tree,view,width,gutter,resolve=wirePort) {
       const targets=p.links.map(link=>view.nodes.get(link.to));
       const distant=targets.filter(t=>t.rank>n.rank+1);
       if (distant.length) {
-        // Endpoints in the same row can reuse the lane in the next gap.
-        const free=rails.map(set=>{
-          const slot=set.findIndex(end=>end<=n.rank);
-          return slot<0 ? set.length : slot;
-        });
-        const side=n.x===mid || Math.abs(free[0]-free[1])>=2 ? Number(free[1]<free[0]) : Number(n.x>mid);
-        const lane=free[side];
-        rails[side][lane]=Math.max(...distant.map(t=>t.rank));
-        p.tail=distant.find(t=>t.rank===rails[side][lane]).id;
-        const pitch=width-gutter<700 ? (view.kind==='math'?4:4.5) : view.kind==='source'?7:9;
-        const offset=7+lane*pitch;
-        p.bus={side,lane,rail:side?width-offset:gutter+offset};
+        const last=Math.max(...distant.map(t=>t.rank));
+        p.tail=distant.find(t=>t.rank===last).id;
+        trunks.push({node:n,first:n.rank,last,port:p,targets:distant});
       }
       const direct=targets.filter(t=>t.rank===n.rank+1);
-      p.sort=direct.length ? direct.reduce((s,t)=>s+t.x,0)/direct.length : p.bus.rail;
+      if(direct.length) p.sort=direct.reduce((s,t)=>s+t.x,0)/direct.length;
     }
+  }
+  occupy(trunks,view.rows,width,gutter);
+  for (const n of view.nodes.values()) {
+    for(const p of ports.get(n.id).outputs.values()) p.sort??=p.bus.rail;
     place(n,ports.get(n.id).outputs.values(),true);
   }
   for (const wire of wires) wire.receive.sort=wire.direct?wire.send.x:wire.send.bus.rail;
@@ -121,12 +188,20 @@ export function route(tree,view,width,gutter,resolve=wirePort) {
       const centre=leave+(arrive-leave)*.52;
       wire.path=`M${x} ${y}V${leave}C${x} ${centre} ${u} ${centre} ${u} ${arrive}V${v}`;
     } else {
-      const {side,rail,lane}=send.bus;
-      const top=leave+5+Math.min(lane*2.3,Math.max(0,bands[r+1].top-leave-14));
-      const bottom=arrive-8-Math.min(lane*2.3,Math.max(0,arrive-bands[s0-1].bottom-14));
-      const s=side ? 1 : -1;
-      wire.spine={x:rail,start:top+4,end:bottom-4};
-      wire.path=`M${x} ${y}V${top-4}q0 4 ${4*s} 4H${rail-4*s}q${4*s} 0 ${4*s} 4V${bottom-4}q0 4 ${-4*s} 4H${u+4*s}q${-4*s} 0 ${-4*s} 4V${v}`;
+      const {rail,lane}=send.bus;
+      const turn=(a,b,lo,hi,outgoing)=>{
+        const room=hi-lo;
+        const y=lo+room*(.25+(lane%3)*.14+(outgoing?0:.12));
+        // An interior trunk can enter and leave on opposite sides. Limit
+        // the radius at a near-aligned pin instead of drawing a backwards U.
+        const r=Math.min(4,Math.abs(b-a)/2,y-lo,hi-y);
+        const dx=Math.sign(b-a)*r;
+        return {start:y-r,end:y+r,d:`V${y-r}q0 ${r} ${dx} ${r}H${b-dx}q${dx} 0 ${dx} ${r}`};
+      };
+      const out=turn(x,rail,leave,bands[r+1].top,true);
+      const into=turn(rail,u,bands[s0-1].bottom,arrive,false);
+      wire.spine={x:rail,start:out.end,end:into.start};
+      wire.path=`M${x} ${y}${out.d}${into.d}V${v}`;
     }
   }
   const contacts=[...ports.values()].flatMap(p=>[...p.inputs,...p.outputs.values()]);
