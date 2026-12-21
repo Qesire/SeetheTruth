@@ -1068,6 +1068,226 @@ class ResearchAtlas(unittest.TestCase):
         expect(sheet).to_have_attribute('data-level','ops')
         self.assertFalse(self.errors)
 
+    def bloom_sheet(self, level):
+        page = self.page()
+        page.emulate_media(reduced_motion="no-preference")
+        root, _ = self.open_atlas(page, ATLAS_PATH + f"?model=h3&math=projection&op=q&level={level}&step=3&layer=21")
+        sheet = root.locator("[data-drawing]")
+        expect(sheet).to_have_attribute("data-level", level)
+        sheet.evaluate("d=>d.scrollIntoView({block:'center'})")
+        page.clock.install(time=1710601000)
+        page.clock.pause_at(1710601005)
+        sheet.evaluate(Path(__file__).with_name("atlas-bloom-probe.js").read_text(encoding="utf-8"))
+        return page, sheet
+
+    def bloom_frames(self, page, pin, dy, limit=80):
+        page.evaluate("([p,dy])=>bloomProbe.wheel(p,dy)", [pin,dy])
+        frames=[]
+        for _ in range(limit):
+            page.clock.run_for(16)
+            frames.append(page.evaluate("p=>bloomProbe.frame(p)",pin))
+            if len(frames)>=3 and not frames[-1]['moving']:
+                break
+        self.assertFalse(self.errors)
+        return frames
+
+    def test_bloom_fractional_anchor_and_clock_across_four_levels(self):
+        page,sheet=self.bloom_sheet("math")
+        pin=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.712,.653)")
+        title=page.evaluate("p=>bloomProbe.frame(p).lifetime",pin)
+        self.assertTrue(title)
+        frames=self.bloom_frames(page,pin,-77)
+        expect(sheet.locator('[data-sprout=m-qkv]')).to_have_count(1)
+        self.assertFalse(frames[-1]['moving'])
+        self.assertEqual(frames[-1]['level'],'math')
+        for dy,level in [(-86,'ops'),(-144,'source'),(720,'stack'),(-680,'source')]:
+            part=self.bloom_frames(page,pin,dy)
+            frames.extend(part)
+            self.assertEqual(part[-1]['level'],level)
+            self.assertFalse(part[-1]['moving'])
+            if level=='stack':
+                pairs=list(dict.fromkeys(f['pair'] for f in part if f.get('pair')))
+                self.assertEqual(pairs,['ops/source','math/ops','continuity/math','stack/continuity'])
+        for f in frames:
+            self.assertLess(f['error'],.65,f)
+            self.assertEqual(f['lifetime'],title)
+            if 'axes' in f:
+                self.assertEqual(f['axes'],1,f)
+                self.assertEqual(f['marks'],sorted(set(f['marks'])),f)
+            if f.get('pair'):
+                self.assertEqual(f.get('opacity'),1,f)
+        code=[f for f in frames if 'readError' in f]
+        self.assertGreater(len(code),3)
+        for f in code:
+            self.assertLess(f['writeError'],.02,f)
+            self.assertLess(f['readError'],.02,f)
+        splits=[f for f in frames if f.get('pair')=='math/ops' and .1<f['phase']<.9]
+        self.assertGreater(len(splits),6)
+        self.assertEqual({(f['parent'],f['child']) for f in splits},{('m-qkv','q')})
+        self.assertTrue(any(set(f['branches'])=={'conditioned/q','conditioned/k'} for f in splits))
+        periods={(f.get('birth'),f.get('last')) for f in frames if f.get('pair')}
+        self.assertEqual(len(periods),1)
+        self.assertTrue(all(next(iter(periods))))
+        expect(sheet.locator('.af-bloom')).to_have_count(0)
+        expect(sheet.locator('[data-live=true]')).to_have_count(1)
+        expect(sheet.locator('[data-live=false] [tabindex="0"]')).to_have_count(0)
+
+    def test_bloom_resize_keeps_the_material_point_and_progress(self):
+        page,sheet=self.bloom_sheet('math')
+        pin=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.29,.41)")
+        part=self.bloom_frames(page,pin,-163,9)
+        self.assertEqual(part[-1].get('pair'),'math/ops')
+        before=part[-1]['phase']
+        # A resize notification also occurs when a scrollbar comes and
+        # goes. Resuming from the selected centre would skip to the end.
+        page.set_viewport_size({'width':1320,'height':975})
+        width=sheet.evaluate('el=>el.clientWidth')
+        expect(sheet.locator('.af-bloom')).to_have_attribute('width',str(width))
+        page.clock.run_for(32)
+        live=page.evaluate("p=>bloomProbe.frame(p)",pin)
+        self.assertGreater(live['phase'],before)
+        self.assertLess(live['phase'],.90)
+        self.assertLess(live['error'],.65,live)
+        page.clock.run_for(700)
+        end=page.evaluate("p=>bloomProbe.frame(p)",pin)
+        self.assertEqual(end['level'],'ops')
+        self.assertLess(end['error'],.65,end)
+        self.assertFalse(self.errors)
+
+    def test_bloom_pinned_rail_and_mid_gesture_reversal(self):
+        page,sheet=self.bloom_sheet('math')
+        pin=page.evaluate("()=>bloomProbe.rail('m-phase/m-rotate',.39)")
+        page.mouse.click(pin['x'],pin['y'])
+        page.clock.run_for(50)
+        live=sheet.locator('[data-live=true]')
+        # The rotation table and a later use share this rail. Resolve
+        # the intended witness exactly as a reader would before zoom.
+        if live.locator('[data-wire="m-phase/m-tail"][data-lit=wire]').count():
+            page.keyboard.press(']')
+            page.clock.run_for(16)
+        expect(live.locator('[data-wire="m-phase/m-rotate"]')).to_have_attribute('data-lit','wire')
+        expect(page.locator('.af-wire-tray')).to_have_attribute('data-pinned','true')
+        # A native scroll notification may still be queued from centring
+        # this long wire when the animation starts.
+        sheet.evaluate("el=>requestAnimationFrame(()=>el.dispatchEvent(new Event('scroll')))")
+        frames=self.bloom_frames(page,pin,-163,11)
+        self.assertTrue(frames[-1]['moving'])
+        frames.extend(self.bloom_frames(page,pin,163))
+        self.assertEqual(frames[-1]['level'],'math')
+        expect(live.locator('[data-wire="m-phase/m-rotate"]')).to_have_attribute('data-lit','wire')
+        frames.extend(self.bloom_frames(page,pin,-163))
+        self.assertEqual(frames[-1]['level'],'ops')
+        self.assertEqual(live.locator('[data-lit=wire]').evaluate_all('a=>a.map(g=>g.dataset.wire)'),['entry/qrope'],frames[-1])
+        frames.extend(self.bloom_frames(page,pin,163))
+        expect(live.locator('[data-wire="m-phase/m-rotate"]')).to_have_attribute('data-lit','wire')
+        self.assertGreater(len([f for f in frames if f.get('pair')]),8)
+        for f in frames:
+            self.assertLess(f['error'],1.25,f)
+            if f.get('pair'):
+                self.assertEqual(f.get('tracked'),'entry/qrope',f)
+        expect(sheet.locator('.af-bloom')).to_have_count(0)
+
+    def test_bloom_preview_drills_into_the_pointed_child(self):
+        page,sheet=self.bloom_sheet('math')
+        first=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.55,.53)")
+        self.bloom_frames(page,first,-77)
+        cell=sheet.locator('[data-sprout=m-qkv] [data-sprout-step=k]')
+        point=cell.evaluate("""el=>{
+            const r=el.getBoundingClientRect();
+            const x=Math.round(r.left+r.width*.65),y=Math.round(r.top+r.height*.5);
+            return {x,y,fx:(x-r.left)/r.width,fy:(y-r.top)/r.height}
+        }""")
+        frames=self.bloom_frames(page,point,-83)
+        self.assertEqual(frames[-1]['level'],'ops')
+        expect(sheet.locator('[data-op=k]')).to_have_attribute('aria-pressed','true')
+        self.assertIn('op=k',page.url)
+        for frame in frames:
+            if frame.get('pair'):
+                self.assertEqual(frame.get('child'),'k')
+                self.assertLess(frame['error'],.65)
+        self.assertLess(frames[-1]['error'],.65)
+        # A reading pause must not discard the K cell's address.
+        page.clock.fast_forward(60000)
+        self.bloom_frames(page,point,83)
+        error=cell.evaluate("""(el,p)=>{
+            const r=el.getBoundingClientRect();
+            return Math.hypot(r.left+p.fx*r.width-p.x,r.top+p.fy*r.height-p.y)
+        }""",point)
+        self.assertLess(error,.65)
+
+    def test_bloom_pinch_moves_with_both_fingers(self):
+        context=self.browser.new_context(viewport={'width':932,'height':430},
+                                         has_touch=True,is_mobile=True,reduced_motion='no-preference')
+        self.contexts.append(context)
+        page=context.new_page()
+        self.pages.append(page)
+        page.on('pageerror',lambda e:self.errors.append(str(e)))
+        touch=context.new_cdp_session(page)
+        root,_=self.open_atlas(page,ATLAS_PATH+'?model=wan&math=projection&op=q&level=math&step=3&layer=21')
+        sheet=root.locator('[data-drawing]')
+        sheet.evaluate("d=>d.scrollIntoView({block:'center'})")
+        sheet.evaluate(Path(__file__).with_name('atlas-bloom-probe.js').read_text(encoding='utf-8'))
+        pin=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.62,.55)")
+        for i,(radius,dx,dy) in enumerate([(54,0,0),(62,9,-3),(71,19,0),(85,24,7),(85,36,13)]):
+            x,y=pin['x']+dx,pin['y']+dy
+            touch.send('Input.dispatchTouchEvent',{'type':'touchStart' if not i else 'touchMove',
+                'touchPoints':[{'id':1,'x':x-radius,'y':y},{'id':2,'x':x+radius,'y':y}]})
+        touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        expect(sheet).to_have_attribute('data-level','ops')
+        page.wait_for_function("!document.querySelector('.af-paper[data-moving]')")
+        end=page.evaluate('p=>bloomProbe.frame(p)',dict(pin,x=x,y=y))
+        self.assertLess(end['error'],.75,end)
+        self.assertEqual(page.evaluate('visualViewport.scale'),1)
+        self.assertFalse(self.errors)
+
+    def test_bloom_opens_folded_module_before_source(self):
+        page,sheet=self.bloom_sheet('ops')
+        sheet.locator('[data-op=write]').evaluate("el=>el.scrollIntoView({block:'center'})")
+        pin=page.evaluate("()=>bloomProbe.point('[data-op=write]',.693,.36)")
+        frames=self.bloom_frames(page,pin,-159)
+        pairs=list(dict.fromkeys(f['pair'] for f in frames if f.get('pair')))
+        self.assertEqual(pairs,['ops/ops','ops/source'])
+        self.assertEqual(frames[-1]['level'],'source')
+        for f in frames:
+            self.assertLess(f['error'],.65,f)
+        self.assertIn('op=norm2',page.url)
+        expect(sheet.locator('.af-bloom')).to_have_count(0)
+        back=self.bloom_frames(page,pin,159)
+        self.assertEqual(list(dict.fromkeys(f['pair'] for f in back if f.get('pair'))),['ops/source','ops/ops'])
+        self.assertEqual(back[-1]['level'],'ops')
+        for f in back:
+            self.assertLess(f['error'],.65,f)
+        expect(sheet.locator('[data-op=write]')).to_have_attribute('aria-pressed','true')
+        expect(sheet.locator('[data-op=norm2]')).to_have_count(0)
+
+    def test_bloom_respects_manual_expansion_and_keyboard_focus(self):
+        page,sheet=self.bloom_sheet('math')
+        chosen=sheet.locator('[data-live=true] [aria-pressed=true]')
+        chosen.focus()
+        page.keyboard.press('=')
+        page.clock.run_for(700)
+        expect(sheet).to_have_attribute('data-level','ops')
+        expect(chosen).to_be_focused()
+        group=sheet.locator('[data-op=write]')
+        group.evaluate("el=>el.scrollIntoView({block:'center'})")
+        pin=page.evaluate("()=>bloomProbe.point('[data-op=write]',.37,.44)")
+        page.mouse.click(pin['x'],pin['y'])
+        page.clock.run_for(400)
+        expect(sheet.locator('[data-op=up]')).to_have_attribute('aria-pressed','true')
+        self.assertLess(page.evaluate("p=>bloomProbe.frame(p).error",pin),.65)
+        frames=self.bloom_frames(page,pin,-215)
+        self.assertEqual(frames[-1]['level'],'source')
+        back=self.bloom_frames(page,pin,215)
+        self.assertEqual(back[-1]['level'],'ops')
+        self.assertNotIn('ops/ops',[f.get('pair') for f in back])
+        expect(sheet.locator('[data-op=up]')).to_have_attribute('aria-pressed','true')
+        self.assertLess(back[-1]['error'],.65)
+        page.emulate_media(reduced_motion='reduce')
+        instant=self.bloom_frames(page,pin,-215)
+        self.assertEqual(instant[-1]['level'],'source')
+        self.assertFalse(any(f.get('pair') or f['moving'] for f in instant))
+        self.assertLess(instant[-1]['error'],.65)
+
     def test_wheel_anchor_survives_lazy_source_and_returns_to_same_block(self):
         page=self.page()
         root,_=self.open_atlas(page,ATLAS_PATH+'?model=h3&math=projection&op=q&level=ops&step=3&layer=21')
@@ -1157,6 +1377,39 @@ class ResearchAtlas(unittest.TestCase):
         }""")
         page.touchscreen.tap(*point)
         expect(live.locator('[data-wire="lang49/condition"]')).to_have_attribute('data-lit','wire')
+        self.assertFalse(self.errors)
+
+    def test_trace_fractional_pointer_at_fork_survives_pin_and_export(self):
+        page = self.page()
+        root, _ = self.open_atlas(page, ATLAS_PATH +
+            "?model=h3&math=address&op=qrope&level=source&step=3&layer=21&line=i10")
+        flow = root.locator("[data-rt-flow]")
+        flow.evaluate("f=>f.scrollIntoView({block:'center'})")
+        live = flow.locator('[data-live="true"]')
+        # Just beyond the first split, a subpixel difference in the
+        # click coordinates can land on the earlier (i11) branch.
+        x, y = live.locator('[data-read="input1/i22"]').evaluate("""e=>{
+            const d=e.closest('[data-drawing]'),r=d.getBoundingClientRect();
+            const [x,a,b]=e.dataset.rail.split(' ').map(Number);
+            const p=new DOMPoint(x,(a+b)/2);
+            d.scrollBy(0,p.matrixTransform(e.getScreenCTM()).y-r.top-r.height/2);
+            // Exercise a fixed subpixel offset even when the test host
+            // uses different fonts or has overlay scrollbars.
+            const at=p.matrixTransform(e.getScreenCTM());
+            d.style.translate=(.45-at.x%1)+'px '+(.12-at.y%1)+'px';
+            const q=p.matrixTransform(e.getScreenCTM());
+            return [q.x,q.y];
+        }""")
+        page.mouse.move(x,y)
+        edge = live.locator('[data-wire][data-lit=wire]')
+        expect(edge).to_have_attribute('data-wire','input1/i22')
+        page.mouse.click(x,y)
+        expect(flow.locator('[data-dismiss]')).to_be_visible()
+        expect(edge).to_have_attribute('data-wire','input1/i22')
+        with page.expect_download() as download:
+            flow.locator('[data-svg]').click()
+        meta = json.loads(ElementTree.parse(download.value.path()).find('{*}metadata').text)
+        self.assertEqual((meta['highlight']['from'],meta['highlight']['to']),('input1','i22'))
         self.assertFalse(self.errors)
 
     def test_trace_long_wire_clipping_and_shared_rail(self):

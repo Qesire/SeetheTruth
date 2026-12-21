@@ -4,6 +4,7 @@ import { sourceScope } from './atlas-sources.js';
 import { strand, wireMarkers } from './atlas-wires.js';
 import { moduleAddress } from './atlas-location.js';
 import { units } from './atlas-repeats.js';
+import { lifeBand } from './atlas-lifespan.js';
 import { steps } from './wan-information-flow.js';
 
 // The overview is a projection of one execution tree. Only the central
@@ -237,7 +238,16 @@ export function stackMap(tree,{interactive=true,selected,uid='atlas-stack',closu
     return nodes.get(anchors.get(id) || owner.get(id));
   }
   const chosen=selected && locate(records.get(selected));
-  const view={kind:'stack',rows,nodes,owner,links,bookmarks,locate};
+  // Put compressed endpoints beside the central stages, never on a
+  // bookmark. The stage interval includes hidden layers and predictions.
+  const bands=rows.map(n=>({n,lo:Math.min(...n.members.map(k=>records.get(k).first)),
+    hi:Math.max(...n.members.map(k=>records.get(k).last))}));
+  const life={x:centre+box/2+14,breaks:[],locate(p) {
+    const {n,lo,hi}=bands.find(b=>b.hi>=p.index);
+    const r=hi===lo ? .5 : Math.max(0,(p.index-lo)/(hi-lo));
+    return {y:cy(n)+(r-.5)*(n.height-16),hidden:true};
+  }};
+  const view={kind:'stack',rows,nodes,owner,links,bookmarks,locate,life};
   const desc='中间自上而下显示主要数据通路，箭头表示实际读取。侧边虚线连接位置书签，不表示读取或耗时。主干只画一次，每层独立执行并写回残差。';
   const meta=interactive?'':'<metadata>'+escape(JSON.stringify({
     projection:'stack',model:tree.model,step,layer,selected,fusedQKV:tree.fused,reference:sourceScope(tree),
@@ -255,6 +265,7 @@ export function stackMap(tree,{interactive=true,selected,uid='atlas-stack',closu
     <g data-fields="">${closures.map(c=>stackField(view,c)).join('')}</g>
     ${paths.join('')}
     ${Array.from(nodes.values(),n=>renderNode(n,interactive,chosen)).join('')}
+    ${!interactive && selected?lifeBand(tree,view,records.get(selected)):''}
     ${text(centre,H-15,interactive?'↓ 数据读取　　 ··· 位置书签　　 点书签查看原操作':'↓ 数据读取　　 ··· 位置书签　　 同构主干按层依次执行',14,'#405864',550)}
   </svg>`;
   return view;

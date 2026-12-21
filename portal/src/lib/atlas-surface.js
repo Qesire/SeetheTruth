@@ -9,19 +9,19 @@ import { drawMicro } from './atlas-micro-figure.js';
 import { lifeBand } from './atlas-lifespan.js';
 import { annotateWire, createHighlight, indexWires } from './atlas-highlight.js';
 
-const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
-const cy = n => n.y + n.height / 2;
+import { clamp, centre as cy, levels, sequence, ease, mix, depthAt, interpolateDepth, pose, paper, correspondence } from './atlas-bloom.js';
+import { bodyAt, focusOf, projectReads, readAt } from './atlas-bloom-anchor.js';
+import { bloomView } from './atlas-bloom-view.js';
+import { hints } from './atlas-bloom-hints.js';
 
-// There is one scroll coordinate system. Only the active SVG sets its extent.
-// At crossover, translate the other SVG so the same read stays under the
-// pointer. No text measurement, SVG rebuild or graph layout in an animation.
-export function createSurface(drawing, { uid, signal, start, change, refine }) {
+// Resting projections own the interaction. Between them a single viewport
+// follows the same calls, ports, read paths and lifecycle markers.
+export function createSurface(drawing, { uid, signal, start, change, refine, fold }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let zoom = start, target = start, frame, wheelFrame, wheelPoint, wheelLock, pinch, settle;
-  let recentAnchor;
-  let dxView = 0, dyView = 0, emphasis;
+  let recentAnchor, openingGroup, automatic, motion;
+  let depth, bloom, detail, emphasis;
   let layers, box, selected, small, extent, bridge, tree, wheelTarget, timing;
-  const levels = ['ops','math','continuity','stack','source'];
   const STACK=levels.indexOf('stack'), SOURCE=levels.indexOf('source');
   const variants=new Map();
   let front = levels.indexOf(layerWeights(start).level);
@@ -74,8 +74,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     return true;
   }
   // Only after explicit intent. Give the browser a layout pass for the
-  // requested SVG before the crossfade, without moving either scroll edge
-  // or making a second set of controls accessible.
+  // requested SVG before the first split, keeping one set of controls.
   function previewSource() {
     if (signal.aborted || front!==0 || !selected || zoom!==target || pinch ||
         box.hasAttribute('data-moving') || !sourceLayer(selected[0])) return;
@@ -91,7 +90,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   }
   function lifetime(layer,n) {
     layer.svg.querySelector('[data-lifespan]')?.remove();
-    layer.svg.insertAdjacentHTML('beforeend',lifeBand(tree,layer.view,n));
+    layer.svg.insertAdjacentHTML('beforeend',lifeBand(tree,layer.view,n,selected[0]));
   }
   function select(layer, n) {
     const { svg, buttons, paths } = layer;
@@ -133,9 +132,10 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     cancelAnimationFrame(frame);
     cancelAnimationFrame(wheelFrame);
     clearTimeout(settle);
-    dxView = dyView = 0;
+    retire();
+    clearDetail();
     if (pinch) pinch.lock=null;
-    recentAnchor=wheelLock=null;
+    recentAnchor=wheelLock=openingGroup=automatic=motion=null;
     wheelTarget=null;
     fieldItems=[];
     role=null;
@@ -153,115 +153,167 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     layers = [ops, math, continuity, stack].map((view,i)=>indexLayer(view,box.children[i],uid+(i?'-'+levels[i]:'')));
   }
   function measure() {
-    return { width: drawing.clientWidth, height: drawing.clientHeight };
+    return { width:drawing.clientWidth,height:drawing.clientHeight,outerWidth:drawing.offsetWidth };
   }
   function anchor(point, preserve = false) {
-    const layer = active();
-    let node = selected[front];
-    const left = drawing.scrollLeft, top = drawing.scrollTop;
-    let x = extent.width / 2, y = extent.height * .45;
-    if (!point && preserve) {
-      // A toolbar zoom must not pull the reader back to a selection far
-      // outside the viewport after a manual scroll.
-      const sx = node.x*layer.scale + layer.left + dxView - left;
-      const sy = cy(node)*layer.scale + dyView - top;
-      if (sx >= 0 && sx <= extent.width && sy >= 0 && sy <= extent.height) {
-        x = sx;
-        y = sy;
-      } else point = { x, y };
+    const layer=active(), left=drawing.scrollLeft, top=drawing.scrollTop;
+    let node=selected[front];
+    // layer.tx/ty include the last committed scroll and any fractional
+    // residual. A native scroll does not force the SVGs to be repositioned.
+    const sx=layer.tx-left,sy=layer.ty-top;
+    let x=extent.width/2,y=extent.height*.45;
+    if(!point && preserve) {
+      const px=node.x*layer.scale+sx,py=cy(node)*layer.scale+sy;
+      if(px>=0 && px<=extent.width && py>=0 && py<=extent.height) {
+        x=px; y=py;
+      } else point={x,y};
     }
-    if (point) {
-      x = point.x;
-      y = point.y;
-      const px = (left + x - layer.left - dxView) / layer.scale;
-      const py = (top + y - dyView) / layer.scale;
-      const distance = n => Math.hypot(n.x - px, (cy(n) - py) * 1.7);
-      for (const n of layer.view.nodes.values()) if (distance(n) < distance(node)) node = n;
+    let dx=0,dy=0,read,mini;
+    if(point) {
+      x=point.x; y=point.y;
+      const px=(x-sx)/layer.scale,py=(y-sy)/layer.scale;
+      node=bodyAt(layer,px,py,node);
+      dx=px-node.x; dy=py-cy(node);
+      if(point.key) read=readAt(layer,point.key,px,py);
+      if(!read && detail?.outer===layer) mini=detail.hit(node.id,px,py);
     }
-    const ops = layers[0].view;
-    const nodes = selected.includes(node) ? [...selected] : aligned(front === 0 ? node :
-      ops.nodes.get(ops.owner.get(node.focus || node.op)));
-    nodes[front] = node;
-    // Keep the offset from the user's focal point, including clicks between rows.
-    const dx = point ? (left + x - layer.left - dxView) / layer.scale - node.x : 0;
-    const dy = point ? (top + y - dyView) / layer.scale - cy(node) : 0;
-    return { nodes, dx, dy, x, y, left, top };
+    const inside=!read && Math.abs(dx)<=node.width/2 && Math.abs(dy)<=node.height/2;
+    const ops=layers[0].view;
+    const op=front===0 ? node : ops.nodes.get(ops.owner.get(node.origin||node.focus||node.op));
+    const nodes=selected.includes(node)||!op ? [...selected] : aligned(op);
+    nodes[front]=node;
+    const pinned=point?.pin||trace.snapshot();
+    return {nodes,dx,dy,inside,fx:dx/node.width,fy:dy/node.height,x,y,left,top,mini,
+      start:front,precise:!!point||preserve,
+      pin:pinned&&{...pinned,layer:front},read:read&&{...read,layer:front}};
   }
-  function paint(z, lock, preview = false, prepare) {
-    zoom = z;
-    const w = layerWeights(z);
-    const { width } = extent;
-    const previous = front;
-    const restoreFocus = layers[previous].svg.contains(document.activeElement);
-    front = levels.indexOf(w.level);
-    if (previous!==front) trace.clear();
-    for (const [i, layer] of layers.entries()) {
-      const ratio = i===SOURCE ? Math.max(.5,1+(z-1.54)*.87) : i === 0 ? z : small ? .89 + (z - .54) * .5 : z + .14;
-      layer.scale = i===STACK ? Math.min(width/layer.width, Math.max(.73,extent.height/layer.height)) * (1+(z-.2)*1.3)
-        : i === 2 ? Math.min(width / layer.width, Math.max(.66, extent.height / layer.height)) * (.98 + (z-.38)*1.35)
-        : Math.min(890, width) * ratio / layer.width;
-      layer.left = Math.max(0, (width - layer.width * layer.scale) / 2);
+  function scaleAt(i,layer,z) {
+    const {width,height}=extent;
+    const ratio=i===SOURCE ? Math.max(.5,1+(z-1.54)*.87) : i===0 ? z : small ? .89+(z-.54)*.5 : z+.14;
+    return i===STACK ? Math.min(width/layer.width,Math.max(.73,height/layer.height))*(1+(z-.2)*1.3)
+      : i===2 ? Math.min(width/layer.width,Math.max(.66,height/layer.height))*(.98+(z-.38)*1.35)
+      : Math.min(890,width)*ratio/layer.width;
+  }
+  function expose(layer,i,enabled) {
+    const {svg}=layer;
+    if(svg.dataset.live===String(enabled)) return;
+    svg.dataset.live=String(enabled);
+    svg.toggleAttribute('inert',!enabled);
+    svg.setAttribute('aria-hidden',String(!enabled));
+    for(const node of layer.buttons.values()) node.setAttribute('tabindex',enabled?'0':'-1');
+    if(i===STACK) svg.querySelector('[data-stack-depth]').setAttribute('tabindex',enabled?'0':'-1');
+    svg.style.setProperty('--label',enabled?1:0);
+  }
+  function retire() {
+    bloom?.svg.remove();
+    bloom=null;
+  }
+  function clearDetail() {
+    detail?.remove();
+    detail=null;
+  }
+  function reveal(lock,poses,w) {
+    const alphas=layers.map(()=>0);
+    const floor=Math.floor(depth),t=depth-floor;
+    const i=sequence[floor],j=sequence[floor+1];
+    const opening=t<=.41;
+    const hint=layers[j] && t>.0001 && t<.9999 && (opening||t>=.72);
+    if(detail && (!hint || detail.outer!==layers[i] || detail.inner!==layers[j] || detail.opening!==opening)) clearDetail();
+    // A rapid traversal already carries the child outlines in the
+    // moving SVG. Build an interactive preview only if it will be used
+    // at rest. Keep an existing preview until the handoff is complete.
+    const stop=hint && depthAt(target)-floor;
+    if(hint && (detail || (opening?stop>0 && stop<=.22001:stop>=.81999 && stop<1))) {
+      detail??=hints(layers[i],layers[j],correspondence(tree,layers[i].view,layers[j].view),opening);
+      detail.show(t);
     }
-    const stage = active();
-    const px = (i, n) => n.x * layers[i].scale + layers[i].left;
-    const py = (i, n) => cy(n) * layers[i].scale;
-    const pair = lock?.nodes || selected;
-    const cx = px(front, pair[front]);
-    const y = py(front, pair[front]);
-    const wPaper = Math.max(width, stage.width * stage.scale);
-    const hPaper = Math.max(extent.height, Math.ceil(stage.height * stage.scale));
-    // The scroll box and range stay still during a gesture. Translate each
-    // drawing by the pending scroll instead. Commit the extent only once.
-    const leftScroll = lock && clamp(cx + lock.dx * stage.scale - lock.x, 0, wPaper-width);
-    const topScroll = lock && clamp(y + lock.dy * stage.scale - lock.y, 0, hPaper-extent.height);
-    dxView = preview ? lock.left-leftScroll : 0;
-    dyView = preview ? lock.top-topScroll : 0;
-    if (!preview) {
-      box.style.width = wPaper + 'px';
-      box.style.height = hPaper + 'px';
+    if(t<=.22001 || t>=.81999 || !layers[j]) {
+      retire();
+      alphas[front]=1;
+    } else {
+      if(bloom?.outer!==layers[i] || bloom?.inner!==layers[j] || bloom.lock!==lock) {
+        retire();
+        bloom=bloomView(box,layers[i],layers[j],extent,lock,focusOf(lock,i,j));
+      }
+      const pair=bloom.paint(poses[i],poses[j],(t-.22)/.6);
+      alphas[i]=pair.coarse;
+      alphas[j]=pair.fine;
+    }
+    if(box.dataset.hasFields==='false') box.style.setProperty('--contour',w.contours.toFixed(3));
+    emphasis=(.32+.68*w.contours).toFixed(3);
+    for(const [i,layer] of layers.entries()) {
+      const {svg,scale,tx,ty}=layer;
+      const enabled=front===i;
+      expose(layer,i,enabled);
+      if(alphas[i]>0) svg.style.transform=`translate(${tx}px, ${ty}px) scale(${scale})`;
+      svg.style.opacity=alphas[i].toFixed(3);
+      svg.style.visibility=alphas[i]>0?'visible':'hidden';
+      if(enabled && alphas[i]>0) for(const g of layer.groups.values()) {
+        if(g.style.display!=='none') g.style.opacity=g.dataset.emphasis==='true'?1:emphasis;
+      }
+    }
+  }
+  function paint(z,lock,preview=false,prepare,phase) {
+    zoom=z;
+    motion=preview?lock:null;
+    const w=layerWeights(z);
+    const previous=front;
+    const restoreFocus=active().svg.contains(document.activeElement);
+    depth=phase??depthAt(z);
+    front=sequence[Math.round(depth)];
+    if(previous!==front) trace.clear();
+    const poses=layers.map((layer,i)=>pose(lock,i,layer,extent,scaleAt(i,layer,z)));
+    const pan=lock?.pan;
+    if(pan) for(const p of poses) {
+      p.x+=pan.dx*pan.left;
+      p.y+=pan.dy*pan.left;
+    }
+    const stage=active();
+    const rect=preview?lock:paper(poses[front],stage,extent);
+    if(!preview) {
+      box.style.width=rect.width+'px';
+      box.style.height=rect.height+'px';
     }
     box.toggleAttribute('data-moving',preview);
-    if (box.dataset.hasFields === 'false') box.style.setProperty('--contour', w.contours.toFixed(3));
-    emphasis = (.32 + .68 * w.contours).toFixed(3);
-    for (const [i, layer] of layers.entries()) {
-      const { svg, left, scale } = layer;
-      const mix = w[levels[i]];
-      const enabled = front === i;
-      const alpha = enabled ? .56 + .44 * mix : .66 * mix * mix;
-      const tx = dxView + left + cx - px(i, pair[i]);
-      const ty = dyView + y - py(i, pair[i]);
-      svg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-      svg.style.opacity = alpha.toFixed(3);
-      if (svg.dataset.live !== String(enabled)) {
-        svg.dataset.live = String(enabled);
-        svg.toggleAttribute('inert', !enabled);
-        svg.setAttribute('aria-hidden', String(!enabled));
-        // SVGElement does not implement HTMLElement.inert in every browser.
-        for (const node of layer.buttons.values()) node.setAttribute('tabindex', enabled ? '0' : '-1');
-        if (i===STACK) svg.querySelector('[data-stack-depth]').setAttribute('tabindex',enabled?'0':'-1');
-        svg.style.setProperty('--label', enabled ? 1 : 0);
-      }
-      svg.style.visibility = mix > 0 ? 'visible' : 'hidden';
-      if (enabled) for (const g of layer.groups.values()) {
-        if (g.style.display !== 'none') g.style.opacity = g.dataset.emphasis === 'true' ? 1 : emphasis;
-      }
+    for(const [i,layer] of layers.entries()) {
+      layer.tx=poses[i].x+rect.left;
+      layer.ty=poses[i].y+rect.top;
+      layer.scale=poses[i].s;
     }
-    if (!preview) {
-      change(zoom, w.level);
+    reveal(lock,poses,w);
+    if(!preview) {
+      wheelLock=null;
+      change(zoom,levels[front]);
       prepare?.();
-      trace.schedule();
-      if (lock) {
-        drawing.scrollLeft = leftScroll;
-        drawing.scrollTop = topScroll;
-        if (lock.gesture) recentAnchor={lock,left:leftScroll,top:topScroll,at:performance.now()};
+      drawing.scrollLeft=rect.left;
+      drawing.scrollTop=rect.top;
+      if(lock?.gesture) recentAnchor={lock,left:rect.left,top:rect.top};
+      const key=lock?.pinKeys?.[front];
+      if(key && trace.snapshot()?.key!==key) {
+        const choices=front===lock.pin.layer?lock.pin.choices:lock.pinChoices?.[front]||[key];
+        trace.restore({key,choices});
       }
+      trace.schedule();
     }
-    if (previous !== front && restoreFocus) stage.pressed.focus({ preventScroll: true });
-    if (!preview && z>=1.16 && z<=1.23 && !layers[SOURCE]) previewSource();
+    if(!preview && (previous!==front && restoreFocus ||
+        lock?.restoreFocus && document.activeElement===document.body)) {
+      stage.pressed?.focus({preventScroll:true});
+    }
+    if(lock && !preview) lock.restoreFocus=false;
+    if(!preview && z>=1.16 && z<=1.23 && !layers[SOURCE]) previewSource();
+    // Only undo a group that this same zoom opened. Explicit expansion,
+    // moving to a different call, or changing the selected value wins.
+    if(!preview && lock?.closing && front===0 && automatic) {
+      const {id}=automatic;
+      automatic=null;
+      delete lock.closing;
+      delete lock.opened;
+      reflow(id,()=>fold(id),false,null,lock);
+    }
   }
   function mark(n, focus, align, line, variant, prepare) {
     trace.clear();
-    recentAnchor=wheelLock=null;
+    recentAnchor=wheelLock=openingGroup=automatic=null;
     clearBridge();
     cancelAnimationFrame(frame);
     clearTimeout(settle);
@@ -278,29 +330,62 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
       else if (view.nodes.has(line)) selected[SOURCE]=view.nodes.get(line);
     }
     layers.forEach((layer, i) => select(layer, selected[i]));
-    lifetime(layers[0],n);
-    lifetime(layers[1],n);
+    for (const layer of layers.slice(0,SOURCE)) lifetime(layer,n);
     if (layers[SOURCE]) lifetime(layers[SOURCE],selected[SOURCE]);
-    const lock=align?{nodes:selected,dx:0,dy:0,x:extent.width/2,y:extent.height*.45}:null;
+    const lock=align?{nodes:selected,dx:0,dy:0,x:extent.width/2,y:extent.height*.45}:
+      active().scale?anchor(null,true):null;
     paint(zoom,lock,false,prepare);
     if (focus) active().pressed.focus({ preventScroll: true });
   }
-  function captureView() {
-    const lock=anchor(null,true);
-    return {level:front,id:lock.nodes[front].id,lock,trace:trace.snapshot()};
+  function retained() {
+    const r=recentAnchor;
+    if(r && trace.snapshot()?.key===r.lock.pinKeys?.[front] &&
+       Math.abs(drawing.scrollLeft-r.left)<1 && Math.abs(drawing.scrollTop-r.top)<1) return r;
   }
-  function resize(saved=captureView()) {
+  function captureView() {
+    const lock=motion||retained()?.lock||anchor(null,true);
+    return {level:front,lock,trace:trace.snapshot()};
+  }
+  function rebase(lock,size) {
+    if(lock.clientX==null) return;
+    const p=local(lock.clientX,lock.clientY);
+    lock.x=clamp(p.x,0,size.width);
+    lock.y=clamp(p.y,0,size.height);
+  }
+  function resize(saved) {
+    const size=measure();
+    if(!saved && size.width===extent.width && size.height===extent.height) return;
+    // Scrollbars and wrapped controls can change the client box between
+    // two wheel packets. Do not finish a half-open branch at its target
+    // zoom or replace the pointer by the centre of the selection.
+    if(!saved && motion) {
+      const lock=motion;
+      rebase(lock,size);
+      Object.assign(extent,size);
+      lock.left=drawing.scrollLeft;
+      lock.top=drawing.scrollTop;
+      bloom?.sizeViewport();
+      paint(zoom,lock,true,null,depth);
+      return;
+    }
+    saved??=captureView();
     cancelAnimationFrame(frame);
     clearTimeout(settle);
-    recentAnchor=wheelLock=null;
-    extent = measure();
+    recentAnchor=wheelLock=openingGroup=null;
+    extent = size;
     // A resize may cross the compact layout boundary and replace all SVGs.
     // Rebind by id and preserve the local point, including a long empty rail.
-    const layer=active(), n=layer.view.nodes.get(saved.id);
-    const lock=saved.level===front && n ? saved.lock : anchor();
+    const n=active().view.nodes.get(saved.lock.nodes[front]?.id);
+    const lock=n && (saved.level===front || saved.lock.gesture) ? saved.lock : anchor();
     if(lock===saved.lock) {
-      lock.nodes=[...selected];
-      lock.nodes[front]=n;
+      rebase(lock,size);
+      lock.nodes=layers.map((layer,i)=>layer.view.nodes.get(lock.nodes[i]?.id)||selected[i]);
+      if(lock.pin && !layers[lock.pin.layer]) lock.pin=null;
+      if(lock.read && !layers[lock.read.layer]) lock.read=null;
+      lock.wireKeys=lock.pinKeys=null;
+      lock.points=null;
+      lock.registered=null;
+      projectReads(lock,layers);
     }
     paint(target, lock);
     if (saved.level===front) trace.restore(saved.trace);
@@ -365,7 +450,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     setZoom(ratio,null,false);
     const fits = full*layer.scale<=extent.height+.1;
     const centre = fits ? (a.y+b.y+b.height)/2 : cy(sourceOnly?a:b);
-    drawing.scrollTop = centre*layer.scale-extent.height/2;
+    drawing.scrollTop = centre*layer.scale+layer.ty-extent.height/2;
     clearBridge();
     const path = layer.paths.get(from+'/'+to);
     bridge = { path,from:layer.buttons.get(from) };
@@ -374,80 +459,235 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     layer.buttons.values().next().value.before(path.parentElement);
     return fits;
   }
-  function setZoom(value, point, animate = true, useSelection = false) {
+  const viewport=layer=>({x:layer.tx-drawing.scrollLeft,y:layer.ty-drawing.scrollTop,s:layer.scale});
+  function clickPoint(event) {
+    return event?.detail && drawing.contains(event.target)?local(event.clientX,event.clientY):null;
+  }
+  function openAt(value,event,selectNode) {
+    const point=clickPoint(event);
+    const lock=point && anchor(point);
+    selectNode();
+    if(lock) {
+      rebind(lock);
+      lock.resolved=true;
+    }
+    setZoom(value,point,true,true,lock);
+  }
+  function openBranch(event) {
+    const point=clickPoint(event);
+    if(!point) return false;
+    const lock=anchor(point);
+    if(!lock.mini) return false;
+    const stops=[.2,.38,.62,1,1.54];
+    setZoom(stops[sequence.indexOf(front)+1],point,true,true,lock);
+    return true;
+  }
+  // Manual opening and folding use exactly the same correspondence as a
+  // change in semantic depth. Unchanged rows translate, without respawning.
+  function reflow(id,replace,opening,event,aim) {
+    if(front!==0) { replace(); return; }
+    const old=active(),before=viewport(old);
+    const source=opening?old.view.nodes.get(id):selected[0];
+    if(!source) { replace(); return; }
+    const point=clickPoint(event),px=before.x+source.x*before.s,py=before.y+cy(source)*before.s;
+    const x=aim?.x??point?.x??px, y=aim?.y??point?.y??py;
+    const fx=clamp((x-px)/(source.width*before.s),-.5,.5);
+    const fy=clamp((y-py)/(source.height*before.s),-.5,.5);
+    replace();
+    const next=active(),dest=opening?selected[0]:next.view.nodes.get(id);
+    if(!dest || front!==0 || x<0 || y<0 || x>extent.width || y>extent.height) return;
+    const lock={nodes:[...selected],x,y,fx,fy,inside:true,precise:true,dx:0,dy:0};
+    lock.nodes[0]=dest;
+    paint(zoom,lock);
+    if(aim) rebind(aim);
+    if(reduced.matches) return;
+    const after=viewport(next);
+    lock.left=drawing.scrollLeft;
+    lock.top=drawing.scrollTop;
+    const outer=opening?old:next,inner=opening?next:old;
+    const parent=opening?source:dest,child=opening?dest:source;
+    bloom=bloomView(box,outer,inner,extent,lock,{parent,child,fx,fy,opening});
+    const begin=performance.now();
+    box.setAttribute('data-moving','');
+    function tick(now) {
+      const t=clamp((now-begin)/310,0,1);
+      if(t===1) {
+        retire();
+        next.svg.style.opacity=1;
+        box.removeAttribute('data-moving');
+        trace.schedule();
+        if(aim && openingGroup?.lock===aim) {
+          const {point,value}=openingGroup;
+          openingGroup=null;
+          setZoom(value,point,false,false,aim);
+        }
+        return;
+      }
+      const pair=opening?bloom.paint(before,after,t):bloom.paint(after,before,1-t);
+      next.svg.style.opacity=opening?pair.fine:pair.coarse;
+      frame=requestAnimationFrame(tick);
+    }
+    tick(begin);
+    return true;
+  }
+  function rebind(lock) {
+    if(!layers[lock.start]) lock.start=front;
+    const index=lock.start,id=lock.nodes[index].id;
+    lock.nodes=[...selected];
+    lock.nodes[index]=layers[index].view.nodes.get(id)||selected[index];
+    lock.left=drawing.scrollLeft;
+    lock.top=drawing.scrollTop;
+    lock.registered=null;
+    lock.rebound=true;
+  }
+  function prepareZoom(next,lock) {
+    const index=lock.start,hit=lock.nodes[index];
+    const aim=lock.mini?.n;
+    const entering=layerWeights(next).level!==levels[index];
+    // Resolve a bookmarked call exactly once. A re-projection can change
+    // every SVG identity, but never the body's fractional anchor.
+    if(lock.gesture && lock.inside && next>zoom && !lock.resolved &&
+        (index===STACK||index===2||index===1) && (aim||hit!==selected[index]) && entering) {
+      const child=aim||hit;
+      const position=tree.clock.at(child.index??tree.records.get(child.focus||child.members?.[0]||child.op).first);
+      lock.resolved=true;
+      refine(null,position);
+      rebind(lock);
+    }
+    if(next>1.23 && front!==SOURCE) {
+      const candidate=lock.nodes[0];
+      if(next>=1.31 && (candidate.jump||candidate.group||candidate!==selected[0])) {
+        refine(candidate);
+        rebind(lock);
+      }
+      const n=selected[0],previous=layers[SOURCE];
+      if(sourceLayer(n)) {
+        if(!selected[SOURCE] || previous!==layers[SOURCE]) {
+          selected[SOURCE]=layers[SOURCE].view.locate(n);
+        }
+        if(index===0 && entering && aim && lock.mini.site===layers[SOURCE].view.site.key) {
+          selected[SOURCE]=layers[SOURCE].view.nodes.get(aim.id)||selected[SOURCE];
+          lock.nodes[SOURCE]=selected[SOURCE];
+        }
+        if(layers[SOURCE].pressed!==layers[SOURCE].buttons.get(selected[SOURCE].id)) {
+          select(layers[SOURCE],selected[SOURCE]);
+          lifetime(layers[SOURCE],selected[SOURCE]);
+        }
+        if(lock.nodes[SOURCE]!==layers[SOURCE].view.nodes.get(lock.nodes[SOURCE]?.id)) lock.nodes[SOURCE]=selected[SOURCE];
+      }
+    }
+    if(layers[SOURCE] && !lock.nodes[SOURCE]) lock.nodes[SOURCE]=layers[SOURCE].view.locate(lock.nodes[0]);
+    if(!layers[SOURCE] && next>=1.36) next=1;
+    if(lock.registered!==layers.length) {
+      projectReads(lock,layers);
+      lock.registered=layers.length;
+    }
+    return next;
+  }
+  function moveTo(lock,end,ms) {
+    cancelAnimationFrame(frame);
+    motion=lock;
+    box.setAttribute('data-moving','');
+    const from=zoom,initial=depth,to=target;
+    let previous=performance.now(),elapsed=0;
+    const tick=now=>{
+      elapsed+=clamp(now-previous,0,52);
+      previous=now;
+      const t=clamp(elapsed/ms,0,1);
+      const u=lock.tracking?1-(1-t)**2:ease(0,1,t);
+      if(lock.pan) lock.pan.left=1-u;
+      if(t===1) paint(to,lock,false,null,end);
+      else {
+        const phase=interpolateDepth(initial,end,lock.tracking?u:t);
+        paint(mix(from,to,u),lock,true,null,phase);
+        frame=requestAnimationFrame(tick);
+      }
+    };
+    frame=requestAnimationFrame(tick);
+  }
+  function setZoom(value,point,animate=true,useSelection=false,provided) {
+    value=clamp(value,.2,2);
+    if(openingGroup && point && value>zoom && (pinch||Math.hypot(point.x-openingGroup.point.x,point.y-openingGroup.point.y)<4)) {
+      openingGroup.point=point;
+      target=openingGroup.value=value;
+      return;
+    }
+    openingGroup=null;
     cancelAnimationFrame(frame);
     clearTimeout(settle);
-    const next=clamp(value,.20,2);
-    // On a short screen a reader may need to lift and spread their
-    // fingers again. A fit constraint can put a neighbouring node under
-    // that point. Keep the original call if there was no intervening pan.
-    const near=l=>l && Math.hypot(point.x-l.x,point.y-l.y)<10;
-    let lock=point && (pinch?.lock || (near(wheelLock) && wheelLock));
-    const recent=recentAnchor;
-    if (point && !lock && recent && performance.now()-recent.at<750 && near(recent.lock) &&
-        Math.abs(drawing.scrollLeft-recent.left)<1 && Math.abs(drawing.scrollTop-recent.top)<1) {
-      lock={...recent.lock,left:recent.left,top:recent.top};
+    const near=l=>l && Math.hypot(point.x-l.x,point.y-l.y)<4;
+    let lock=provided || point && (pinch?.lock || (near(wheelLock)&&wheelLock));
+    // Reading a source line can take minutes. Keep the return address
+    // until the cursor, scroll position, graph or chosen read changes.
+    const recent=retained(),at=pinch?.centre||point;
+    if(at && !lock && recent && Math.hypot(at.x-recent.lock.x,at.y-recent.lock.y)<.75 &&
+        (!at.key || at.key===recent.lock.wireKeys?.[front])) {
+      lock=recent.lock;
+      lock.left=recent.left;
+      lock.top=recent.top;
     }
-    if (!lock) lock=anchor(point,!useSelection);
+    if(!lock) lock=anchor(at,!useSelection);
+    lock.restoreFocus ||= active().svg.contains(document.activeElement);
     recentAnchor=wheelLock=null;
-    // The next source site can be prepared after a gesture has settled
-    // at 116–123%. The saved anchor then predates this lazy layer.
-    if (layers[SOURCE] && !lock.nodes[SOURCE]) lock.nodes[SOURCE]=layers[SOURCE].view.locate(lock.nodes[0]);
-    // A wheel gesture aimed at a bookmark may refer to a different call,
-    // including the other noise expert. Resolve its absolute clock position
-    // just once, at the crossover. Zooming back out keeps the current call.
-    if (point && next>zoom && layerWeights(next).level!==levels[front] &&
-        (front===STACK || front===2 || front===1)) {
-      const hit=lock.nodes[front];
-      if (hit!==selected[front] && Math.abs(lock.dx)<=hit.width/2 && Math.abs(lock.dy)<=hit.height/2) {
-        const position=tree.clock.at(hit.index ?? tree.records.get(hit.focus).first);
-        refine(null,position);
-        lock={...lock,nodes:[...selected],left:drawing.scrollLeft,top:drawing.scrollTop};
+    if(point) {
+      lock.gesture=true;
+      lock.x=point.x;
+      lock.y=point.y;
+      lock.clientX=point.clientX;
+      lock.clientY=point.clientY;
+    }
+    // A folded operation is itself one more level. Unfold its real call
+    // before entering the source, even if one wheel event spans both.
+    const candidate=lock.nodes[0];
+    if(point && lock.inside && front===0 && lock.start===0 && candidate.group &&
+        !candidate.run && value>Math.max(zoom,1.08) && !lock.opened) {
+      lock.opened=true;
+      target=zoom;
+      const threshold=Math.max(zoom,1.08);
+      const playing=reflow(candidate.id,()=>refine(candidate),true,null,lock);
+      if(selected[0].parents.includes(candidate.id)) automatic={id:candidate.id,threshold,op:selected[0].id};
+      if(playing) {
+        openingGroup={value,point,lock};
+        target=value;
+        if(pinch) pinch.lock=lock;
+        return;
       }
     }
-    if (next>1.23 && front!==SOURCE) {
-      // Before the animation, instantiate only the site under the pointer.
-      // A folded range must first be resolved to its actual call and layer.
-      const candidate=lock.nodes[0];
-      const fold=candidate.jump||candidate.group;
-      if (next>=1.36 && (fold||candidate!==selected[0])) {
-        refine(candidate);
-        lock=anchor();
-        if (point&&!fold) lock=anchor(point,true);
-      }
-      const n=selected[0];
-      const previous=layers[SOURCE];
-      if (sourceLayer(n)) {
-        if (!selected[SOURCE] || previous!==layers[SOURCE]) selected[SOURCE]=layers[SOURCE].view.locate(n);
-        select(layers[SOURCE],selected[SOURCE]);
-        lifetime(layers[SOURCE],selected[SOURCE]);
-        lock.nodes[SOURCE]=selected[SOURCE];
-      }
-    }
+    const initial=zoom,startDepth=depth;
+    const old=!point && useSelection ? viewport(active()):null;
+    const next=prepareZoom(value,lock);
+    lock.closing=point && lock.inside && automatic && lock.nodes[0].id===automatic.op &&
+      next<zoom && next<=automatic.threshold+1e-6 && layerWeights(next).level==='ops';
     target=next;
-    if (point) lock.gesture=true;
-    if (point && pinch) pinch.lock=lock;
-    if (point && !animate && !reduced.matches) {
-      if (!pinch) wheelLock=lock;
-      paint(target, lock, true);
-      settle = setTimeout(() => { wheelLock=null; paint(target,lock); }, 95);
+    if(point && pinch) pinch.lock=lock;
+    const end=depthAt(next);
+    if(reduced.matches || (!point&&!animate) || (zoom===next && depth===end)) {
+      paint(next,lock);
       return;
     }
-    if (!animate || reduced.matches || target === zoom) {
-      paint(target, lock);
-      return;
+    if(old) {
+      const begin=pose(lock,front,active(),extent,scaleAt(front,active(),initial));
+      lock.pan={dx:old.x-begin.x,dy:old.y-begin.y,left:1};
     }
-    const from = zoom, begin = performance.now();
-    function tick(now) {
-      const f = clamp((now - begin) / 225, 0, 1);
-      paint(f === 1 ? target : from + (target - from) * (1 - (1 - f) ** 3), lock, f < 1);
-      if (f < 1) frame = requestAnimationFrame(tick);
+    if(lock.rebound) {
+      lock.rebound=false;
+      paint(initial,lock,true,null,Math.min(startDepth,layers.length-1));
     }
-    frame = requestAnimationFrame(tick);
+    const distance=Math.abs(depth-end);
+    if(point && !animate) {
+      if(!pinch) wheelLock=lock;
+      // A trackpad can send new targets before the previous frame. Do
+      // not restart a slow ease-in on every packet or round on release.
+      lock.tracking=box.hasAttribute('data-moving');
+      if(distance<.09) {
+        paint(next,lock,true,null,end);
+        settle=setTimeout(()=>paint(next,lock),90);
+      } else moveTo(lock,end,Math.min(900,150+distance*189));
+    } else moveTo(lock,end,Math.min(920,180+distance*189));
   }
   function local(x, y) {
     const r = drawing.getBoundingClientRect();
-    return { x: x - r.left - drawing.clientLeft, y: y - r.top - drawing.clientTop };
+    return { x:x-r.left-drawing.clientLeft,y:y-r.top-drawing.clientTop,clientX:x,clientY:y };
   }
   drawing.addEventListener('wheel', event => {
     if (!event.ctrlKey && !event.metaKey && (drawing.dataset.wheelZoom!=='true' || event.shiftKey)) return;
@@ -455,7 +695,11 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     event.preventDefault();
     const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? extent.height : 1);
     wheelTarget = clamp((wheelTarget??target) * Math.exp(-dy * .003), .20, 2);
-    wheelPoint = local(event.clientX, event.clientY);
+    const cursor=trace.position(event);
+    wheelPoint = local(cursor.x,cursor.y);
+    // Save the pin before queued scroll/hover work can clear its DOM ink.
+    wheelPoint.pin=trace.snapshot();
+    if(event.target.closest('[data-wire]')) wheelPoint.key=trace.readKey(event.target,cursor);
     cancelAnimationFrame(wheelFrame);
     wheelFrame = requestAnimationFrame(() => {
       const z=wheelTarget;
@@ -489,17 +733,20 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
   },{signal,capture:true});
   const distance = (a, b) => Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
   function endPinch() {
-    pinch?.events.abort();
+    if(!pinch) return;
+    pinch.events.abort();
     pinch=null;
+    if(!signal.aborted) trace.schedule();
   }
   function movePinch(event) {
     if (!pinch || event.target!==event.currentTarget || event.touches.length!==2) return;
     if (event.cancelable) event.preventDefault();
     const [a, b] = event.touches;
     const span=distance(a,b);
-    if (pinch.last===span) return;
+    const point=local((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);
+    if(pinch.last===span && point.x===pinch.lock?.x && point.y===pinch.lock?.y) return;
     pinch.last=span;
-    setZoom(pinch.zoom * span / pinch.start, pinch.centre, false);
+    setZoom(pinch.zoom * span / pinch.start,point,false);
   }
   drawing.addEventListener('touchstart', event => {
     endPinch();
@@ -507,7 +754,11 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
     const [a,b]=event.touches;
     if (!drawing.contains(a.target) || !drawing.contains(b.target)) return;
     const events=new AbortController();
-    pinch = { events, start:distance(a,b), zoom, centre:local((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2) };
+    const x=(a.clientX+b.clientX)/2,y=(a.clientY+b.clientY)/2;
+    const centre=local(x,y),el=document.elementFromPoint(x,y);
+    centre.pin=trace.snapshot();
+    if(el?.closest('[data-wire]')) centre.key=trace.readKey(el,{x,y});
+    pinch = { events, start:distance(a,b), zoom, centre };
     // Browsers deliver the entire touch sequence to the original targets.
     // A bookmark can replace both SVGs mid-pinch. In that case touchmove
     // and touchend no longer bubble to the drawing or the document.
@@ -517,8 +768,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine }) {
       el.addEventListener('touchcancel',endPinch,{signal:events.signal});
     }
   }, { signal, passive:true });
-  signal.addEventListener('abort', () => { endPinch(); cancelAnimationFrame(frame); cancelAnimationFrame(wheelFrame); clearTimeout(settle); });
-  return { mount, mark, resize, captureView, setZoom, fields, previewSource, showTransfer, journey: id => layers[2].view.nodes.get(id),
+  signal.addEventListener('abort', () => { endPinch(); retire(); clearDetail(); cancelAnimationFrame(frame); cancelAnimationFrame(wheelFrame); clearTimeout(settle); });
+  return { mount, mark, resize, captureView, setZoom, reflow, openAt, openBranch, fields, previewSource, showTransfer, journey: id => layers[2].view.nodes.get(id),
     annotate:svg=>annotateWire(svg,trace.snapshot()),
     get source() { return layers[SOURCE]?.view; },get instruction() { return selected[SOURCE]; },
     get sheet() {return active().view;},get cursor() {return selected[front];},

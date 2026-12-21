@@ -18,8 +18,8 @@ function locate(tree,view,point) {
   return {y:before.y+(t.y-before.y)*(tick+offset-before.at)/(t.at-before.at),hidden:true};
 }
 
-function span(from,readers,breaks,external) {
-  const x=axis, a=from.y;
+function span(from,readers,breaks,external,last,x=axis) {
+  const a=from.y;
   const ordered=readers.sort((l,r)=>l.y-r.y);
   const b=ordered.at(-1)?.y??a;
   const hidden=from.hidden||ordered.at(-1)?.hidden;
@@ -30,17 +30,31 @@ function span(from,readers,breaks,external) {
     y=gap.y+7;
   }
   d.push(`M${x} ${y}V${b}`);
-  const dots=ordered.map(t=>`<circle data-use="" cx="${x}" cy="${t.y}" r="3.25" fill="${t.hidden?'#faf9f3':ink}" stroke="${ink}" stroke-width="1.35"/>`);
+  const dots=ordered.map(t=>`<circle data-use="" data-use-at="${t.index??''}" cx="${x}" cy="${t.y}" r="3.25" fill="${t.hidden?'#faf9f3':ink}" stroke="${ink}" stroke-width="1.35"/>`);
   const extra=external?`<path d="M${x} ${b+5}v14m-4-5 4 5 4-5" stroke="${ink}" stroke-width="1.7" fill="none" stroke-dasharray="3 2"/>`:'';
-  return `<g data-lifespan="" data-birth-y="${a}" data-last-y="${b}" pointer-events="none" aria-hidden="true">
+  return `<g data-lifespan="" data-axis="${x}" data-birth-y="${a}" data-last-y="${b}" data-birth-at="${from.index??''}" data-last-at="${last??''}" data-external="${!!external}" pointer-events="none" aria-hidden="true">
    <path d="${d.join('')}" fill="none" stroke="${ink}" stroke-width="2.1"${hidden?' stroke-dasharray="4 3"':''}/>
    <path d="M${x-4} ${a-4}h8v8h-8Z" fill="${from.hidden?'#faf9f3':ink}" stroke="${ink}"/>${dots.join('')}${extra}</g>`;
 }
 
-export function lifeBand(tree,view,n) {
+export function lifeBand(tree,view,n,selected) {
   if (view.kind==='source') {
-    const readers=[...new Set(n.outputs.map(id=>centre(view.nodes.get(id))))].map(y=>({y}));
-    return span({y:centre(n)},readers,[],n.receivers?.length || n.history==='write');
+    // An imported value keeps its producer, and the instruction actually
+    // returning a result inherits that call's clock. Private temporaries
+    // have only a local lifetime, even if they share the same owner.
+    const result=n.results?.includes(selected?.id)?selected?.id:n.results?.length===1?n.results[0]:null;
+    const source=n.point||tree.records.get(result);
+    const life=source && !source.jump && valueLife(tree,source);
+    const uses=new Map();
+    for(const id of n.outputs) {
+      const step=view.nodes.get(id),y=centre(step);
+      const op=tree.records.get(step.op);
+      const witness=life?.groups?.find(g=>g.id===step.op);
+      const index=witness && op.first>=witness.first.index && op.first<=witness.last.index?op.first:null;
+      if(!uses.has(y)||index!=null) uses.set(y,{y,index});
+    }
+    return span({y:centre(n),index:life?.birth?.index,hidden:!!n.origin},[...uses.values()],[],
+      n.receivers?.length || n.history==='write',life?.last?.index);
   }
   if (n.jump||n.group) return '';
   const life=valueLife(tree,n);
@@ -51,5 +65,9 @@ export function lifeBand(tree,view,n) {
     const here=tree.clock.at(tree.records.get(g.id).first);
     if (here.index>g.first.index && here.index<g.last.index) uses.set(here.index,here);
   }
-  return span(locate(tree,view,life.birth),[...uses.values()].map(p=>locate(tree,view,p)),view.scale.breaks);
+  const band=view.life;
+  const event=p=>({...(band?band.locate(p):locate(tree,view,p)),index:p.index});
+  const beyond=band?.until!=null && life.last?.index>band.until;
+  return span(event(life.birth),[...uses.values()].map(event),band?.breaks||view.scale.breaks,
+    beyond,life.last?.index,band?.x);
 }

@@ -140,7 +140,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
         </div>
         <div class="af-fields" data-outlines aria-label="闭包图层"></div>
         <div class="af-diagram">${timingStrip}
-          <div class="af-canvas" data-drawing data-wheel-zoom="true" tabindex="0" aria-label="计算图。滚轮或双指缩放，拖动平移。按住 Ctrl 加滚轮始终可缩放，左右方向键逐项移动。点线锁定，左右方括号切换连线，Home 到起点，End 到终点，Esc 取消。"></div>
+          <div class="af-canvas" data-drawing data-wheel-zoom="true" tabindex="0" aria-label="计算图。指向气泡或连线，用滚轮或双指放大展开，缩小合并。拖动平移。按住 Ctrl 加滚轮始终可缩放，左右方向键逐项移动。点线锁定，左右方括号切换连线，Home 到起点，End 到终点，Esc 取消。"></div>
         </div>
         ${timingMenu}
         <dialog class="af-repeat" data-repeat-dialog aria-label="选择归并区间中的执行位置">
@@ -205,6 +205,11 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       if (position) jumpTo(position);
       else if (n.jump || n.group) jumpTo(tree.clock.at(n.first));
       else { selected=n.id; highlight(false,false); }
+    },
+    fold(id) {
+      expanded.delete(id);
+      selected=id;
+      render();
     },
     change(z, level) {
       const percent = Math.round(z * 100) + '%';
@@ -589,7 +594,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     else showOperation(target.id,true);
     drawing.querySelector('[data-live=true] [aria-pressed=true]')?.focus({preventScroll:true});
   });
-  function activate(id) {
+  function activate(id,event) {
     const run=view.nodes.get(id);
     if (run?.run) {
       get('repeat-title').textContent=run.label;
@@ -607,15 +612,17 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       drawing.querySelector('[data-live=true] [aria-pressed=true]').focus({ preventScroll: true });
       return;
     }
-    if (n.group) { expand(id); render({ focus: true }); }
+    if (n.group) surface.reflow(id,()=>{ expand(id); render({focus:true}); },true,event);
     else { locate(id); highlight(true, false); }
   }
-  function activateMath(id) {
+  function activateMath(id,event) {
     const node = math.nodes.get(id);
     const same = mathAt(math, view.nodes.get(selected)).id === id;
     if (same && node.jump && tree.records.get(selected).jump) { activate(selected); return; }
-    if (!same || tree.records.get(selected).group) showOperation(node.focus, true);
-    if (same) surface.setZoom(1);
+    if (!same) showOperation(node.focus,true);
+    else surface.openAt(1,event,()=>{
+      if (tree.records.get(selected).group) showOperation(node.focus,true);
+    });
   }
   function activateJourney(id) {
     const target = surface.journey(id);
@@ -624,13 +631,14 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     jumpTo({ ...target, id: target.op });
   }
   bindDepth(drawing,abort.signal,index=>move('layer',index));
-  function activateStack(id) {
+  function activateStack(id,event) {
     const target=surface.sheet.nodes.get(id);
     if (!target) return;
-    if (!target.members?.includes(selected)) jumpTo(tree.clock.at(target.index));
-    else if (tree.records.get(selected)?.jump) jumpTo(tree.clock.at(tree.records.get(selected).first));
-    drawing.focus({preventScroll:true});
-    surface.setZoom(1,null,true,true);
+    surface.openAt(1,event,()=>{
+      if (!target.members?.includes(selected)) jumpTo(tree.clock.at(target.index));
+      else if (tree.records.get(selected)?.jump) jumpTo(tree.clock.at(tree.records.get(selected).first));
+      drawing.focus({preventScroll:true});
+    });
   }
   async function experiment() {
     const ticket = ++generation;
@@ -744,6 +752,7 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     if (event.target.hasAttribute('data-trial')) updateDock(get('dock').dataset.dock.split('/'),event.target.value,'trial');
   });
   on(host, 'click', e => {
+    if (e.target.closest('[data-sprout-step]') && surface.openBranch(e)) return;
     const pin=e.target.closest('[data-plug]');
     if (pin) {
       if (surface.level==='source') { chooseLine(pin.dataset.socket); return; }
@@ -755,13 +764,13 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     const instruction=e.target.closest('[data-instruction]');
     if (instruction) { chooseLine(instruction.dataset.instruction,true,false); return; }
     const op = e.target.closest('[data-op]');
-    if (op) { activate(op.dataset.op); return; }
+    if (op) { activate(op.dataset.op,e); return; }
     const mathElement = e.target.closest('[data-math-node]');
-    if (mathElement) { activateMath(mathElement.dataset.mathNode); return; }
+    if (mathElement) { activateMath(mathElement.dataset.mathNode,e); return; }
     const journey = e.target.closest('[data-journey]');
     if (journey) { activateJourney(journey.dataset.journey); return; }
     const bookmark = e.target.closest('[data-stack-node]');
-    if (bookmark) { activateStack(bookmark.dataset.stackNode); return; }
+    if (bookmark) { activateStack(bookmark.dataset.stackNode,e); return; }
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
@@ -861,7 +870,9 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     if ('opLevel' in d) surface.setZoom(1,null,true,true);
     if ('continuity' in d) surface.setZoom(.38,null,true,true);
     if (d.expand) activate(d.expand);
-    if (d.fold) { expanded.delete(d.fold); selected = d.fold; render({ focus: true }); }
+    if (d.fold) surface.reflow(d.fold,()=>{
+      expanded.delete(d.fold); selected=d.fold; render({focus:true});
+    },false);
     if ('collapse' in d) { expanded.clear(); selected = 'encode'; render(); surface.setZoom(1, null, false); drawing.scrollTop = 0; }
     if ('svg' in d) download();
     if ('lab' in d) {

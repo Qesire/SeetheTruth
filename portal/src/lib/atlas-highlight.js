@@ -130,7 +130,7 @@ function foreground(edge) {
 
 export function createHighlight(viewport,{signal,active,scope,size,reveal,related,enabled=()=>true}) {
   const overview=!!reveal;
-  let current,point,queued,delay,frame=0,refreshFrame=0;
+  let current,point,queued,cursor,delay,frame=0,refreshFrame=0;
   const listen=(el,type,fn,options)=>el?.addEventListener(type,fn,{signal,...options});
   const cards=document.createElement('div');
   cards.className='af-previews';
@@ -171,7 +171,16 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     refreshFrame=0;
     if (!current) return;
     const {layer,edge,pinned}=current;
-    if (!enabled() || active()!==layer || !layer.svg.isConnected || edge?.g.dataset.shown==='false') { clear(); return; }
+    if (active()!==layer || !layer.svg.isConnected || edge?.g.dataset.shown==='false') { clear(); return; }
+    // Native scroll notifications can arrive after the first zoom frame
+    // or while two fingers are still down. Suspend previews, but preserve
+    // an explicit branch choice until the gesture actually changes layers.
+    if (!enabled()) {
+      if(!pinned || overview) { clear(); return; }
+      cards.remove();
+      tray.hidden=true;
+      return;
+    }
     if (!edge) return;
     const b=box();
     if (!overview) {
@@ -271,6 +280,7 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     else leave();
   }
   function move(e) {
+    if(e.type==='pointermove') track(e);
     if(current?.pinned || e.pointerType==='touch' || e.buttons || !enabled()) return;
     queued={target:e.target,x:e.clientX,y:e.clientY};
     if(!frame) frame=requestAnimationFrame(hover);
@@ -308,14 +318,27 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     else show(active(),{...hit,pinned:true});
     return true;
   }
+  // Mouse clicks and wheels can round a precise PointerEvent down to
+  // integer CSS pixels. At a fork that can select another reader. Reuse
+  // the subpixel position only for the same pixel of the same gesture.
+  function track(e) {
+    cursor=e.pointerType==='touch'?null:{x:e.clientX,y:e.clientY};
+  }
+  function position(e) {
+    return cursor && Math.floor(cursor.x)===e.clientX && Math.floor(cursor.y)===e.clientY ?
+      cursor : {x:e.clientX,y:e.clientY};
+  }
   listen(viewport,'pointermove',move);
   listen(viewport,'pointerover',move);
-  listen(viewport,'pointerleave',()=>{cancelAnimationFrame(frame); frame=0; leave();});
+  listen(viewport,'pointerup',track);
+  listen(viewport,'pointercancel',()=>{cursor=null;});
+  listen(viewport,'pointerleave',()=>{cursor=null; cancelAnimationFrame(frame); frame=0; leave();});
   // A browser can snap a tap to a nearby focusable node even when the
   // reported fingertip is centred on a rail. Use the original coordinates
   // for a stationary touch, leaving panning and pinching to the canvas.
   let touch,consumed=false;
   listen(viewport,'pointerdown',e=>{
+    track(e);
     if(!overview && e.pointerType==='touch') return;
     if(overview || (!current?.pinned && !e.target.closest('[data-wire]'))) clear();
   });
@@ -375,7 +398,7 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     listen(scope,'focusout',release);
   }
   listen(viewport,'click',e=>{
-    if(toggleWire(e.target,{x:e.clientX,y:e.clientY})) e.stopPropagation();
+    if(toggleWire(e.target,position(e))) e.stopPropagation();
     else if(!overview && current?.pinned) clear();
   });
   listen(scope,'keydown',e=>{
@@ -427,5 +450,7 @@ export function createHighlight(viewport,{signal,active,scope,size,reveal,relate
     const layer=active(), edge=layer.wires.get(saved.key);
     if(edge) show(layer,{edge,pinned:true,choices:saved.choices.map(k=>layer.wires.get(k)).filter(Boolean)});
   }
-  return {clear,schedule,snapshot,restore};
+  // A wide hit area can cover several rails. Wheel and pinch must use
+  // exactly the read that hover or bracket navigation has resolved.
+  return {clear,schedule,snapshot,restore,position,readKey:(el,p)=>resolve(el,p)?.edge?.key};
 }

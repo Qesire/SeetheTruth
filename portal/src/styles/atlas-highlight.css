@@ -11,14 +11,14 @@
 [data-lit="from"], .af-mini[data-preview="from"] { --trace-ink: #a54b0e; }
 [data-lit="to"], .af-mini[data-preview="to"] { --trace-ink: #056e87; }
 [data-lit="node"] { --trace-ink: #17534f; }
-.af-paper [data-live="true"] [data-lit] > :is([data-body],rect),
+.af-paper :is([data-live="true"],.af-bloom) [data-lit] > :is([data-body],rect),
 .af-paper [data-live="true"] [data-lit].af-finger {
   stroke: var(--trace-ink); stroke-width: 3.1; stroke-opacity: 1;
   vector-effect: non-scaling-stroke; paint-order: fill stroke;
 }
 .af-paper [data-live="true"] [data-lit].af-finger { stroke-width: 2.4; }
-.af-paper [data-live="true"] [data-lit="from"] > :is([data-body],rect) { stroke-dasharray: 9 3; }
-.af-paper [data-live="true"] [data-lit="to"] > :is([data-body],rect) { stroke-dasharray: none; }
+.af-paper :is([data-live="true"],.af-bloom) [data-lit="from"] > :is([data-body],rect) { stroke-dasharray: 9 3; }
+.af-paper :is([data-live="true"],.af-bloom) [data-lit="to"] > :is([data-body],rect) { stroke-dasharray: none; }
 .rt .rt-viewport [data-node-id][data-lit][data-shown="true"] {
   outline: 3px solid var(--trace-ink); outline-offset: 2px; opacity: 1;
 }

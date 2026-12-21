@@ -93,7 +93,7 @@ export const overviewAlpha = (scale, minimum) => 1 - smooth(1.02, 1.57, scale / 
 export function layerWeights(z) {
   const math = 1 - smooth(.63, .95, z);
   const source = smooth(1.31,1.41,z);
-  // Fade silhouettes continuously but never superimpose the two text sets.
+  // The weighted depth drives the shared parent/child geometry.
   const abstract = z < .79;
   const continuity = 1 - smooth(.40, .60, z);
   const stack = 1 - smooth(.22,.36,z);

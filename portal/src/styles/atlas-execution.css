@@ -59,9 +59,24 @@
   transform-origin: 0 0; touch-action: pan-x pan-y;
 }
 .af-paper [data-live="false"] { pointer-events: none; }
-/* Let the browser composite the active pair. Forcing all four tall SVGs
-   into layers also rasterizes material outside the visible window. */
+/* Only a viewport-sized overlay is painted during a semantic change. */
 .af-paper[data-moving] [data-region] { transition: none; }
+.af-paper > .af-bloom { z-index: 2; overflow: hidden; pointer-events: none; }
+.af-paper .af-bloom * { pointer-events: none; }
+.af-paper:has(> .af-bloom[data-same-clock]) [data-clock-axis],
+.af-paper:has(> .af-bloom[data-same-life]) [data-lifespan] { visibility: hidden; }
+.af-bloom [data-chosen] :is([data-body],rect) { fill: currentColor; stroke-opacity: 1; }
+.af-bloom [data-chosen] text { fill: white; }
+.af-bloom [data-chosen] text[y="71"] { fill: #ffda93; }
+.af-bloom [data-icon] path { stroke: white; }
+.af-paper [data-sprout] { opacity: var(--peek, 0); transform: scale(var(--sprout-scale, 1)); pointer-events: none; }
+.af-paper [data-peeking] [data-sprout-step] { pointer-events: visiblePainted; cursor: zoom-in; }
+.af-paper [data-peeking] [data-sprout-step]:hover { fill-opacity: 1; stroke-width: 1.6; }
+.af-paper [data-live] [data-peek] > text:first-of-type { transform: translateY(var(--raise, 0)); }
+.af-paper [data-live] [data-peek] > text:not(:first-of-type) { opacity: var(--sub, 1); }
+.af-paper [data-peek][aria-pressed="true"] [data-sprout] > :not(text) { stroke: white; fill-opacity: .88; }
+.af-paper [data-journey][data-peek][aria-pressed="true"] [data-sprout] rect { fill: #fff; }
+.af-paper[data-moving] [data-wire-hit] { pointer-events: none; }
 .af-paper [data-live="false"] [data-read] { visibility: hidden; }
 .af-paper [data-live="false"] > path { visibility: hidden; }
 /* Prepare just the live projection for transforms. Promoting the paper

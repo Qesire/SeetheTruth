@@ -2,10 +2,11 @@ import { inks } from './atlas-closures.js';
 import { escape } from './atlas-figure.js';
 import { sourceScope } from './atlas-sources.js';
 import { spineMarks, strand } from './atlas-wires.js';
+import { lifeBand } from './atlas-lifespan.js';
 
 // A wider window of the SAME clock. The horizontal bus is a shared read of
 // the previous version. A vertical column preserves row identity, not value.
-export function continuityWindow(tree, { interactive = true, closures = [], experiment } = {}) {
+export function continuityWindow(tree, { interactive = true, closures = [], experiment, selected:operation } = {}) {
   const { layer, step, spec, clock } = tree;
   const wan = tree.model === 'wan';
   const last = step+1 === spec.calls;
@@ -23,7 +24,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
   const w = Math.min(148,pitch-24);
   const selected = new Set(closures.map(c => c.axis === 'role' ? c.key : c.axis));
   const nodes = new Map(), index = new Map();
-  const fields = [], paths = [], labels = [];
+  const fields = [], paths = [], labels = [], links=[];
   const text = (x,y,s,color='#33484c',size=16,bold=500) =>
     `<text x="${x}" y="${y}" text-anchor="middle" fill="${color}" font-size="${size}" font-weight="${bold}">${escape(s)}</text>`;
   const line = (d,color='#809490',thickness=1.65) => paths.push(
@@ -59,6 +60,7 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       text(px,y+(small?5:6),label,ink.color,small?15:17,630) + '</g>');
   }
   function connect(from,to,role,path,{rail,attrs='',tail=true,...opts}={}) {
+    links.push({from,to,role});
     const color=inks[role].color;
     let marks='';
     if(rail && rail.end-rail.start>=82) {
@@ -223,6 +225,8 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
   // Only the three enlarged layers share this metric. The rows beyond the
   // slashes are context (saved inputs, folded ranges and handoff), not ticks.
   const stem = -11;
+  labels.push('<g data-clock-axis="">');
+  paths.push('<g data-clock-axis="">');
   labels.push(text(-33,baseY-45,'τ ↓','#465d68',15,650));
   line(`M${stem} ${baseY-19}V${y+19}`,'#899ba0',1.35);
   for (const cut of [baseY-28,y+28]) line(`M${stem-6} ${cut}l12-9m-12 18 12-9`,'#435863',2.25);
@@ -231,6 +235,8 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     line(`M${stem-(major?5:2)} ${rowAt(tick)}h${major?10:4}`,major?'#435863':'#93a4ab',major?1.8:1);
     if (major) labels.push(text(-39,rowAt(tick)+5,tick+1,'#405862',14));
   }
+  labels.push('</g>');
+  paths.push('</g>');
   y += 63;
   compact(end+1,spec.layers-1);
   const headBand=context('head',wan?['final','vout']:['final','vout','aout','targetV']);
@@ -310,9 +316,27 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
     operations:[...nodes.values()].map(n=>({...n,lecture:tree.records.get(n.op).lecture.href})),
     closures:closures.map(c=>({...c,members:[...c.members]})),
   }))+'</metadata>';
+  // # bands use individual call indices. Only the central three layers
+  // have a continuous tick scale. Keep other endpoints hollow at the
+  // folded interval, without extrapolating either ruler across a break.
+  const low=clock.indexOf('residual',step,start),high=clock.indexOf('afterFFN',step,end);
+  const visible=new Set([...nodes.values()].map(n=>n.index));
+  const life={x:gutter,until:sections.at(-1).hi,breaks:[{y:baseY-28},{y:stamps.at(-1).y+28}],locate(p) {
+    const i=p.index,hidden=!visible.has(i);
+    if(i>=low && i<=high) return {y:rowAt(clock.tickAt(i)+tree.records.get(p.id).offset),hidden};
+    const band=sections.find(s=>i>=s.lo && i<=s.hi);
+    if(band) return {y:band.baseline+(i-band.lo)*band.unit,hidden};
+    if(i<sections[0].lo) return {y:originY,hidden};
+    if(i<low) return {y:baseY-(start?60:31),hidden:true};
+    if(i<sections[1].lo) return {y:stamps.at(-1).y+(end+1<spec.layers?63:32),hidden:true};
+    const next=sections.findIndex(s=>s.lo>i);
+    return {y:next<0?sections.at(-1).bottom+12:(sections[next-1].bottom+sections[next].baseline)/2,hidden:true};
+  }};
+  const view={kind:'continuity',nodes,links,gutter,locate,start,end,life,scale:{unit,ticks:stamps,sections}};
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-tick-unit="${unit}" data-sequence-unit="${contextUnit}" data-figure="continuity" viewBox="0 0 ${width+gutter} ${height}" width="${width+gutter}" height="${height}" font-family="system-ui, sans-serif" role="group" aria-label="跨层、跨模块和跨模态的状态延续">
     <title>${escape(title)}</title><desc>已备项在该轮开始前存在。主干按 τ 等距。标 # 的各段内，序号按执行顺序等距排列，各段间距不代表耗时。箭头指向接收者。C 是文字或图文条件，R 是参考，A 是音频，V 是视频。方括号表示完成的层数或预测数。</desc>${metadata}${interactive?'':`<rect width="100%" height="100%" fill="#faf9f3"/>`}
-    <g transform="translate(${gutter} 0)">${fields.join('')}${paths.join('')}${labels.join('')}</g></svg>`;
+    <g transform="translate(${gutter} 0)">${fields.join('')}${paths.join('')}${labels.join('')}</g>
+    ${!interactive && operation?lifeBand(tree,view,tree.records.get(operation)):''}</svg>`;
   function locate(n, preferred) {
     const op = n.group ? tree.records.get(n.children[0]) : n;
     const target = op.id;
@@ -337,5 +361,5 @@ export function continuityWindow(tree, { interactive = true, closures = [], expe
       : preferred || 'video';
     return options.find(i=>i.role===primary) || options.find(i=>i.role==='video') || options[0];
   }
-  return { svg, nodes, locate, start, end, scale:{ unit, ticks:stamps, sections } };
+  return { ...view,svg };
 }

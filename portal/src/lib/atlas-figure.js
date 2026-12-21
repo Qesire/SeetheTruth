@@ -81,7 +81,7 @@ function diagramLayout(view, small, hasResult, legendHeight, timing) {
       const compact = !math && n.zone==='block';
       n.width = compact ? (branch===null && row.length===1 ? (small?156:206) : (small?132:174)) :
         (math ? 176 : small ? (row.length===3 || branch!==null ? 144 : 154) : 200) +
-        (row.length === 1 && branch===null ? (small && !math ? 92 : 60) : 0);
+        (row.length === 1 && branch===null ? (small && !math ? 28 : 60) : 0);
       n.height = height;
     });
     row.sort((a,b)=>a.x-b.x);
@@ -192,7 +192,7 @@ export function drawFigure(tree, view, { experiment, small = false, uid = 'flow'
     }
     parts.push(text(width/2, baseY + legendHeight - 28, '轮廓表示归属，小圆点表示部分覆盖。箭头仍表示实际读取。', 13, '#526264'));
   }
-  parts.push(ruler(scale,text));
+  parts.push('<g data-clock-axis="">'+ruler(scale,text)+'</g>');
   if (!interactive && selected) parts.push(lifeBand(tree,view,tree.records.get(selected)));
   for (const link of wires) {
     const hint = link.reads.map(([a, b]) => tree.records.get(a).label + ' → ' + tree.records.get(b).label).join(' / ');
