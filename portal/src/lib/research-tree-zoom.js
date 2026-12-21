@@ -2,6 +2,8 @@ import { samplePath } from './atlas-path.js';
 import { createHighlight, indexWires } from './atlas-highlight.js';
 import { createGrowthLayout, growthFor } from './atlas-growth.js';
 import { createMathRibbon } from './atlas-ribbon.js';
+import { atlasResources, readingSlot } from './atlas-resources.js';
+import { wheelTravel } from './atlas-zoom.js';
 import { essays, essayById, essayRequest, mathByStage, mathRequest, executionSearch, replaceExecution } from './atlas-math.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -121,6 +123,8 @@ function createController(root) {
   let placedKey = '';
 
   const abort = new AbortController();
+  const resources = atlasResources(root, abort.signal);
+  const readTopic = readingSlot(resources.readings, abort.signal);
   const on = (element, event, listener, options = {}) => element?.addEventListener(event, listener, { ...options, signal: abort.signal });
   const inspector = root.querySelector('[data-rt-inspector]');
   const search = root.querySelector('[data-rt-search]');
@@ -631,13 +635,15 @@ function createController(root) {
     }
     const keys = TIER_BLOCKS[tier];
     const sizesAt = index => Object.fromEntries(keys.map(key => [key, fontSize(index, key)]));
-    function fits(p, sizes) {
+    function sizeProbe(p, sizes) {
       if (!p.content.parentNode) p.frame.append(p.content);
       if (tier === 1) p.title.style.fontSize = `${sizes.title}px`;
       else {
         p.titleHeight = tiers[1].layout[p.id].titleHeight * sizes.title / tiers[1].sizes.title;
         setBody(p.body, sizes, p.titleHeight, 0);
       }
+    }
+    function fits(p) {
       p.used = p.content.getBoundingClientRect().height;
       return p.used <= p.height && p.content.scrollWidth <= p.width + 0.5;
     }
@@ -653,21 +659,25 @@ function createController(root) {
       low = 0;
       while (low < high) {
         const mid = (low + high + 1) >> 1;
-        if (fits(limiting, sizesAt(mid))) low = mid;
+        sizeProbe(limiting, sizesAt(mid));
+        if (fits(limiting)) low = mid;
         else high = mid - 1;
         if (tier > 1) yield;
       }
       sizes = sizesAt(low);
+      // The candidates share one size. Write the whole group, then read it
+      // in one layout rather than reshaping a new paragraph after each read.
+      for (const p of probes) sizeProbe(p, sizes);
       for (const p of probes) {
-        if (!fits(p, sizes)) {
+        if (!fits(p)) {
           limiting = p;
           high = low - 1;
           sizes = null;
           break;
         }
-        if (tier > 1) yield;
       }
       if (sizes) break;
+      if (tier > 1) yield;
     }
     if (!sizes) {
       stage.replaceChildren();
@@ -887,6 +897,14 @@ function createController(root) {
     // with their two related mechanisms; repeated stage prose appears once.
     const detail = node && (node.kind === 'shared' || node.detail === node.summary) ? '' : node?.detail || edge?.reason || '';
     textIn('[data-rt-detail]', detail);
+    const reading = inspector.querySelector('[data-rt-reading]');
+    const ids = [node, source, target].flatMap(item => item?.sources || []).map(s => s.lecture).filter(Boolean);
+    if (reading && ids.length) readTopic(reading, selected, {
+      ids, model: node?.model || (source?.model === target?.model ? source?.model : 'shared'),
+      jump: (model, op, bookmark, button) =>
+        openExecution(model, { id: 'read-' + bookmark.id, readOp: op, bookmark }, button),
+    });
+    else if (reading) reading.hidden = true;
     const openLink = inspector.querySelector('[data-rt-open]');
     const href = node && safeHref(node.href || node.sourceHref);
     if (openLink) {
@@ -1003,17 +1021,22 @@ function createController(root) {
       if (!el.inert) { el.inert = true; el.dataset.flowInactive = ''; }
     }
     flowHost.hidden = false;
-    flowHost.innerHTML = '<button type="button" data-flow-exit>← 返回根图谱</button><p>正在展开模型…</p>';
+    flowHost.innerHTML = '<button type="button" data-flow-exit>← 返回根图谱</button><p role="status">正在展开模型…</p>';
+    const waiting = flowHost.querySelector('[role=status]');
     flowHost.firstElementChild.focus({ preventScroll: true });
     try {
-      const { mountExecution } = await import('./atlas-workbench.js');
+      const { mountExecution } = await resources.workbench.get(message => {
+        if (ticket === flowRequest && message) waiting.textContent = message;
+      });
       if (ticket !== flowRequest || destroyed) return;
-      flow = mountExecution(flowHost, { model, context, nodes, instance, runtime: root.dataset.runtime,
+      flow = mountExecution(flowHost, { model, context, nodes, instance, runtime: resources.runtime, readings: resources.readings,
         base: root.dataset.atlasBase, switchModel });
+      resources.warm();
     } catch (error) {
       if (ticket !== flowRequest || destroyed) return;
-      flowHost.innerHTML = '<button type="button" data-flow-exit>← 返回根图谱</button><p role="alert">计算树加载失败，请返回重试。</p>';
-      console.error(error);
+      flowHost.innerHTML = '<button type="button" data-flow-exit>← 返回根图谱</button><p role="alert">计算图暂时无法打开，当前位置已保留。</p><button type="button" data-reload-flow>重新加载计算图</button>';
+      flowHost.querySelector('[data-reload-flow]').onclick = () => openExecution(model, context);
+      if (resources.workbench.ready) console.error(error);
     }
   }
   function activateNode(element) {
@@ -1408,7 +1431,7 @@ function createController(root) {
     if (event.shiftKey) {
       fitIntent = null;
       setCamera({ ...camera, x: camera.x - event.deltaY * unit, y: camera.y - event.deltaX * unit });
-    } else zoomAt(Math.exp(clamp(-event.deltaY * unit * (event.ctrlKey ? 0.009 : 0.0025), -0.65, 0.65)), pointerPosition(event), true);
+    } else zoomAt(Math.exp(-wheelTravel(event) * (event.ctrlKey ? .0025 : .0012)), pointerPosition(event), true);
   }, { passive: false });
 
   function startPinch() {
@@ -1602,12 +1625,12 @@ function createController(root) {
     restoreFits();
     for (const group of groups.values()) if (!group.tiers[1]) measureGroup(group, 1).next();
     // 入场按从上到下的顺序错开：同一批纸片依次浮上来。
-    [...nodes].sort((a, b) => a.y - b.y || a.x - b.x).forEach((node, index) => {
+    nodes.filter(n => n.kind !== 'topic').sort((a, b) => a.y - b.y || a.x - b.x).forEach((node, index) => {
       elements.get(node.id).style.setProperty('--rt-order', String(index));
     });
     edges.forEach((edge, index) => edgeElements.get(edge.id).style.setProperty('--rt-order', String(index % 12)));
     root.dataset.rtIntro = 'true';
-    introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 1800);
+    introTimer = window.setTimeout(() => { delete root.dataset.rtIntro; }, 760);
     // 摘要优先，各层级整组提交，避免同一层在加载过程中出现不同字号。
     for (const tier of [2, 3]) for (const group of groups.values()) {
       if (!group.tiers[tier]) idleQueue.push({ group, tier });
@@ -1645,7 +1668,7 @@ function createController(root) {
   root.dataset.rtReady = 'true';
   const math = mathRequest(executionSearch(location));
   if (math && flowHost && document.querySelector('[data-rt]') === root) openMath(math, viewport);
-  else render();
+  else { render(); resources.warm(); }
 
   function destroy() {
     if (flowHost && !flowHost.hidden) closeExecution();

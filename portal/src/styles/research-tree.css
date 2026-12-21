@@ -70,10 +70,11 @@
 /* 标题保留同一套折行。正文两档各自占据固定位置，换档不插值字号或间距。 */
 .rt-content { position: relative; flex: 1; min-height: 0; }
 .rt-node-title, .rt-node-summary, .rt-node-links { display: block; margin: 0; }
-.rt-node-title { position: absolute; inset: 0 0 auto; text-align: center; transform-origin: top center; transition: transform .28s cubic-bezier(.2,.7,.2,1); }
-.rt-body { --rt-air: 0px; position: absolute; inset: 0 0 auto; opacity: 0; visibility: hidden; transition: opacity .1s ease, visibility 0s .1s; }
+.rt-node-title { position: absolute; inset: 0 0 auto; text-align: center; transform-origin: top center; transition: transform 1.36s cubic-bezier(.22,.67,.26,1); }
+.rt-body { --rt-air: 0px; position: absolute; inset: 0 0 auto; opacity: 0; visibility: hidden; transform: translateY(5px); filter: blur(3px); transition: opacity .16s, visibility 0s .16s, filter .16s, transform .16s; }
 .rt-node[data-tier="2"] [data-layout="2"], .rt-node[data-tier="3"] [data-layout="3"] {
-  visibility: visible; opacity: 1; transition: opacity .16s .12s ease, visibility 0s;
+  visibility: visible; opacity: 1; filter: none; transform: none;
+  transition: opacity 1.18s .38s ease, filter 1.56s .4s ease, transform 1.56s .4s ease, visibility 0s;
 }
 .rt-node-title { color: #2e3831; font-weight: 600; line-height: 1.22; text-wrap: balance; overflow-wrap: anywhere; }
 .rt-node-title[data-short="true"] { letter-spacing: .15em; text-indent: .15em; }
@@ -406,10 +407,12 @@
 .rt-node[data-selected="true"]::after { content: ''; position: absolute; inset: -3px; border: 2px solid var(--node-accent); border-radius: inherit; pointer-events: none; animation: rt-ring 2s cubic-bezier(.3,.5,.4,1) infinite; }
 @keyframes rt-ring { from { opacity: .65; scale: 1; } to { opacity: 0; scale: 1.02; } }
 /* 入场：纸片按从上到下的顺序依次浮起，连线随后显形。 */
-.rt[data-rt-intro="true"] [data-rt-canvas] .rt-node { animation: rt-bloom .62s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--rt-order, 0) * 22ms); }
-.rt[data-rt-intro="true"] [data-rt-canvas] .rt-edge { animation: rt-fade .7s ease backwards; animation-delay: calc(160ms + var(--rt-order, 0) * 42ms); }
-@keyframes rt-bloom { from { opacity: 0; scale: .84; filter: blur(7px); } }
+.rt[data-rt-intro="true"] [data-rt-canvas] .rt-node:not([data-kind="topic"]) { animation: rt-bloom .4s ease-out backwards; animation-delay: calc(var(--rt-order, 0) * 10ms); }
+.rt[data-rt-intro="true"] [data-rt-canvas] .rt-edge { animation: rt-fade .42s ease backwards; animation-delay: calc(80ms + var(--rt-order, 0) * 16ms); }
+@keyframes rt-bloom { from { opacity: 0; scale: .95; } }
 @keyframes rt-fade { from { opacity: 0; } }
+.rt-node[data-kind="topic"][data-shown="true"] { animation: rt-unfold 1.96s cubic-bezier(.25,.63,.26,1) backwards; }
+@keyframes rt-unfold { from { opacity: 0; filter: blur(3px); } 60% { opacity: 1; } to { filter: none; } }
 /* 选中的连线动起来：虚线沿线流动，实线缓慢起伏。 */
 .rt-edges [data-type="bridge"][data-active="true"] .rt-edge-line { animation: rt-march-bridge 1.1s linear infinite; }
 .rt-edges [data-type="dependency"][data-active="true"] .rt-edge-line { animation: rt-march-dependency .9s linear infinite; }

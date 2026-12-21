@@ -63,6 +63,7 @@ class ResearchAtlas(unittest.TestCase):
         self.contexts = []
         self.pages = []
         self.errors = []
+        self.documents = {}
 
     def tearDown(self):
         result = self._outcome.result
@@ -84,6 +85,8 @@ class ResearchAtlas(unittest.TestCase):
         )
         self.contexts.append(context)
         page = context.new_page()
+        self.documents[page] = []
+        page.on("request", lambda req: self.documents[page].append(req.url) if req.is_navigation_request() else None)
         page.on("pageerror", lambda error: self.errors.append(str(error)))
         self.pages.append(page)
         return page
@@ -330,6 +333,232 @@ class ResearchAtlas(unittest.TestCase):
         self.assert_card_text(atlas)
         self.assertFalse(self.errors)
 
+    def test_idle_runtime_and_online_recovery(self):
+        page = self.page()
+        page.add_init_script("""{
+          const watch = new MutationObserver(() => {
+            if (document.querySelector('[data-rt-ready=true]')) {
+              performance.mark('atlas-ready');
+              requestAnimationFrame(() => performance.mark('atlas-first-frame'));
+              watch.disconnect();
+            }
+          });
+          watch.observe(document, {subtree:true, attributes:true, attributeFilter:['data-rt-ready']});
+        }""")
+        tries = []
+        def lab(route):
+            tries.append(route.request.url)
+            if len(tries) == 1:
+                route.abort("connectionreset")
+            else:
+                route.continue_()
+        page.route("**/runtime/micro-graph.js*", lab)
+        root, _ = self.open_atlas(page)
+        page.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.includes('micro-graph.js?atlas-retry='))")
+        self.assertEqual(len(set(tries)), 2)
+        self.assertEqual(len(tries), 2)
+        page.wait_for_function("performance.getEntriesByType('resource').filter(e=>e.name.includes('/runtime/')).length>=4")
+        warm = page.evaluate("""() => {
+          const first = performance.getEntriesByName('atlas-first-frame')[0].startTime;
+          return performance.getEntriesByType('resource').filter(e => e.name.includes('/runtime/'))
+            .map(e=>[e.name.split('/').pop().split('?')[0], e.startTime >= first]);
+        }""")
+        self.assertCountEqual([row[0] for row in warm], ['micro-graph.js'] * 2 + ['atlas-readings.js','atlas-workbench.js'])
+        self.assertTrue(all(row[1] for row in warm), warm)
+        self.node(root, "model-h3").click()
+        flow = root.locator("[data-rt-flow]")
+        flow.locator("[data-run]").click()
+        expect(flow.locator("[data-feedback]")).to_contain_text("已比较")
+        flow.locator("[data-flow-exit]").click()
+        self.node(root, "model-wan").click()
+        flow.locator("[data-run]").click()
+        expect(flow.locator("[data-feedback]")).to_contain_text("已比较")
+        self.assertEqual(len(tries), 2)
+        self.assertFalse(self.errors)
+
+    def test_inflight_experiment_survives_drop_and_offline(self):
+        page = self.page()
+        requests = []
+        def failure(route):
+            requests.append(route.request.url)
+            if len(requests) == 1:
+                route.fulfill(status=503, body="temporarily unavailable")
+            else:
+                route.continue_()
+        page.route("**/runtime/micro-graph.js*", failure)
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=ops&step=3&layer=21")
+        run = root.locator("[data-run]")
+        expect(run).to_be_visible()
+        page.context.set_offline(True)
+        run.click()
+        expect(root.locator("[data-feedback]")).to_contain_text("网络已断开", timeout=5500)
+        page.context.set_offline(False)
+        expect(root.locator("[data-feedback]")).to_contain_text("已比较", timeout=10000)
+        self.assertEqual(len(requests), len(set(requests)))
+        self.assertGreaterEqual(len(requests), 2)
+        self.assertIn("layer=21", page.url)
+        self.assertEqual(len(self.documents[page]), 1)
+        self.assertFalse(self.errors)
+
+    def test_workbench_recovers_on_same_address(self):
+        page = self.page()
+        calls = []
+        def first(route):
+            calls.append(route.request.url)
+            if len(calls) == 1:
+                route.abort("failed")
+            else:
+                route.continue_()
+        page.route("**/runtime/atlas-workbench.js*", first)
+        root,_=self.open_atlas(page,ATLAS_PATH+"?model=wan&math=mass&op=prob&level=ops&step=2&layer=13")
+        expect(root.locator("[data-op=prob]")).to_have_attribute("aria-pressed","true",timeout=10000)
+        self.assertIn("layer=13",page.url)
+        self.assertEqual(len(set(calls)),2)
+        self.assertFalse(self.errors)
+
+    def test_reading_follows_topic_and_operation_without_navigation(self):
+        page = self.page()
+        root, data = self.open_atlas(page)
+        self.reset(root)
+        topic = next(n for n in data["nodes"] if n["kind"] == "topic" and
+                     any(s.get("lecture") == "04_SELF_ATTENTION_LAB" for s in n["sources"]))
+        root.locator("[data-rt-search]").fill(topic["title"])
+        root.locator('[data-rt-search-target="' + topic["id"] + '"]').click()
+        note = root.locator("[data-rt-reading]")
+        expect(note.locator("[data-read-heading]")).to_be_visible()
+        if note.get_attribute("data-reading") != "04_SELF_ATTENTION_LAB":
+            note.locator("[data-read-book]").select_option("04_SELF_ATTENTION_LAB")
+        expect(note.locator("[data-read-prev]")).to_be_disabled()
+        for _ in range(2):
+            note.locator("[data-read-next]").click()
+        expect(note.locator("[data-read-heading]")).to_contain_text("牵动整行")
+        self.assertTrue(note.locator("[data-read-source]").get_attribute("href").endswith(".md#L77-L90"))
+        expect(note.locator("[data-read-formula]")).to_contain_text("exp")
+        self.screenshot(page, "root-lesson")
+        note.locator("[data-read-op]").click()
+        flow = root.locator("[data-rt-flow]")
+        expect(flow.locator("[data-op=prob]")).to_have_attribute("aria-pressed", "true")
+        card = flow.locator("[data-operation-reading]")
+        expect(card).to_have_attribute("data-reading", "04_SELF_ATTENTION_LAB")
+        expect(card).to_have_attribute("data-page", "2")
+        self.screenshot(page, "operation-lesson")
+        card.locator("[data-read-prev]").click()
+        card.locator("[data-read-op]").click()
+        expect(flow.locator("[data-op=qrope]")).to_have_attribute("aria-pressed", "true")
+        expect(card.locator("[data-read-heading]")).to_contain_text("复算")
+        flow.locator("[data-op=k]").click()
+        expect(card).to_have_attribute("data-reading", "04_SELF_ATTENTION")
+        flow.locator("[data-op=prob]").click()
+        expect(card).to_have_attribute("data-reading", "04_SELF_ATTENTION_LAB")
+        expect(card).to_have_attribute("data-page", "1")
+        flow.locator("[data-flow-exit]").click()
+        expect(note).to_have_attribute("data-page", "2")
+        self.assertEqual(len(self.documents[page]), 1)
+        self.assertFalse(self.errors)
+
+    def test_reading_retry_keeps_latest_selection(self):
+        page = self.page(932, 460)
+        seen = []
+        def notes(route):
+            seen.append(route.request.url)
+            if len(seen) == 1:
+                route.fulfill(status=503, body="temporary")
+            else:
+                route.continue_()
+        page.route("**/runtime/atlas-readings.js*", notes)
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=ops&step=3&layer=21")
+        root.locator("[data-op=prob]").click()
+        card = root.locator("[data-operation-reading]")
+        expect(card).to_have_attribute("data-reading", "05B_H3_SINGLE_STREAM", timeout=10000)
+        expect(card.locator("[data-read-heading]")).to_contain_text("删掉视频键")
+        expect(card.locator("[data-read-book]")).to_be_visible()
+        card.locator("[data-read-book]").select_option("05C_H3_SPARSE_ROPE_TRANSFER")
+        expect(card.locator("[data-read-heading]")).to_contain_text("两种来源")
+        self.assertTrue(card.evaluate("el => el.scrollWidth <= el.clientWidth+1"))
+        self.assertEqual(len(set(seen)), 2)
+        self.assertIn("layer=21", page.url)
+        root.locator("[data-read-jump]").click()
+        expect(card).to_be_focused()
+        expect(card.locator("[data-read-body]")).to_be_in_viewport(ratio=.9)
+        self.screenshot(page, "h3-lesson-landscape", viewport=True)
+        root.locator("[data-lab-jump]").click()
+        expect(root.locator("[data-run]")).to_be_in_viewport()
+        self.assertFalse(self.errors)
+
+    def test_runtime_retry_exhaustion_keeps_controls_and_selection(self):
+        page = self.page()
+        seen = []
+        def fail(route):
+            seen.append(route.request.url)
+            if len(seen) <= 4:
+                route.fulfill(status=503, body="temporary")
+            else:
+                route.continue_()
+        page.route("**/runtime/micro-graph.js*", fail)
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=wan&math=projection&op=q&level=ops&step=2&layer=14")
+        flow = root.locator("[data-rt-flow]")
+        flow.locator("[data-edit]").select_option("rope")
+        run = flow.locator("[data-run]")
+        run.click()
+        expect(flow.locator("[data-feedback]")).to_contain_text("选择已保留", timeout=12500)
+        self.assertEqual(len(set(seen)), 4)
+        expect(run).to_be_enabled()
+        expect(flow.locator("[data-edit]")).to_have_value("rope")
+        run.click()
+        expect(flow.locator("[data-feedback]")).to_contain_text("已比较")
+        self.assertEqual(len(set(seen)), 5)
+        self.assertIn("layer=14", page.url)
+        self.assertEqual(len(self.documents[page]), 1)
+        self.assertFalse(self.errors)
+
+    def test_stalled_preload_and_late_response_cannot_replace_result(self):
+        page = self.page()
+        page.clock.install(time=1710601000)
+        page.clock.pause_at(1710601005)
+        waiting = []
+        def hang(route):
+            if not waiting:
+                waiting.append(route)
+            else:
+                route.continue_()
+        page.route("**/runtime/micro-graph.js*", hang)
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=ops")
+        run = root.locator("[data-run]")
+        expect(run).to_be_enabled()
+        with page.expect_request("**/runtime/micro-graph.js"):
+            run.evaluate("el=>el.click()")
+        page.clock.fast_forward(45100)
+        status = root.locator("[data-feedback]")
+        expect(status).to_contain_text("即将自动重试")
+        page.clock.fast_forward(700)
+        expect(status).to_contain_text("已比较")
+        result = status.inner_text()
+        waiting[0].fulfill(status=200, content_type='text/javascript', body="export const core = null")
+        page.clock.run_for(100)
+        expect(status).to_have_text(result)
+        run.evaluate("el=>el.click()")
+        expect(status).to_contain_text("已比较")
+        self.assertEqual(len(self.documents[page]), 1)
+        self.assertFalse(self.errors)
+
+    def test_supplementary_derivation_retries_in_the_same_panel(self):
+        page = self.page()
+        attempts = []
+        def serve(route):
+            attempts.append(route.request.url)
+            if len(attempts) == 1:
+                route.fulfill(status=503, body='temporarily unavailable')
+            else:
+                route.continue_()
+        page.route("**/questions/**", serve)
+        root, _ = self.open_atlas(page, ATLAS_PATH + "?model=h3&math=projection&op=q&level=ops")
+        body = root.locator("[data-structure] [data-article]")
+        root.locator("[data-structure] [data-essay]").click()
+        expect(body).to_have_attribute("data-loaded", "projection")
+        self.assertEqual(len(set(attempts)), 2)
+        self.assertGreater(body.locator(".katex").count(), 0)
+        self.assertFalse(self.errors)
+
     def test_operation_tree_and_experiment(self):
         page = self.page()
         atlas, _ = self.open_atlas(page)
@@ -346,7 +575,8 @@ class ResearchAtlas(unittest.TestCase):
         self.assertTrue(overlay.evaluate("svg => svg.isConnected"))
         expect(flow.locator('[data-read="conditioned/k"]')).to_have_attribute("data-tracing", "")
         expect(flow.locator('[data-read="conditioned/q"][data-tracing]')).to_have_count(0)
-        self.assertFalse(page.evaluate("performance.getEntriesByType('resource').some(e=>e.name.endsWith('runtime/micro-graph.js'))"))
+        page.wait_for_function("performance.getEntriesByType('resource').some(e=>e.name.endsWith('runtime/micro-graph.js'))")
+        expect(flow.locator('[data-readout]')).to_be_empty()
         flow.locator("[data-more]").click()
         expect(flow.locator("[data-fit]")).to_have_text("120%")
         flow.locator("[data-fit]").click()
@@ -568,7 +798,8 @@ class ResearchAtlas(unittest.TestCase):
         rect = canvas.bounding_box()
         page.mouse.move(rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2)
         page.keyboard.down("Control")
-        page.mouse.wheel(0, 200)
+        for _ in range(5):
+            page.mouse.wheel(0, 100)
         page.keyboard.up("Control")
         expect(canvas).to_have_attribute("data-level", "continuity")
         flow.locator("[data-fit]").click()
@@ -927,7 +1158,9 @@ class ResearchAtlas(unittest.TestCase):
         self.assertFalse(root.get_attribute('data-rt-fits'))
         self.node(root, 'model-wan').click()
         expect(root.locator('[data-rt-flow] [data-op="q"]')).to_be_visible()
-        page.evaluate("idleStep()")
+        # The atlas also schedules a single post-paint preload. Drain each
+        # outstanding callback once. Neither may requeue a measurement.
+        page.evaluate("idleTurns.splice(0).forEach(fn => fn({timeRemaining: () => 0}))")
         self.assertEqual(page.evaluate("idleTurns.length"), 0)
         self.assertTrue(sample.evaluate("e => e.isConnected"))
         self.assertFalse(root.get_attribute('data-rt-fits'))
@@ -1050,13 +1283,15 @@ class ResearchAtlas(unittest.TestCase):
         page.mouse.up()
         self.assertGreater(sheet.evaluate('s=>s.scrollTop'),previous+90)
         expect(live.locator('[data-instruction=i10]')).to_have_attribute('aria-pressed','true')
-        page.mouse.wheel(0,850)
+        for _ in range(22):
+            page.mouse.wheel(0,120)
         expect(sheet).to_have_attribute('data-level','stack')
         expect(flow.locator('[data-fit]')).to_have_text('20%')
         # The pointer over the readout addresses the encoder, not the
         # selected joint-attention block. It can cross several levels.
         live.locator('[data-stack-node=stack-take]').hover()
-        page.mouse.wheel(0,-540)
+        for _ in range(17):
+            page.mouse.wheel(0,-120)
         expect(sheet).to_have_attribute('data-level','ops')
         expect(live.locator('[data-op=lang49]')).to_have_attribute('aria-pressed','true')
         flow.locator('[data-wheel-mode]').click()
@@ -1084,12 +1319,37 @@ class ResearchAtlas(unittest.TestCase):
         page.evaluate("([p,dy])=>bloomProbe.wheel(p,dy)", [pin,dy])
         frames=[]
         for _ in range(limit):
-            page.clock.run_for(16)
+            # Sample every fourth frame over the longer transition.
+            page.clock.run_for(64)
             frames.append(page.evaluate("p=>bloomProbe.frame(p)",pin))
             if len(frames)>=3 and not frames[-1]['moving']:
                 break
         self.assertFalse(self.errors)
         return frames
+
+    def test_wheel_detents_and_focus_transition(self):
+        page,sheet=self.bloom_sheet("ops")
+        pin=page.evaluate("()=>bloomProbe.point('[aria-pressed=true]',.57,.43)")
+        def turn(delta):
+            page.evaluate("""([p,dy])=>document.elementFromPoint(p.x,p.y).dispatchEvent(
+              new WheelEvent('wheel',{clientX:p.x,clientY:p.y,deltaY:dy,bubbles:true,cancelable:true}))""",[pin,delta])
+        for dy in (-900,-100,-100):
+            turn(dy)
+            page.clock.run_for(300)
+            expect(sheet).to_have_attribute("data-level","ops")
+            expect(sheet.locator(".af-bloom")).to_have_count(0)
+        turn(-110)
+        page.clock.run_for(850)
+        bloom=sheet.locator(".af-bloom")
+        self.assertTrue(bloom.locator("[data-emerging]").evaluate("el=>el.style.filter.startsWith('blur(')"))
+        self.assertLess(page.evaluate("p=>bloomProbe.frame(p).error",pin),.65)
+        page.clock.run_for(970)
+        expect(sheet.locator(".af-paper[data-moving]")).to_have_count(1)
+        page.clock.run_for(260)
+        expect(sheet).to_have_attribute("data-level","source")
+        expect(sheet.locator(".af-paper[data-moving],.af-bloom")).to_have_count(0)
+        self.assertLess(page.evaluate("p=>bloomProbe.frame(p).error",pin),.65)
+        self.assertFalse(self.errors)
 
     def test_bloom_fractional_anchor_and_clock_across_four_levels(self):
         page,sheet=self.bloom_sheet("math")
@@ -1179,7 +1439,7 @@ class ResearchAtlas(unittest.TestCase):
         self.assertGreater(live['phase'],before)
         self.assertLess(live['phase'],.90)
         self.assertLess(live['error'],.65,live)
-        page.clock.run_for(700)
+        page.clock.run_for(2200)
         end=page.evaluate("p=>bloomProbe.frame(p)",pin)
         self.assertEqual(end['level'],'ops')
         self.assertLess(end['error'],.65,end)
@@ -1202,7 +1462,7 @@ class ResearchAtlas(unittest.TestCase):
         self.assertGreater(live['phase'],first['phase'])
         self.assertLess(live['phase'],.80)
         self.assertLess(live['error'],.65,live)
-        page.clock.run_for(1200)
+        page.clock.run_for(4200)
         end=page.evaluate('p=>bloomProbe.frame(p)',pin)
         self.assertEqual(end['level'],'source')
         self.assertLess(end['error'],.65,end)
@@ -1378,7 +1638,7 @@ class ResearchAtlas(unittest.TestCase):
         self.assertEqual(self.bloom_frames(page,pin,-159)[-1]['level'],'source')
         page.evaluate('p=>bloomProbe.wheel(p,159)',pin)
         for _ in range(60):
-            page.clock.run_for(16)
+            page.clock.run_for(64)
             f=page.evaluate('p=>bloomProbe.frame(p)',pin)
             self.assertLess(f['error'],.65,f)
             if f.get('pair')=='ops/ops' and f['phase']<.62:
@@ -1405,14 +1665,14 @@ class ResearchAtlas(unittest.TestCase):
         chosen=sheet.locator('[data-live=true] [aria-pressed=true]')
         chosen.focus()
         page.keyboard.press('=')
-        page.clock.run_for(700)
+        page.clock.run_for(2200)
         expect(sheet).to_have_attribute('data-level','ops')
         expect(chosen).to_be_focused()
         group=sheet.locator('[data-op=write]')
         group.evaluate("el=>el.scrollIntoView({block:'center'})")
         pin=page.evaluate("()=>bloomProbe.point('[data-op=write]',.37,.44)")
         page.mouse.click(pin['x'],pin['y'])
-        page.clock.run_for(400)
+        page.clock.run_for(2200)
         expect(sheet.locator('[data-op=up]')).to_have_attribute('aria-pressed','true')
         self.assertLess(page.evaluate("p=>bloomProbe.frame(p).error",pin),.65)
         frames=self.bloom_frames(page,pin,-215)
@@ -1436,15 +1696,20 @@ class ResearchAtlas(unittest.TestCase):
         op=sheet.locator('[data-op=q]')
         r=op.bounding_box()
         page.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2)
-        page.mouse.wheel(0,-54)
+        page.mouse.wheel(0,-100)
+        expect(root.locator('[data-fit]')).to_have_text('108%')
+        expect(sheet).to_have_attribute('data-level','ops')
+        page.mouse.wheel(0,-103)
         expect(root.locator('[data-fit]')).to_have_text('118%')
         expect(sheet.locator('[data-figure=source]')).to_have_count(1)
-        page.mouse.wheel(0,-6)
+        page.mouse.wheel(0,-22)
         expect(root.locator('[data-fit]')).to_have_text('120%')
-        page.mouse.wheel(0,-83)
+        for _ in range(3):
+            page.mouse.wheel(0,-104)
         expect(sheet).to_have_attribute('data-level','source')
         expect(sheet.locator('[data-live=true] [data-instruction=i0]')).to_have_attribute('aria-pressed','true')
-        page.mouse.wheel(0,400)
+        for _ in range(15):
+            page.mouse.wheel(0,100)
         expect(sheet).to_have_attribute('data-level','continuity')
         expect(root.locator('[data-layer]')).to_have_value('20')
         self.assertIn('op=q&',page.url)

@@ -9,7 +9,8 @@ import { drawMicro } from './atlas-micro-figure.js';
 import { lifeBand } from './atlas-lifespan.js';
 import { annotateWire, createHighlight, indexWires } from './atlas-highlight.js';
 
-import { clamp, centre as cy, levels, sequence, ease, mix, depthAt, interpolateDepth, pose, paper, correspondence } from './atlas-bloom.js';
+import { clamp, centre as cy, levels, sequence, ease, mix, depthAt, interpolateDepth, travelTime, pose, paper, correspondence } from './atlas-bloom.js';
+import { BLOOM_MS, wheelTravel, WHEEL_GAIN } from './atlas-zoom.js';
 import { bodyAt, focusOf, projectReads, readAt } from './atlas-bloom-anchor.js';
 import { bloomView } from './atlas-bloom-view.js';
 import { hints } from './atlas-bloom-hints.js';
@@ -544,6 +545,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     const outer=opening?old:next,inner=opening?next:old;
     bloom=bloomView(box,outer,inner,extent,lock,{parent,child,fx,fy,opening});
     let previous=performance.now(),t=opening?0:1;
+    const duration=pinch ? 310 : BLOOM_MS;
     const a=opening?before:after,b=opening?after:before;
     if(route) {
       route.draw=draw;
@@ -559,7 +561,7 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     }
     function tick(now) {
       const forward=route?.open??opening;
-      const dt=clamp(now-previous,0,52)/310;
+      const dt=reduced.matches ? 1 : Math.max(0,now-previous)/duration;
       previous=now;
       t=clamp(t+(forward?dt:-dt),0,1);
       if(t===(forward?1:0)) {
@@ -634,11 +636,9 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     motion=lock;
     box.setAttribute('data-moving','');
     const from=zoom,initial=depth;
-    let previous=performance.now(),elapsed=0;
+    const started=performance.now();
     const tick=now=>{
-      elapsed+=clamp(now-previous,0,52);
-      previous=now;
-      const t=clamp(elapsed/ms,0,1);
+      const t=reduced.matches ? 1 : clamp((now-started)/ms,0,1);
       const u=lock.tracking?1-(1-t)**2:ease(0,1,t);
       if(lock.pan) lock.pan.left=1-u;
       if(t===1) paint(to,lock,false,null,end);
@@ -694,10 +694,10 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     // A folded operation is itself one more level. Unfold its real call
     // before entering the source, even if one wheel event spans both.
     const candidate=lock.nodes[0];
+    const threshold=Math.max(zoom,point?.wheel ? 1.22 : 1.08);
     if(point && lock.inside && front===0 && lock.start===0 && candidate.group &&
-        !candidate.run && value>Math.max(zoom,1.08)+1e-6 && !lock.opened) {
+        !candidate.run && value>threshold+1e-6 && !lock.opened) {
       target=zoom;
-      const threshold=Math.max(zoom,1.08);
       reflow(candidate.id,()=>refine(candidate),true,null,{lock,point,value,threshold,open:true});
       return;
     }
@@ -732,8 +732,8 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
       if(distance<.09) {
         paint(next,lock,true,null,end);
         settle=setTimeout(()=>paint(next,lock),90);
-      } else moveTo(lock,next,end,Math.min(900,150+distance*189));
-    } else moveTo(lock,next,end,Math.min(920,180+distance*189));
+      } else moveTo(lock,next,end,pinch ? Math.min(520,150+distance*189) : travelTime(depth,end));
+    } else moveTo(lock,next,end,travelTime(depth,end));
   }
   function local(x, y) {
     const r = drawing.getBoundingClientRect();
@@ -743,10 +743,11 @@ export function createSurface(drawing, { uid, signal, start, change, refine, fol
     if (!event.ctrlKey && !event.metaKey && (drawing.dataset.wheelZoom!=='true' || event.shiftKey)) return;
     if (!event.deltaY) return;
     event.preventDefault();
-    const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? extent.height : 1);
-    wheelTarget = clamp((wheelTarget??target) * Math.exp(-dy * .003), .20, 2);
+    const dy = wheelTravel(event);
+    wheelTarget = clamp((wheelTarget??target) * Math.exp(-dy * WHEEL_GAIN), .20, 2);
     const cursor=trace.position(event);
     wheelPoint = local(cursor.x,cursor.y);
+    wheelPoint.wheel=true;
     // Save the pin before queued scroll/hover work can clear its DOM ink.
     wheelPoint.pin=trace.snapshot();
     if(event.target.closest('[data-wire]')) wheelPoint.key=trace.readKey(event.target,cursor);

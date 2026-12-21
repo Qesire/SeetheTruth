@@ -30,7 +30,10 @@ function atlas(html) {
   const start = html.indexOf('<div class="desk');
   const end = html.indexOf('<details class="rt-reading-index"');
   if (start < 0 || end <= start) throw Error('Missing research tree in dist');
-  const body = html.slice(start, end);
+  // The online entry precedes the graph so it can download in parallel.
+  // This file uses its own inline entry and must never load the online one.
+  const body = html.slice(start, end).replace(/<script type="module" src="\/portal\/dist\/_astro\/[^"]+"><\/script>/g, '');
+  if (/<script[^>]+\bsrc=/.test(body)) throw Error('Unexpected online script in the offline atlas');
   const json = /(<script type="application\/json" data-rt-data>)(.*?)<\/script>/s;
   const data = JSON.parse(body.match(json)[2]);
   const source = new Map(data.nodes.filter(n => n.href && n.sourceHref).map(n => [n.href,n.sourceHref]));
@@ -63,6 +66,8 @@ async function main() {
   }).outputFiles[0].text;
   const script = `const blob = (str,type) => URL.createObjectURL(new Blob([Uint8Array.from(atob(str),c=>c.charCodeAt(0))],{type}));
     document.querySelector('[data-rt]').dataset.runtime = blob('${encode('runtime/micro-graph.js')}','text/javascript');
+    document.querySelector('[data-rt]').dataset.workbench = blob('${encode('runtime/atlas-workbench.js')}','text/javascript');
+    document.querySelector('[data-rt]').dataset.readings = blob('${encode('runtime/atlas-readings.js')}','text/javascript');
     document.querySelector('[download="knowledge.gexf"]').href = blob('${encode('knowledge.gexf')}','application/xml');
     ${bundle}`;
   const page = html.slice(0, html.indexOf('<link')) +

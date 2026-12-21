@@ -8,6 +8,7 @@ import '../styles/atlas-math.css';
 import '../styles/atlas-closures.css';
 import '../styles/atlas-highlight.css';
 import '../styles/atlas-time-scale.css';
+import '../styles/atlas-reading.css';
 
 const { tree } = Astro.props;
 const atlas = buildResearchAtlas(tree, { byId, itemPath, portalPath, relations: catalog.relations });
@@ -27,7 +28,14 @@ const linksOf = (node) => atlas.edges.filter((edge) => edge.source === node.id |
 const words = new Intl.Segmenter('zh', { granularity: 'word' });
 const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
 ---
-<section class="rt" data-rt data-runtime={portalPath('runtime/micro-graph.js')} data-atlas-base={portalPath()} data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
+<!-- Start fetching the deferred module before the large inline atlas. -->
+<script>
+  import { initResearchTree } from '../lib/research-tree-zoom.js';
+  initResearchTree();
+</script>
+<section class="rt" data-rt data-runtime={portalPath('runtime/micro-graph.js')} data-workbench={portalPath('runtime/atlas-workbench.js')}
+  data-readings={portalPath('runtime/atlas-readings.js')}
+  data-atlas-base={portalPath()} data-detail="overview" aria-label="Wan 与 H3 双根系研究图">
   <div class="rt-toolbar">
     <div class="rt-search-wrap">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
@@ -90,6 +98,7 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
       <div class="rt-inspector-top"><span>主题摘要</span><button type="button" data-rt-act="close" aria-label="关闭主题详情">×</button></div>
       <h2 data-rt-title></h2>
       <p class="rt-inspector-summary" data-rt-summary></p>
+      <div class="ar-reading" data-rt-reading hidden></div>
       <div class="rt-inspector-detail" data-rt-detail></div>
       <div class="rt-execute">
         <button type="button" data-execute="wan">展开 Wan 计算树</button>
@@ -137,8 +146,3 @@ const json = JSON.stringify(atlas).replace(/</g, '\\u003c');
   </div>
 </details>
 <noscript><p>研究图需要 JavaScript。展开上方“按目录阅读”，可直接进入全部讲义。</p></noscript>
-
-<script>
-  import { initResearchTree } from '../lib/research-tree-zoom.js';
-  initResearchTree();
-</script>

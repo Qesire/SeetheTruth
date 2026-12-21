@@ -36,7 +36,7 @@ export function buildResearchAtlas(tree, { byId = new Map(), itemPath = () => ''
   const nodes = [];
   const edges = [];
   const topicByPortal = new Map();
-  const sourceFor = (record) => ({ label: record.title, href: record.href });
+  const sourceFor = (record) => ({ label: record.title, href: record.href, lecture: record.id });
   const hrefFor = (record) => record.portalPath
     ? portalPath(record.portalPath)
     : byId.has(record.portal) ? itemPath(byId.get(record.portal)) : record.href;

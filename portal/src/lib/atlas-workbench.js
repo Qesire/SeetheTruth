@@ -1,4 +1,5 @@
 import { executionTree, projectExecution, paths } from './atlas-execution.js';
+import { readingSlot } from './atlas-resources.js';
 import { drawFigure, escape, format, reading } from './atlas-figure.js';
 import { interventions, runExperiment } from './atlas-experiment.js';
 import { createSurface } from './atlas-surface.js';
@@ -83,7 +84,7 @@ function renderReadout(tree, n, result) {
     <div class="af-trace">${steps}</div>` + body;
 }
 
-export function mountExecution(host, { model, context, nodes, instance, runtime, base, switchModel }) {
+export function mountExecution(host, { model, context, nodes, instance, runtime, readings, base, switchModel }) {
   const spec = paths[model];
   const wan = model === 'wan';
   const abort = new AbortController();
@@ -158,10 +159,14 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
           <summary data-interval-summary></summary>
           <p data-interval-text></p>
         </details>
-        <details class="af-retained" data-retained hidden>
-          <summary>此处还要保留哪些值</summary>
-          <div data-retained-list></div>
-        </details>
+        <div class="af-side-top">
+          <details class="af-retained" data-retained hidden>
+            <summary>此处还要保留哪些值</summary>
+            <div data-retained-list></div>
+          </details>
+          <button type="button" data-read-jump aria-label="阅读当前操作的讲义">讲义 ↓</button>
+          <button type="button" data-lab-jump aria-label="定位到模块实验">实验 ↓</button>
+        </div>
         <div data-micro-panel hidden></div>
         <div data-guide hidden></div>
         <div data-boundaries hidden></div>
@@ -197,6 +202,8 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   const updatePadding=()=>{get('pad-control').hidden=!wan||edit.value!=='padding';};
   const structure = get('structure');
   const readEssay = createReader(base, abort.signal);
+  const readOperation = readingSlot(readings, abort.signal);
+  let bookmark = context?.bookmark;
   const surface = createSurface(drawing, {
     uid, signal: abort.signal,
     start: context?.level==='stack' ? .2 : context?.level==='source' ? 1.54 :
@@ -507,11 +514,23 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     get('explain').innerHTML = `<div class="af-trail">${trail}</div>
       <p class="af-phase">${escape(n.section)}</p>
       <h2>${escape(n.label)} <small>${escape(n.value)}</small></h2>
+      <p class="af-detail">${escape(n.detail)}</p>
+      <div class="ar-reading" data-operation-reading tabindex="-1" role="region" aria-label="随图讲义" hidden></div>
       ${renderDock(tree,n)}
       ${wan && paddingOps.has(n.id) && !result?.padding?button('domain-run','padding','试算补零行的影响'):''}
-      <p class="af-detail">${escape(n.detail)}</p>
       ${path ? `<code>${escape(path)}</code>` : ''}${source(n)}
       ${n.group ? button('expand', n.id, '展开此模块') : n.jump ? button('expand', n.id, '在这里展开') : ''}`;
+    readOperation(get('operation-reading'), n.id, {
+      model, point: n, ...(bookmark ? { bookmark } : {}),
+      label: id => tree.records.get(id)?.label,
+      jump(_model, id, position) {
+        bookmark = position;
+        if (tree.records.get(id).group) expanded.delete(id);
+        showOperation(id, true);
+        if (surface.abstract) surface.setZoom(1);
+      },
+    });
+    bookmark = null;
     const peers = (ids, title, incoming) => {
       if (!ids.length) return '';
       return `<h3>${title}</h3>` + ids.map(id => {
@@ -643,12 +662,16 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
   async function experiment() {
     const ticket = ++generation;
     const choice = edit.value;
+    const count = Number(get('pad-count').value);
     get('run').disabled = true;
+    const current = () => ticket === generation && !abort.signal.aborted;
     feedback.textContent = '正在核验基线与干预结果…';
     try {
-      runtimeAPI ||= await import(/* @vite-ignore */ runtime);
-      if (ticket !== generation || abort.signal.aborted) return;
-      result = runExperiment(runtimeAPI.core, model, choice, Number(get('pad-count').value));
+      runtimeAPI ||= await runtime.get(message => {
+        if (current()) feedback.textContent = message || '正在核验基线与干预结果…';
+      });
+      if (!current()) return;
+      result = runExperiment(runtimeAPI.core, model, choice, count);
       locate(result.edit.focus);
       feedback.textContent = '已比较 · ' + result.edit.label;
       render();
@@ -656,8 +679,9 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
       panel.scrollTop = panel.clientHeight>570 ? edit.closest('section').offsetTop-10
         : result.padding ? get('pad-control').offsetTop-8 : feedback.offsetTop-54;
     } catch (error) {
-      if (ticket !== generation || abort.signal.aborted) return;
-      feedback.textContent = '执行失败，可重试。' + error.message;
+      if (!current()) return;
+      feedback.textContent = runtimeAPI ? '实验未完成。' + error.message :
+        '实验脚本暂时无法下载。选择已保留，点“运行对照”即可重试。';
     } finally {
       if (ticket === generation) get('run').disabled = false;
     }
@@ -875,7 +899,12 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     },false);
     if ('collapse' in d) { expanded.clear(); selected = 'encode'; render(); surface.setZoom(1, null, false); drawing.scrollTop = 0; }
     if ('svg' in d) download();
-    if ('lab' in d) {
+    if ('readJump' in d) {
+      const note = get('operation-reading');
+      panel.scrollTop = note.offsetTop - 12;
+      note.focus({ preventScroll: true });
+    }
+    if ('lab' in d || 'labJump' in d) {
       panel.scrollTop = edit.closest('section').offsetTop;
       edit.focus({ preventScroll: true });
     }
@@ -1001,6 +1030,8 @@ export function mountExecution(host, { model, context, nodes, instance, runtime,
     const op = tree.records.get(context.op);
     const chosen = op && mathAt(projectMathematics(tree), op)?.family === opening.id;
     locate(chosen ? op.id : opening[model]);
+  } else if (context?.readOp && tree.records.has(context.readOp)) {
+    locate(context.readOp);
   } else {
     expand(group);
     if (context?.id.includes('ROPE')) locate('qrope');

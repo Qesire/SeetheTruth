@@ -1,5 +1,6 @@
 import { layerWeights } from './atlas-math.js';
 import { schedule } from './atlas-bloom-order.js';
+import { BLOOM_MS } from './atlas-zoom.js';
 
 export const levels = ['ops','math','continuity','stack','source'];
 export const sequence = ['stack','continuity','math','ops','source'].map(k=>levels.indexOf(k));
@@ -30,6 +31,17 @@ function convert(value,from,to) {
 }
 export function interpolateDepth(a,b,t) {
   return convert(mix(convert(a,depthStops,timeStops),convert(b,depthStops,timeStops),t),timeStops,depthStops);
+}
+
+// Slow down only the actual transfer of ownership. A reversal travels
+// the unconsumed part of the same path, not another two-second animation.
+export function travelTime(a,b) {
+  const low=Math.min(a,b), high=Math.max(a,b);
+  let crossing=0;
+  for(let i=Math.floor(low);i<=Math.floor(high);i++) {
+    crossing+=Math.max(0,Math.min(high,i+.82)-Math.max(low,i+.22));
+  }
+  return Math.max(150+Math.min(1,high-low)*120,BLOOM_MS*Math.min(1,crossing/.6));
 }
 
 const name = ({from,to})=>from+'/'+to;

@@ -1,0 +1,91 @@
+/* Marginal notes share the surrounding paper and the model's ink. */
+.rt .af-side-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid #ded9c9;
+  margin: -4px 0 10px;
+  padding-bottom: 7px;
+}
+.rt .af-side-top .af-retained { border: 0; margin: 0 auto 0 0; padding: 0; }
+.rt .af-side-top .af-retained[open] { flex: 1 0 100%; min-width: 0; }
+.rt .af-side-top > button {
+  font-weight: 550;
+  font-size: 12px;
+  color: var(--flow);
+  background: transparent;
+  border: 0;
+  padding: 5px 3px;
+}
+.rt .af-side-top > button[data-read-jump] { margin-left: auto; }
+.rt .af-side-top > button:focus-visible { outline-offset: 1px; }
+.rt [data-operation-reading]:focus-visible { outline: 1px solid var(--ar-ink); outline-offset: 3px; }
+.rt .ar-reading {
+  --ar-ink: #76502b;
+  --ar-wash: #f3eadd;
+  border-block: 1px solid #ded9c9;
+  padding: 11px 0 12px;
+  margin: 14px 0 18px;
+  color: var(--ar-ink);
+  font: 13px/1.6 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.rt .ar-reading[data-tone="wan"] { --ar-ink: #22605a; --ar-wash: #e9f2ee; }
+.rt .ar-reading[data-tone="h3"] { --ar-ink: #604f82; --ar-wash: #efedf6; }
+.rt .ar-reading[hidden], .rt .ar-reading [hidden] { display: none; }
+.rt .ar-top, .rt .ar-foot { display: flex; align-items: center; gap: 7px; }
+.rt .ar-top > :first-child { margin-right: auto; font: 600 12px var(--font-ui); letter-spacing: .09em; }
+.rt .ar-index { font: 500 12px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.rt .ar-reading :is(select, button) {
+  appearance: auto;
+  color: var(--ar-ink);
+  font: 500 12.5px/1.45 var(--font-ui);
+  text-align: start;
+  border: 1px solid transparent;
+  padding: 3px 6px;
+  background: var(--ar-wash);
+  min-height: 28px;
+  border-radius: 5px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.rt .ar-top button { font: 17px/1 var(--font-ui); width: 30px; text-align: center; }
+.rt .ar-reading button:disabled { cursor: default; background: transparent; color: #99958c; }
+.rt .ar-reading :is(button:enabled,select):hover { border-color: var(--ar-ink); }
+.rt .ar-reading :focus-visible { outline: 2px solid var(--ar-ink); outline-offset: 2px; }
+.rt .ar-reading select, .rt .ar-reading [data-read-name] {
+  display: block;
+  width: 100%;
+  background: transparent;
+  margin: 4px 0 7px;
+  padding: 2px 0;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: #5a625d;
+}
+.rt .ar-reading select { border-bottom-color: #e1ded3; border-radius: 0; }
+.rt .ar-reading h3 {
+  margin: 7px 0 5px;
+  color: #242d2a;
+  font: 600 16.5px/1.5 var(--rt-display, var(--font-ui));
+  text-wrap: balance;
+}
+.rt .ar-reading h3::after { display: none; }
+.rt .ar-reading p { margin: 0; font: 14px/1.88 var(--font-ui); color: #394540; text-wrap: pretty; }
+.rt .ar-reading [data-read-formula] {
+  background: var(--ar-wash);
+  border-left: 2px solid var(--ar-ink);
+  margin: 9px 0 0;
+  padding: 7px 10px;
+  font: 15px/1.5 Cambria, Georgia, var(--font-ui);
+}
+.rt .ar-foot { margin-top: 10px; justify-content: space-between; }
+.rt .ar-foot [data-read-links] { min-width: 0; display: flex; gap: 6px; }
+.rt .ar-foot a { flex: none; font: 12px/1.4 var(--font-ui); color: var(--ar-ink); text-underline-offset: 3px; }
+.rt .ar-foot button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .rt .af-side-top { gap: 3px; }
+  .rt .af-side-top .af-retained { font-size: 12px; }
+  .rt .ar-reading p { font-size: 13.5px; line-height: 1.7; }
+}

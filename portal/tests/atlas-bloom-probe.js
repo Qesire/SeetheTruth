@@ -16,9 +16,15 @@ drawing=>{
     const q=p.matrixTransform(el.getScreenCTM());
     return {x:Math.round(q.x),y:Math.round(q.y),key};
   }
-  function wheel({x,y},deltaY) {
+  // The geometry cases specify the same scale ratios as the original
+  // traces (0.003 log units per unit). Deliver the required distance as
+  // individual, realistic packets, never as one enormous jump.
+  function wheel({x,y},units) {
     const el=document.elementFromPoint(x,y);
-    el.dispatchEvent(new WheelEvent('wheel',{clientX:x,clientY:y,deltaY,bubbles:true,cancelable:true}));
+    const pixels=units*3.75, count=Math.ceil(Math.abs(pixels)/110);
+    for(let i=0;i<count;i++) {
+      el.dispatchEvent(new WheelEvent('wheel',{clientX:x,clientY:y,deltaY:pixels/count,bubbles:true,cancelable:true}));
+    }
   }
   function distance(path,{x,y}) {
     const matrix=path.getScreenCTM().inverse();

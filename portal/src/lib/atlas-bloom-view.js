@@ -275,6 +275,10 @@ export function bloomView(box,outer,inner,extent,lock,focus) {
   svg.toggleAttribute('data-same-clock',sharedClock);
   const ticks=ruler(sharedClock?svg:art,outer,inner,map,extent);
   const bodies=add(art,'g');
+  // One viewport-sized layer for the emerging siblings. The tracked body,
+  // its ports, routes, ruler and lifetime remain sharp throughout.
+  const emerging=add(bodies,'g',{'data-emerging':''});
+  let lastBlur;
   // The matched lifespan replaces both originals until this SVG retires.
   // Keep it opaque during the final handoff to the interactive projection.
   const life=lifetime(svg,outer,inner,map.items);
@@ -297,6 +301,11 @@ export function bloomView(box,outer,inner,extent,lock,focus) {
     const progress=normalized(a,b,u);
     const coarse=1-ease(0,.31,t),fine=ease(.9,1,t);
     svg.dataset.phase=round(t);
+    const blur=Math.round(12*(1-ease(.04,.68,t)))/4;
+    if(lastBlur!==blur) {
+      emerging.style.filter=blur ? 'blur('+blur+'px)' : '';
+      lastBlur=blur;
+    }
     art.style.opacity=focus?.opening===false?1:1-fine;
     frames.style.opacity=round(ease(0,.16,t)*(1-ease(.51,.88,t)));
     bodies.style.setProperty('--label',round(ease(.16,.4,t)));
@@ -311,7 +320,8 @@ export function bloomView(box,outer,inner,extent,lock,focus) {
         continue;
       }
       if(!item.el) {
-        item.el=glyph(bodies,inner,item);
+        const fixed=item.group.same || item.terminal || inner.buttons.get(n.id)===inner.pressed;
+        item.el=glyph(fixed?bodies:emerging,inner,item);
         if(item.group.same) item.el.style.setProperty('--label',1);
       }
       const el=item.el;

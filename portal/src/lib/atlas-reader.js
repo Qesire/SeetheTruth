@@ -1,6 +1,7 @@
 import { escape } from './atlas-figure.js';
 import { mathById, essayById } from './atlas-math.js';
 import { mathAt } from './atlas-projection.js';
+import { atlasResource } from './atlas-resources.js';
 
 const articlePath = (base, item) => base + 'questions/' + item.slug + '/';
 const palette = item => '--ink-math:' + item.color + ';--tint-math:' + item.tint;
@@ -44,13 +45,8 @@ export function renderStructure(tree, projection, operation, abstract, base) {
 // including its typeset equations. Only the article body is brought in.
 export function createReader(base, signal) {
   const cache = new Map();
-  async function content(id) {
-    const item = essayById.get(id);
-    const template = document.querySelector('template[data-math-essay="' + id + '"]');
-    if (template) return template.content;
-    const url = new URL(articlePath(base, item), location.href);
-    if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) throw Error('无本地文章');
-    const response = await fetch(url, { signal, mode: 'same-origin', redirect: 'error' });
+  async function content(id, url, attempt) {
+    const response = await fetch(url, { signal: attempt, mode: 'same-origin', redirect: 'error' });
     if (!response.ok) throw Error('文章加载失败');
     const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
     const body = doc.querySelector('[data-math-article="' + id + '"]');
@@ -68,8 +64,14 @@ export function createReader(base, signal) {
     if (!open || area.dataset.loaded) return;
     area.textContent = '正在读取推导…';
     try {
-      if (!cache.has(id)) cache.set(id, content(id));
-      const body = await cache.get(id);
+      const template = document.querySelector('template[data-math-essay="' + id + '"]');
+      if (!template && !cache.has(id)) {
+        const url = new URL(articlePath(base, essayById.get(id)), location.href);
+        cache.set(id, atlasResource(url, signal, (href, attempt) => content(id, href, attempt)));
+      }
+      const body = template?.content || await cache.get(id).get(message => {
+        if (area.isConnected && message) area.textContent = message;
+      });
       if (signal.aborted || !area.isConnected) return;
       area.replaceChildren(body.cloneNode(true));
       area.dataset.loaded = id;
@@ -78,8 +80,9 @@ export function createReader(base, signal) {
         link.rel = 'noopener noreferrer';
       }
     } catch {
-      cache.delete(id);
-      area.textContent = '文章暂时无法加载。收起后可重试。';
+      if (signal.aborted || !area.isConnected) return;
+      area.innerHTML = '<button type="button" data-retry-essay>推导加载中断，点此重试</button>';
+      area.firstElementChild.onclick = () => { area.hidden = true; button.click(); };
     }
   };
 }
